@@ -1392,6 +1392,22 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     );
   }
 
+  /// A table cell's text box: the cell is its box, so no inner box or big padding (the app's
+  /// usual field style is too tall for a cell and pushed the text out of sight). A navy outline
+  /// shows the cell being typed in.
+  InputDecoration _cellDecoration() => InputDecoration(
+        isDense: true,
+        filled: false,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        disabledBorder: InputBorder.none,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(4),
+          borderSide: const BorderSide(color: AppColors.navy, width: 1.4),
+        ),
+      );
+
   Widget _tableCell(
       String value, {
         bool isHeader = false,
@@ -1407,6 +1423,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     return Container(
       width: width,
       height: height,
+      alignment: Alignment.centerLeft, // the text box sits in the middle of the cell
       padding: pad,
       decoration: BoxDecoration(
         border: Border.all(color: _Tokens.border),
@@ -1436,11 +1453,8 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
             focusNode: focusNode,
             onChanged: (v) => controller?.text = v,
             style: _Tokens.body(size: fontSize),
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              isDense: true,
-              contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-            ),
+            textAlignVertical: TextAlignVertical.center,
+            decoration: _cellDecoration(),
           );
         },
         itemBuilder: (context, name) {
@@ -1504,10 +1518,8 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
             _recalcRow(rowIndex!);
           }
         },
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        textAlignVertical: TextAlignVertical.center,
+        decoration: _cellDecoration().copyWith(
           // The FOC box names the scheme it follows.
           suffixText: colIndex == 4 && rowIndex != null
               ? _schemeOf(rowIndex!)?.label
