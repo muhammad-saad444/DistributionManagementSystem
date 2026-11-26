@@ -133,6 +133,9 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
         controller.dispose();
       }
     }
+    for (final f in _cellFocus.values) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -1392,6 +1395,24 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     );
   }
 
+  // One focus per table cell, so a cell knows when it is being typed in.
+  final Map<TextEditingController, FocusNode> _cellFocus = {};
+
+  FocusNode _focusOf(TextEditingController c) => _cellFocus.putIfAbsent(c, () => FocusNode());
+
+  /// On a phone a text box takes the finger as soon as it is touched, so dragging on the table's
+  /// cells didn't scroll it (only the header did). A cell that isn't being typed in now lets drags
+  /// through to the table; a tap opens it for typing, and while typing it works as usual.
+  Widget _tapToType(FocusNode focus, Widget field) => ListenableBuilder(
+        listenable: focus,
+        builder: (context, child) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: focus.hasFocus ? null : focus.requestFocus,
+          child: IgnorePointer(ignoring: !focus.hasFocus, child: child),
+        ),
+        child: field,
+      );
+
   /// A table cell's text box: the cell is its box, so no inner box or big padding (the app's
   /// usual field style is too tall for a cell and pushed the text out of sight). A navy outline
   /// shows the cell being typed in.
@@ -1448,13 +1469,16 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
               TextPosition(offset: taController.text.length),
             );
           }
-          return TextField(
-            controller: taController,
-            focusNode: focusNode,
-            onChanged: (v) => controller?.text = v,
-            style: _Tokens.body(size: fontSize),
-            textAlignVertical: TextAlignVertical.center,
-            decoration: _cellDecoration(),
+          return _tapToType(
+            focusNode,
+            TextField(
+              controller: taController,
+              focusNode: focusNode,
+              onChanged: (v) => controller?.text = v,
+              style: _Tokens.body(size: fontSize),
+              textAlignVertical: TextAlignVertical.center,
+              decoration: _cellDecoration(),
+            ),
           );
         },
         itemBuilder: (context, name) {
@@ -1505,8 +1529,9 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
           child: CircularProgressIndicator(color: _Tokens.amber),
         ),
       )
-          : TextFormField(
+          : _tapToType(_focusOf(controller!), TextFormField(
         controller: controller,
+        focusNode: _focusOf(controller),
         style: _Tokens.body(size: fontSize),
         readOnly: (colIndex == 1 || colIndex == 2),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1538,7 +1563,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
           suffixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 26),
           suffixStyle: _Tokens.body(size: fontSize * 0.8, color: AppColors.green, w: FontWeight.w700),
         ),
-      )),
+      ))),
     );
   }
 }
