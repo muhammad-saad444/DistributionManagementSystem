@@ -7,6 +7,7 @@ import '../account/account.dart';
 import '../audit/audit.dart';
 import '../invoices/invoice_pdf.dart';
 import '../invoices/company_profile.dart';
+import '../invoices/invoice_lines_editor.dart';
 import '../invoices/invoice_tax.dart';
 import '../invoices/sales_tax_screen.dart';
 import '../report_areas.dart';
@@ -448,7 +449,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (reason == null || !mounted) return;
     final profile = await loadCompanyProfile();
     if (!mounted) return;
-    _showEditInvoicePopup(docId, data, reason: reason, profile: profile);
+    final tier = await invoiceTier(data); // the shop's price: what new lines are priced at
+    if (!mounted) return;
+    _showEditInvoicePopup(docId, data, reason: reason, profile: profile, tier: tier);
   }
 
   /// Paid, delivered and closed-books invoices are locked. Returns the reason given to change a
@@ -650,7 +653,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   void _showEditInvoicePopup(String docId, Map<String, dynamic> data,
-      {String reason = '', CompanyProfile profile = const CompanyProfile()}) {
+      {String reason = '', CompanyProfile profile = const CompanyProfile(), String tier = 'b2r'}) {
     final customerCtrl = TextEditingController(text: data['customer'] ?? '');
     final areaCtrl = TextEditingController(text: data['area'] ?? '');
     final dateCtrl = TextEditingController(text: data['salesDate'] ?? '');
@@ -662,19 +665,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
     int discountValue = int.tryParse(data['discountValue']?.toString() ?? "0") ?? 0;
     String discountType = data['discountType']?.toString() ?? "flat";
 
-    int calculateTotal() {
-      int total = 0;
+    // Exact rupees (a TP of 13.75 stays 13.75), rounded to whole rupees for the bill.
+    num calculateTotal() {
+      double total = 0;
       for (var item in items) {
-        total += (num.tryParse(item["Gross Total"]?.toString() ?? "0") ?? 0).toInt();
+        total += (num.tryParse(item["Gross Total"]?.toString() ?? "0") ?? 0).toDouble();
       }
-      return total;
+      return double.parse(total.toStringAsFixed(2));
     }
 
-    int calculateGrandTotal() {
+    num calculateGrandTotal() {
       final total = calculateTotal();
-      return discountType == "percent"
-          ? total - ((total * discountPercent) ~/ 100)
-          : total - discountValue;
+      return (discountType == "percent" ? total - total * discountPercent / 100 : total - discountValue).round();
     }
 
     // Sales tax on this invoice: on if it was made with it. The office can add it (when the company
@@ -689,12 +691,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     /// What the shop pays: the total after discount, plus sales tax if it is added on top.
     double withTax() => ((taxNow()['grandTotal'] as num?) ?? calculateGrandTotal()).toDouble();
-
-    void recalcRow(int i) {
-      int tp = (num.tryParse(items[i]["TP"]?.toString() ?? "0") ?? 0).toInt();
-      int qty = (num.tryParse(items[i]["QTY"]?.toString() ?? "0") ?? 0).toInt();
-      items[i]["Gross Total"] = (tp * qty).toString();
-    }
 
     showDialog(
       context: context,
@@ -731,84 +727,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       child: Text("Invoice Items", style: _Tokens.display(size: 15)),
                     ),
                     const SizedBox(height: 10),
-                    Column(
-                      children: List.generate(items.length, (i) {
-                        return Container(
-                          margin: const EdgeInsets.symmetric(vertical: 6),
-                          decoration: BoxDecoration(
-                            color: _Tokens.bg,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: _Tokens.border),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Column(
-                              children: [
-                                TextField(
-                                  style: _Tokens.body(),
-                                  decoration: _Tokens.fieldDecoration(label: "Product Name"),
-                                  controller: TextEditingController(text: items[i]["Product Name"]?.toString() ?? ""),
-                                  onChanged: (v) => items[i]["Product Name"] = v,
-                                ),
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: TextField(
-                                        style: _Tokens.body(),
-                                        decoration: _Tokens.fieldDecoration(label: "TP"),
-                                        keyboardType: TextInputType.number,
-                                        controller: TextEditingController(text: items[i]["TP"]?.toString() ?? "0"),
-                                        onChanged: (v) {
-                                          items[i]["TP"] = v;
-                                          recalcRow(i);
-                                          setState(() {});
-                                        },
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: TextField(
-                                        style: _Tokens.body(),
-                                        decoration: _Tokens.fieldDecoration(label: "QTY"),
-                                        keyboardType: TextInputType.number,
-                                        controller: TextEditingController(text: items[i]["QTY"]?.toString() ?? "0"),
-                                        onChanged: (v) {
-                                          items[i]["QTY"] = v;
-                                          recalcRow(i);
-                                          setState(() {});
-                                        },
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text("Gross: ${items[i]["Gross Total"]}", style: _Tokens.body(color: _Tokens.green, w: FontWeight.w700)),
-                                ),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: IconButton(
-                                    icon: Icon(Icons.delete_outline, color: _Tokens.error),
-                                    onPressed: () { items.removeAt(i); setState(() {}); },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
-                    OutlinedButton.icon(
-                      icon: Icon(Icons.add, color: _Tokens.navy),
-                      label: Text("Add Product", style: _Tokens.body(color: _Tokens.navy, w: FontWeight.w600)),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: _Tokens.border),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: () { setState(() { items.add({"Product Name": "", "TP": "0", "QTY": "0", "BNS": "0", "Gross Total": "0"}); }); },
-                    ),
+                    // Product search fills size and TP at the shop's price; FOC follows the scheme.
+                    InvoiceLinesEditor(items: items, tier: tier, day: invoiceDay(data), onChanged: () => setState(() {})),
                     Divider(color: _Tokens.border),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -851,6 +771,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 onPressed: () async {
+                  items.removeWhere((it) => (it['Product Name'] ?? '').toString().trim().isEmpty); // empty new lines
                   final salesDate = DateFormat("dd-MM-yyyy").tryParse(dateCtrl.text.trim());
                   // A new Sales Date can't move it into the closed books either.
                   if (salesDate != null && !await ensureOpenPeriod(context, salesDate)) return;
