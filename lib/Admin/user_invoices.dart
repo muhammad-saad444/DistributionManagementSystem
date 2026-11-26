@@ -661,9 +661,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
     // a deep copy: the invoice's own lines stay as they were (for Cancel and for the audit log)
     List<Map<String, dynamic>> items = [for (final it in (data["items"] as List? ?? const [])) if (it is Map) Map<String, dynamic>.from(it)];
 
-    int discountPercent = int.tryParse(data['discountPercent']?.toString() ?? "0") ?? 0;
-    int discountValue = int.tryParse(data['discountValue']?.toString() ?? "0") ?? 0;
-    String discountType = data['discountType']?.toString() ?? "flat";
+    // The booker's discount, read exactly: "2.5" (or 5.0) was read as a whole number before, failed,
+    // and became 0 — and saving the edit then wiped the shop's discount.
+    String discountType = data['discountType']?.toString() ?? "pkr"; // percent, or Rs (pkr / amount / flat)
+    final bool isPercentAtStart = discountType == "percent";
+    double readDiscount(dynamic v) => (num.tryParse('${v ?? ''}'.trim()) ?? 0).toDouble();
+    double discountPercent = readDiscount(data['discountPercent'] ?? data['discountValue']);
+    double discountValue = readDiscount(data['discountValue'] ?? data['discountPercent']);
+    String discountText(double v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
+    final discountCtrl = TextEditingController(text: discountText(isPercentAtStart ? discountPercent : discountValue));
 
     // Exact rupees (a TP of 13.75 stays 13.75), rounded to whole rupees for the bill.
     num calculateTotal() {
@@ -736,7 +742,42 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text("Total: ${calculateTotal()}", style: _Tokens.body()),
-                          Text("Discount: ${discountType == 'percent' ? '$discountPercent%' : discountValue}", style: _Tokens.body(color: _Tokens.muted)),
+                          const SizedBox(height: 8),
+                          Row(children: [
+                            SizedBox(
+                              width: 120,
+                              child: DropdownButtonFormField<String>(
+                                initialValue: discountType == "percent" ? "percent" : "pkr",
+                                decoration: _Tokens.fieldDecoration(label: "Discount"),
+                                items: const [
+                                  DropdownMenuItem(value: "percent", child: Text("%")),
+                                  DropdownMenuItem(value: "pkr", child: Text("Rs")),
+                                ],
+                                onChanged: (v) => setState(() {
+                                  // keep the shop's own word for Rs (pkr / amount) when it was already Rs
+                                  discountType = v == "percent" ? "percent" : (discountType == "percent" ? "pkr" : discountType);
+                                  final n = readDiscount(discountCtrl.text);
+                                  discountPercent = n;
+                                  discountValue = n;
+                                }),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            SizedBox(
+                              width: 140,
+                              child: TextField(
+                                controller: discountCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: _Tokens.fieldDecoration(label: discountType == "percent" ? "Percent" : "Rupees"),
+                                onChanged: (v) => setState(() {
+                                  final n = readDiscount(v);
+                                  discountPercent = n;
+                                  discountValue = n;
+                                }),
+                              ),
+                            ),
+                          ]),
+                          const SizedBox(height: 8),
                           if (canTax)
                             Row(children: [
                               Text("Sales tax", style: _Tokens.body()),
@@ -782,9 +823,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     if (salesDate != null) "salesDateTs": Timestamp.fromDate(salesDate),
                     "items": items,
                     "total": calculateTotal(),
+                    // saved the way Book Order saves it: the typed number in both fields
                     "discountType": discountType,
-                    "discountPercent": discountPercent,
-                    "discountValue": discountValue,
+                    "discountPercent": discountText(discountType == "percent" ? discountPercent : discountValue),
+                    "discountValue": discountText(discountType == "percent" ? discountPercent : discountValue),
                     "grandTotal": calculateGrandTotal(),
                     // sales tax again at the rate the invoice was made with (sets grandTotal too)
                     ...taxNow(),
