@@ -41,6 +41,7 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
   bool _picking = false;
   bool _saving = false;
   final _picked = <String>{}; // bills this payment pays
+  bool _payOpening = false; // and the opening balance still due
 
   @override
   void initState() {
@@ -68,13 +69,27 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
           for (final (p, _) in open)
             if (widget.billId == null || p.id == widget.billId) p.id,
         ]);
-      final due = open.where((e) => _picked.contains(e.$1.id)).fold<num>(0, (s, e) => s + e.$2.due) +
-          (widget.billId == null ? b.openingDueOf(widget.supplier.id) : 0);
-      if (due > 0) _amount.text = due.round().toString();
+      _payOpening = widget.billId == null && b.openingDueOf(widget.supplier.id) > 0;
       setState(() => _book = b);
+      _fillAmount();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  num get _openingDue => _book?.openingDueOf(widget.supplier.id) ?? 0;
+
+  /// The amount follows what's ticked (it can still be typed over, e.g. to pay part).
+  void _fillAmount() {
+    final due = _chosen.fold<num>(0, (s, e) => s + e.$2) + (_payOpening ? _openingDue : 0);
+    _amount.text = due > 0 ? due.round().toString() : '';
+  }
+
+  /// How the amount is split: the opening balance first (if ticked), then the ticked bills in
+  /// order. Returns the part for the opening balance and each bill's share.
+  (num, List<BillShare>) get _split {
+    final opening = _payOpening ? (_value < _openingDue ? _value : _openingDue) : 0;
+    return (opening, splitOverBills(_value - opening, _chosen));
   }
 
   num get _value => num.tryParse(_amount.text.trim().replaceAll(',', '')) ?? 0;
@@ -141,7 +156,7 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
         date: _date,
         method: _method,
         proof: _proof!,
-        bills: splitOverBills(_value, _chosen),
+        bills: _split.$2,
         reference: _reference.text,
         fromAccount: _fromAccount.text,
         chequeNo: _chequeNo.text,
@@ -202,10 +217,12 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
     final s = book.supplier(widget.supplier.id) ?? widget.supplier;
     final balance = book.balanceOf(s.id);
     final open = book.unpaidBills(s.id);
-    final shares = {for (final b in splitOverBills(_value, _chosen)) b.purchaseId: b.amount};
-    final covered = shares.values.fold<num>(0, (a, b) => a + b);
+    final (toOpening, billShares) = _split;
+    final shares = {for (final b in billShares) b.purchaseId: b.amount};
+    final covered = toOpening + shares.values.fold<num>(0, (a, b) => a + b);
     final extra = _value - covered;
     final openingDue = book.openingDueOf(s.id);
+    Widget pays(num v) => Text('pays ${crmRs(v)}', style: CrmTokens.body(size: 12, color: CrmTokens.green, w: FontWeight.w700));
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: [
@@ -214,14 +231,66 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
           const SizedBox(width: 8),
           Expanded(child: CrmStat(label: 'Unpaid bills', value: '${open.length}')),
         ]),
-        const SizedBox(height: 14),
+        const CrmSectionTitle('What are you paying?'),
+        if (open.isEmpty && openingDue <= 0)
+          Text('Nothing is due. This payment is kept as an advance for the next bill.', style: CrmTokens.body(color: CrmTokens.muted))
+        else ...[
+          if (openingDue > 0)
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              activeColor: CrmTokens.navy,
+              value: _payOpening,
+              onChanged: (v) => setState(() {
+                _payOpening = v == true;
+                _fillAmount();
+              }),
+              title: Text('Opening balance', style: CrmTokens.body(w: FontWeight.w600)),
+              subtitle: Text('Due ${crmRs(openingDue)}  ·  owed before they were added',
+                  style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+              secondary: toOpening >= 1 ? pays(toOpening) : null,
+            ),
+          for (final (p, st) in open)
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              activeColor: CrmTokens.navy,
+              value: _picked.contains(p.id),
+              onChanged: (v) => setState(() {
+                v == true ? _picked.add(p.id) : _picked.remove(p.id);
+                _fillAmount();
+              }),
+              title: Text(
+                '${p.billNo.isEmpty ? 'Bill' : 'Bill ${p.billNo}'}  ·  ${crmDay.format(p.date)}',
+                style: CrmTokens.body(w: FontWeight.w600),
+              ),
+              subtitle: Text(
+                'Due ${crmRs(st.due)}${st.isPart ? ' of ${crmRs(st.total)}' : ''}'
+                '${st.overdueOn(DateTime.now()) ? '  ·  overdue' : '  ·  by ${crmDay.format(st.dueDate)}'}',
+                style: CrmTokens.body(size: 12, color: st.overdueOn(DateTime.now()) ? CrmTokens.red : CrmTokens.muted),
+              ),
+              secondary: shares[p.id] == null ? null : pays(shares[p.id]!),
+            ),
+        ],
+        const SizedBox(height: 10),
         TextField(
           controller: _amount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: CrmTokens.body(size: 15, w: FontWeight.w600),
-          decoration: crmInput('Amount paid (Rs.)', icon: Icons.payments_outlined),
+          decoration: crmInput('Amount paid (Rs.)', icon: Icons.payments_outlined, hint: 'Filled from what you tick; change it to pay part'),
           onChanged: (_) => setState(() {}),
         ),
+        if (extra >= 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '${crmRs(extra)} is more than what you ticked: it pays ${openingDue > toOpening ? 'the opening balance and ' : ''}'
+              'the oldest bills first, and anything left stays as an advance.',
+              style: CrmTokens.body(size: 12, color: CrmTokens.amber, w: FontWeight.w600),
+            ),
+          ),
         const SizedBox(height: 12),
         _dateBox('Date paid', _date, (d) => _date = d, last: DateTime.now()),
         const CrmSectionTitle('How was it paid?'),
@@ -241,45 +310,6 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
         ..._methodFields(s),
         const CrmSectionTitle('Proof'),
         _proofBox(),
-        const CrmSectionTitle('Bills this pays'),
-        if (open.isEmpty && openingDue <= 0)
-          Text('No unpaid bills. This payment is kept as an advance for the next bill.',
-              style: CrmTokens.body(color: CrmTokens.muted))
-        else ...[
-          if (openingDue > 0)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text('Opening balance still due: ${crmRs(openingDue)}. Money not tied to a bill pays it first.',
-                  style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
-            ),
-          for (final (p, st) in open)
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              activeColor: CrmTokens.navy,
-              value: _picked.contains(p.id),
-              onChanged: (v) => setState(() => v == true ? _picked.add(p.id) : _picked.remove(p.id)),
-              title: Text(
-                '${p.billNo.isEmpty ? 'Bill' : 'Bill ${p.billNo}'}  ·  ${crmDay.format(p.date)}',
-                style: CrmTokens.body(w: FontWeight.w600),
-              ),
-              subtitle: Text(
-                'Due ${crmRs(st.due)}${st.isPart ? ' of ${crmRs(st.total)}' : ''}'
-                '${st.overdueOn(DateTime.now()) ? '  ·  overdue' : '  ·  by ${crmDay.format(st.dueDate)}'}',
-                style: CrmTokens.body(size: 12, color: st.overdueOn(DateTime.now()) ? CrmTokens.red : CrmTokens.muted),
-              ),
-              secondary: shares[p.id] == null
-                  ? null
-                  : Text('pays ${crmRs(shares[p.id]!)}', style: CrmTokens.body(size: 12, color: CrmTokens.green, w: FontWeight.w700)),
-            ),
-          if (extra >= 1)
-            Text(
-              '${crmRs(extra)} is not tied to a ticked bill: it pays the opening balance and the oldest bills first, '
-              'and anything left stays as an advance.',
-              style: CrmTokens.body(size: 12, color: CrmTokens.muted),
-            ),
-        ],
         const SizedBox(height: 12),
         TextField(controller: _note, style: CrmTokens.body(), decoration: crmInput('Note (optional)')),
         const SizedBox(height: 20),

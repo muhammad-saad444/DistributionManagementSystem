@@ -72,6 +72,25 @@ void main() {
       expect(book.balanceOf('s1'), 1200);
     });
 
+    test('paying just the opening balance leaves the bill unpaid', () {
+      final withOpening = Supplier(id: 's1', name: 'Supplier', openingBalance: 10000, openingDate: DateTime(2026, 11, 5));
+      final book = PayablesBook([withOpening], [bill('b1', DateTime(2026, 11, 5), 270000)], [payment('p1', DateTime(2026, 12, 1), 10000)]);
+      expect(book.openingDueOf('s1'), 0);
+      expect(book.billStatus(book.purchases.single).label, 'Unpaid');
+      expect(book.balanceOf('s1'), 270000);
+    });
+
+    test('paying just the bill leaves the opening balance due', () {
+      final withOpening = Supplier(id: 's1', name: 'Supplier', openingBalance: 10000, openingDate: DateTime(2026, 11, 5));
+      final book = PayablesBook(
+        [withOpening],
+        [bill('b1', DateTime(2026, 11, 5), 270000)],
+        [payment('p1', DateTime(2026, 12, 1), 270000, bills: const [BillShare('b1', '1', 270000)])],
+      );
+      expect(book.billStatus(book.purchases.single).isPaid, isTrue);
+      expect(book.openingDueOf('s1'), 10000);
+    });
+
     test('goods returned count towards the oldest bill', () {
       final book = PayablesBook([supplier], [bill('b1', jan, 1000), bill('r1', feb, 1000, isReturn: true)], const []);
       expect(book.billStatus(book.purchases[0]).isPaid, isTrue);

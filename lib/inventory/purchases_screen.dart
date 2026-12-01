@@ -561,7 +561,7 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
                 r.debit == 0 ? null : r.debit,
                 r.credit == 0 ? null : r.credit,
                 r.balance.abs(),
-                r.balance >= 0 ? 'Cr' : 'Dr',
+                _crDr(r.balance),
                 r.payment == null ? '' : (r.payment!.hasProof ? 'Attached' : 'None'),
               ],
           ],
@@ -572,7 +572,7 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
             rows.fold<num>(0, (t, r) => t + r.debit),
             rows.fold<num>(0, (t, r) => t + r.credit),
             book.balanceOf(s.id).abs(),
-            book.balanceOf(s.id) >= 0 ? 'Cr' : 'Dr',
+            _crDr(book.balanceOf(s.id)),
             null,
           ],
         ),
@@ -778,7 +778,7 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
           ),
           cell(row.debit == 0 ? '' : fmt.format(row.debit), color: CrmTokens.green),
           cell(row.credit == 0 ? '' : fmt.format(row.credit), color: CrmTokens.red),
-          cell('${fmt.format(row.balance.abs())} ${row.balance >= 0 ? 'Cr' : 'Dr'}', width: 92, bold: true),
+          cell('${fmt.format(row.balance.abs())} ${_crDr(row.balance)}'.trim(), width: 92, bold: true),
         ]),
       ),
     );
@@ -1007,3 +1007,6 @@ class _InventorySummaryRowState extends State<InventorySummaryRow> {
     ]);
   }
 }
+
+/// Cr: you owe them; Dr: they owe you; nothing when settled (no "0 Cr").
+String _crDr(num balance) => balance.abs() < 1 ? '' : (balance > 0 ? 'Cr' : 'Dr');
