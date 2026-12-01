@@ -22,7 +22,7 @@ import 'package:intl/intl.dart';
 import '../account/account.dart';
 import '../ui/app_theme.dart';
 
-enum AuditArea { invoice, payment, expense, cash, stock, purchase, returns, trip, product, books, cheque }
+enum AuditArea { invoice, payment, expense, cash, stock, purchase, returns, trip, product, books, cheque, team }
 
 extension AuditAreaX on AuditArea {
   String get label => switch (this) {
@@ -37,6 +37,7 @@ extension AuditAreaX on AuditArea {
         AuditArea.product => 'Products',
         AuditArea.books => 'Closed books',
         AuditArea.cheque => 'Cheques',
+        AuditArea.team => 'Team',
       };
 
   IconData get icon => switch (this) {
@@ -51,6 +52,7 @@ extension AuditAreaX on AuditArea {
         AuditArea.product => Icons.sell_outlined,
         AuditArea.books => Icons.lock_outline,
         AuditArea.cheque => Icons.money_outlined,
+        AuditArea.team => Icons.people_outline,
       };
 }
 

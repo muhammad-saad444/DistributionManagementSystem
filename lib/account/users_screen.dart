@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../crm/crm_ui.dart';
 import 'account.dart';
 import 'add_user_dialog.dart';
+import 'handover.dart';
 
 class UsersScreen extends StatefulWidget {
   const UsersScreen({super.key});
@@ -67,6 +68,107 @@ class _UsersScreenState extends State<UsersScreen> {
       );
     }
     if (await showAddUserDialog(context, roles: roles)) _load();
+  }
+
+  /// Gives [from]'s areas, shops and open follow-ups to another booker (e.g. when [from] leaves).
+  Future<void> _handOver(AppUser from) async {
+    final others = [
+      for (final u in _users ?? const <AppUser>[])
+        if (u.role == Role.booker && u.isActive && u.uid != from.uid) u,
+    ];
+    if (others.isEmpty) {
+      return crmSnack(context, 'Add the new booker first (Add user), then hand over to them.', error: true);
+    }
+    final loading = loadHandover(from);
+    AppUser? to;
+    var switchOff = from.isActive;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text('Hand over ${from.display}\'s work', style: CrmTokens.display(size: 17)),
+          content: SizedBox(
+            width: 420,
+            child: FutureBuilder<Handover>(
+              future: loading,
+              builder: (_, snap) {
+                if (snap.hasError) return Text("Couldn't load their shops. Try again.", style: CrmTokens.body(color: CrmTokens.red));
+                final h = snap.data;
+                if (h == null) return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+                Widget line(IconData icon, String text) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(children: [
+                        Icon(icon, size: 18, color: CrmTokens.navy),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(text, style: CrmTokens.body())),
+                      ]),
+                    );
+                return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (h.isEmpty)
+                    Text('${from.display} has no areas, shops or open follow-ups to hand over.', style: CrmTokens.body())
+                  else ...[
+                    Text('These move to the new booker:', style: CrmTokens.body(w: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    line(Icons.map_outlined,
+                        '${h.areas.length} area${h.areas.length == 1 ? '' : 's'}${h.areas.isEmpty ? '' : ': ${h.areas.join(', ')}'}'),
+                    line(Icons.storefront_outlined, '${h.shops.length} shop${h.shops.length == 1 ? '' : 's'}'
+                        '${h.allocatedShops.isEmpty ? '' : ' (+ ${h.allocatedShops.length} on their allocated list)'}'),
+                    line(Icons.event_note_outlined, '${h.followUps.length} open follow-up${h.followUps.length == 1 ? '' : 's'}'),
+                    const SizedBox(height: 14),
+                    DropdownButtonFormField<AppUser>(
+                      initialValue: to,
+                      decoration: crmInput('New booker', icon: Icons.person_add_alt_1_outlined),
+                      items: [for (final u in others) DropdownMenuItem(value: u, child: Text(u.display, style: CrmTokens.body()))],
+                      onChanged: (v) => set(() => to = v),
+                    ),
+                    if (from.isActive)
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: switchOff,
+                        onChanged: (v) => set(() => switchOff = v == true),
+                        title: Text('Also switch ${from.display} off (they left)', style: CrmTokens.body()),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Their past invoices, payments and visits stay under their name, so reports still show who did the work.',
+                      style: CrmTokens.body(size: 12, color: CrmTokens.muted),
+                    ),
+                  ],
+                ]);
+              },
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: CrmTokens.body())),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+              onPressed: to == null ? null : () => Navigator.pop(ctx, true),
+              child: Text('Hand over', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
+            ),
+          ],
+        ),
+      ),
+    );
+    final target = to;
+    if (ok != true || target == null || !mounted) return;
+    try {
+      final h = await loading;
+      final moved = await handOver(from, target, h);
+      if (switchOff && from.isActive) await setUserActive(from, false);
+      if (!mounted) return;
+      crmSnack(
+        context,
+        '${target.display} now has ${moved.areas} area${moved.areas == 1 ? '' : 's'}, ${moved.shops} shop${moved.shops == 1 ? '' : 's'} '
+        'and ${moved.followUps} follow-up${moved.followUps == 1 ? '' : 's'} from ${from.display}'
+        '${switchOff ? '. ${from.display} is switched off.' : '.'}',
+      );
+      _load();
+    } catch (e) {
+      debugPrint('Hand over failed: $e');
+      if (mounted) crmSnack(context, "Couldn't hand over. Check your connection and try again.", error: true);
+    }
   }
 
   Future<void> _resetPassword(AppUser u) async {
@@ -199,6 +301,8 @@ class _UsersScreenState extends State<UsersScreen> {
                               _chooseSections(u);
                             case 'reset':
                               _resetPassword(u);
+                            case 'handover':
+                              _handOver(u);
                             case 'off':
                               _run(() => setUserActive(u, false), '${u.display} switched off');
                             case 'on':
@@ -210,6 +314,8 @@ class _UsersScreenState extends State<UsersScreen> {
                           if (u.role != Role.booker) const PopupMenuItem(value: 'booker', child: Text('Make booker')),
                           if (u.role == Role.admin && (Account.user?.role == Role.owner || Account.user?.sections == null))
                             const PopupMenuItem(value: 'access', child: Text('Choose what they can open')),
+                          if (u.role == Role.booker)
+                            const PopupMenuItem(value: 'handover', child: Text('Hand over shops & areas…')),
                           const PopupMenuItem(value: 'reset', child: Text('Send password reset email')),
                           u.isActive
                               ? const PopupMenuItem(value: 'off', child: Text('Switch off (can\'t log in)'))
