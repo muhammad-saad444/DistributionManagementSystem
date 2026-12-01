@@ -211,6 +211,7 @@ List<CashLine> buildCashLines({
     ));
   }
   for (final m in supplierPayments) {
+    if (m['status'] == 'bounced') continue; // a bounced cheque never left the bank
     final amount = _n(m['amount']);
     final date = _ts(m['date']);
     if (amount <= 0 || date == null) continue;

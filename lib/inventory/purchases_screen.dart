@@ -4,8 +4,10 @@ import 'package:an_agency/ui/app_theme.dart';
 import 'package:intl/intl.dart';
 
 import '../crm/crm_ui.dart';
+import '../ui/excel_export.dart';
 import 'inventory_data.dart';
 import 'purchase_form.dart';
+import 'supplier_pay_screen.dart';
 import 'quotations_screen.dart';
 import '../orders/purchase_orders_screen.dart';
 
@@ -122,16 +124,37 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
 // Bills
 // -----------------------------------------------------------------------------
 
-class _BillsTab extends StatelessWidget {
+class _BillsTab extends StatefulWidget {
   final PayablesBook book;
   final VoidCallback onChanged;
   final VoidCallback onReturn;
   const _BillsTab({required this.book, required this.onChanged, required this.onReturn});
 
   @override
+  State<_BillsTab> createState() => _BillsTabState();
+}
+
+class _BillsTabState extends State<_BillsTab> {
+  String _show = 'All'; // All, Unpaid, Overdue, Paid, Returns
+
+  @override
   Widget build(BuildContext context) {
-    final month = DateTime(DateTime.now().year, DateTime.now().month);
+    final book = widget.book;
+    final onChanged = widget.onChanged;
+    final onReturn = widget.onReturn;
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month);
     final thisMonth = book.purchases.where((p) => !p.date.isBefore(month));
+    final bills = book.purchases.where((p) => !p.isReturn);
+    final unpaid = bills.where((p) => !book.billStatus(p).isPaid);
+    final overdue = unpaid.where((p) => book.billStatus(p).overdueOn(now));
+    final shown = book.purchases.where((p) => switch (_show) {
+          'Unpaid' => !p.isReturn && !book.billStatus(p).isPaid,
+          'Overdue' => !p.isReturn && book.billStatus(p).overdueOn(now),
+          'Paid' => !p.isReturn && book.billStatus(p).isPaid,
+          'Returns' => p.isReturn,
+          _ => true,
+        });
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
       children: [
@@ -140,10 +163,39 @@ class _BillsTab extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: CrmStat(
+              label: 'Overdue bills',
+              value: crmRs(overdue.fold<num>(0, (s, p) => s + book.billStatus(p).due)),
+              color: overdue.isEmpty ? CrmTokens.green : CrmTokens.red,
+              onTap: () => setState(() => _show = 'Overdue'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: CrmStat(
               label: 'Bought this month',
               value: crmRs(thisMonth.fold<num>(0, (s, p) => s + p.payableEffect)),
             ),
           ),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final (label, count) in [
+            ('All', book.purchases.length),
+            ('Unpaid', unpaid.length),
+            ('Overdue', overdue.length),
+            ('Paid', bills.length - unpaid.length),
+            ('Returns', book.purchases.length - bills.length),
+          ])
+            ChoiceChip(
+              label: Text('$label ($count)',
+                  style: CrmTokens.body(size: 12, w: FontWeight.w600, color: _show == label ? Colors.white : CrmTokens.navy)),
+              selected: _show == label,
+              selectedColor: CrmTokens.navy,
+              backgroundColor: Colors.white,
+              showCheckmark: false,
+              side: const BorderSide(color: CrmTokens.border),
+              onSelected: (_) => setState(() => _show = label),
+            ),
         ]),
         const SizedBox(height: 10),
         Align(
@@ -157,11 +209,13 @@ class _BillsTab extends StatelessWidget {
         const CrmSectionTitle('Bills and returns'),
         if (book.purchases.isEmpty)
           const CrmEmpty(icon: Icons.receipt_long_outlined, text: 'No purchases yet. Tap New purchase when stock arrives from a supplier.')
+        else if (shown.isEmpty)
+          CrmEmpty(icon: Icons.task_alt, text: 'Nothing under $_show.')
         else
-          for (final p in book.purchases)
+          for (final p in shown)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: PurchaseTile(purchase: p, onChanged: onChanged),
+              child: PurchaseTile(purchase: p, onChanged: onChanged, book: book),
             ),
       ],
     );
@@ -171,13 +225,15 @@ class _BillsTab extends StatelessWidget {
 class PurchaseTile extends StatelessWidget {
   final Purchase purchase;
   final VoidCallback onChanged;
-  const PurchaseTile({super.key, required this.purchase, required this.onChanged});
+  final PayablesBook? book; // to show whether the bill is paid
+  const PurchaseTile({super.key, required this.purchase, required this.onChanged, this.book});
 
   @override
   Widget build(BuildContext context) {
     final p = purchase;
+    final st = p.isReturn ? null : book?.billStatus(p);
     return CrmCard(
-      onTap: () => _showPurchase(context, p, onChanged),
+      onTap: () => _showPurchase(context, p, onChanged, book: book),
       padding: const EdgeInsets.all(12),
       child: Row(children: [
         CircleAvatar(
@@ -202,8 +258,18 @@ class PurchaseTile extends StatelessWidget {
             ),
           ]),
         ),
-        Text('${p.isReturn ? '−' : ''}${crmRs(p.total)}',
-            style: CrmTokens.body(size: 14, w: FontWeight.w700, color: p.isReturn ? CrmTokens.red : CrmTokens.navy)),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('${p.isReturn ? '−' : ''}${crmRs(p.total)}',
+              style: CrmTokens.body(size: 14, w: FontWeight.w700, color: p.isReturn ? CrmTokens.red : CrmTokens.navy)),
+          if (st != null) ...[
+            const SizedBox(height: 3),
+            _tag(
+              st.isPaid ? 'Paid' : (st.isPart ? '${crmRs(st.due)} due' : 'Unpaid'),
+              st.isPaid ? CrmTokens.green : (st.overdueOn(DateTime.now()) ? CrmTokens.red : CrmTokens.amber),
+              st.isPaid ? Icons.check_circle_outline : (st.overdueOn(DateTime.now()) ? Icons.warning_amber_rounded : Icons.schedule),
+            ),
+          ],
+        ]),
       ]),
     );
   }
@@ -211,7 +277,14 @@ class PurchaseTile extends StatelessWidget {
 
 String _qty(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
-Future<void> _showPurchase(BuildContext context, Purchase p, VoidCallback onChanged) async {
+Future<void> _showPurchase(BuildContext context, Purchase p, VoidCallback onChanged, {PayablesBook? book}) async {
+  final st = p.isReturn ? null : book?.billStatus(p);
+  final supplier = book?.supplier(p.supplierId);
+  final payments = [
+    for (final pay in book?.paymentsOf(p.supplierId) ?? const <SupplierPayment>[])
+      for (final b in pay.bills)
+        if (b.purchaseId == p.id) (pay, b.amount),
+  ];
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -267,6 +340,60 @@ Future<void> _showPurchase(BuildContext context, Purchase p, VoidCallback onChan
             if (p.note.isNotEmpty) ...[
               const SizedBox(height: 10),
               Text(p.note, style: CrmTokens.body(color: CrmTokens.muted)),
+            ],
+            if (st != null) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: st.isPaid ? CrmTokens.greenBg : (st.overdueOn(DateTime.now()) ? CrmTokens.redBg : CrmTokens.amberBg),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(
+                    st.isPaid
+                        ? 'Paid in full'
+                        : '${st.label}: ${crmRs(st.due)} still to pay'
+                            '${st.overdueOn(DateTime.now()) ? ' (overdue since ${crmDay.format(st.dueDate)})' : ' by ${crmDay.format(st.dueDate)}'}',
+                    style: CrmTokens.body(w: FontWeight.w700),
+                  ),
+                  if (st.paid >= 1) Text('Paid so far ${crmRs(st.paid)} of ${crmRs(st.total)}', style: CrmTokens.body(size: 12)),
+                ]),
+              ),
+              if (payments.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text('Payments against this bill', style: CrmTokens.body(size: 12, color: CrmTokens.muted, w: FontWeight.w700)),
+                for (final (pay, amount) in payments)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(pay.hasProof ? Icons.verified_outlined : Icons.report_gmailerrorred_outlined,
+                        color: pay.bounced ? CrmTokens.red : (pay.hasProof ? CrmTokens.green : CrmTokens.red)),
+                    title: Text('${crmRs(amount)}  ·  ${crmDay.format(pay.date)}${pay.bounced ? '  ·  bounced' : ''}',
+                        style: CrmTokens.body(w: FontWeight.w600)),
+                    subtitle: Text(pay.howPaid, style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+                    trailing: pay.hasProof
+                        ? TextButton(onPressed: () => viewProof(ctx, pay), child: Text('Proof', style: CrmTokens.body(color: CrmTokens.navy)))
+                        : null,
+                  ),
+              ],
+              if (!st.isPaid && supplier != null) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                    onPressed: () async {
+                      if (await paySupplier(ctx, supplier, billId: p.id)) {
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        onChanged();
+                      }
+                    },
+                    icon: const Icon(Icons.payments_outlined, color: CrmTokens.navyDark),
+                    label: Text('Pay this bill', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
+                  ),
+                ),
+              ],
             ],
             const SizedBox(height: 18),
             Align(
@@ -407,72 +534,50 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
   }
 
   Future<void> _pay() async {
-    final balance = _book?.balanceOf(widget.supplier.id) ?? 0;
-    final amount = TextEditingController(text: balance > 0 ? balance.round().toString() : '');
-    final note = TextEditingController();
-    var method = 'Cash';
-    var date = DateTime.now();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => AlertDialog(
-          title: Text('Pay ${widget.supplier.name}', style: CrmTokens.display(size: 17)),
-          content: SizedBox(
-            width: 380,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(
-                controller: amount,
-                autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: CrmTokens.body(),
-                decoration: crmInput('Amount (Rs.)', icon: Icons.payments_outlined),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: method,
-                decoration: crmInput('Method'),
-                items: [for (final m in paymentMethods) DropdownMenuItem(value: m, child: Text(m, style: CrmTokens.body()))],
-                onChanged: (v) => method = v ?? 'Cash',
-              ),
-              const SizedBox(height: 10),
-              InkWell(
-                onTap: () async {
-                  final d = await showDatePicker(context: ctx, initialDate: date, firstDate: DateTime(2023), lastDate: DateTime.now());
-                  if (d != null) set(() => date = d);
-                },
-                child: InputDecorator(
-                  decoration: crmInput('Date', icon: Icons.calendar_today_outlined),
-                  child: Text(crmDay.format(date), style: CrmTokens.body()),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(controller: note, style: CrmTokens.body(), decoration: crmInput('Note / cheque no. (optional)')),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: CrmTokens.body())),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('Save payment', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
-            ),
+    if (await paySupplier(context, widget.supplier)) _load();
+  }
+
+  /// The ledger, oldest first: credit = bills (you owe more), debit = payments and returns.
+  List<LedgerRow> _rows(PayablesBook book) => supplierLedger(book, widget.supplier.id);
+
+  void _export(PayablesBook book) {
+    final s = book.supplier(widget.supplier.id) ?? widget.supplier;
+    final rows = _rows(book);
+    exportToExcel(
+      context,
+      fileName: exportFileName('${s.name} ledger'),
+      title: '${s.display} — supplier ledger',
+      subtitle: 'Credit: bills (you owe more). Debit: payments and returns (you owe less). Balance Cr: you owe them.',
+      sheets: [
+        ExportSheet(
+          name: 'Ledger',
+          headers: const ['Date', 'Particulars', 'Details', 'Debit', 'Credit', 'Balance', 'Dr/Cr', 'Proof'],
+          rows: [
+            for (final r in rows)
+              [
+                r.date,
+                r.title,
+                r.detail,
+                r.debit == 0 ? null : r.debit,
+                r.credit == 0 ? null : r.credit,
+                r.balance.abs(),
+                r.balance >= 0 ? 'Cr' : 'Dr',
+                r.payment == null ? '' : (r.payment!.hasProof ? 'Attached' : 'None'),
+              ],
+          ],
+          totals: [
+            'Total',
+            null,
+            null,
+            rows.fold<num>(0, (t, r) => t + r.debit),
+            rows.fold<num>(0, (t, r) => t + r.credit),
+            book.balanceOf(s.id).abs(),
+            book.balanceOf(s.id) >= 0 ? 'Cr' : 'Dr',
+            null,
           ],
         ),
-      ),
+      ],
     );
-    final value = num.tryParse(amount.text.trim()) ?? 0;
-    final noteText = note.text.trim();
-    amount.dispose();
-    note.dispose();
-    if (ok != true) return;
-    if (value <= 0) return mounted ? crmSnack(context, 'Enter an amount above zero', error: true) : null;
-    try {
-      await addSupplierPayment(widget.supplier, value, date, method, noteText);
-      if (mounted) crmSnack(context, 'Payment of ${crmRs(value)} saved');
-      _load();
-    } catch (e) {
-      if (mounted) crmSnack(context, "Couldn't save the payment. Try again.", error: true);
-    }
   }
 
   Future<void> _deletePayment(SupplierPayment p) async {
@@ -517,24 +622,9 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
           ? Center(child: OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy))))
           : const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
     } else {
-      // Oldest first to build the running balance, shown newest first.
-      final entries = <({DateTime date, Widget Function(num running) build, num effect})>[
-        for (final p in book.purchasesOf(s.id))
-          (date: p.date, effect: p.payableEffect, build: (num r) => _entry(p.isReturn ? 'Return' : 'Bill', p, null, r)),
-        for (final p in book.paymentsOf(s.id))
-          (date: p.date, effect: -p.amount, build: (num r) => _entry('Payment', null, p, r)),
-      ]..sort((a, b) => a.date.compareTo(b.date));
       // The record as saved now (terms, limit, opening balance may have been edited).
       final info = book.supplier(s.id) ?? s;
-      final opening = book.openingOf(s.id);
-      var running = opening;
-      final rows = <Widget>[
-        if (opening != 0) _openingEntry(info, opening),
-      ];
-      for (final e in entries) {
-        running += e.effect;
-        rows.add(e.build(running));
-      }
+      final rows = _rows(book);
       final balance = book.balanceOf(s.id);
       final overdue = book.overdueOf(s.id);
       body = RefreshIndicator(
@@ -598,11 +688,21 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
                 style: CrmTokens.body(color: CrmTokens.muted),
               ),
             ],
-            const CrmSectionTitle('Ledger'),
+            CrmSectionTitle('Ledger', trailing: rows.isEmpty ? null : ExcelButton(onPressed: () => _export(book))),
             if (rows.isEmpty)
               const CrmEmpty(icon: Icons.menu_book_outlined, text: 'No bills or payments with this supplier yet.')
-            else
-              ...rows.reversed,
+            else ...[
+              Text('Credit: bills (you owe more).  Debit: payments and returns (you owe less).  Balance Cr: you owe them.',
+                  style: CrmTokens.body(size: 11, color: CrmTokens.muted)),
+              const SizedBox(height: 8),
+              CrmCard(
+                padding: EdgeInsets.zero,
+                child: Column(children: [
+                  _ledgerLine(null, header: true),
+                  for (final r in rows.reversed) _ledgerLine(r),
+                ]),
+              ),
+            ],
           ],
         ),
       );
@@ -616,62 +716,83 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
     );
   }
 
-  /// What was owed when the supplier was added (shown as the oldest ledger line).
-  Widget _openingEntry(Supplier s, num opening) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: CrmCard(
-          padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Opening balance${s.openingDate == null ? '' : '  ·  ${crmDay.format(s.openingDate!)}'}',
-                    style: CrmTokens.body(w: FontWeight.w600)),
-                Text(opening > 0 ? 'Owed to them when added' : 'They owed us when added',
-                    style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
-              ]),
-            ),
-            Text('${opening < 0 ? '−' : '+'} ${crmRs(opening.abs())}',
-                style: CrmTokens.body(w: FontWeight.w700, color: opening < 0 ? CrmTokens.green : CrmTokens.red)),
-          ]),
-        ),
-      );
-
-  Widget _entry(String kind, Purchase? p, SupplierPayment? pay, num running) {
-    final isPayment = pay != null;
-    final amount = isPayment ? -pay.amount : p!.payableEffect;
-    final date = isPayment ? pay.date : p!.date;
-    final detail = isPayment
-        ? [pay.method, if (pay.note.isNotEmpty) pay.note].join('  ·  ')
-        : [if (p!.billNo.isNotEmpty) 'No. ${p.billNo}', '${p.lines.length} products', '${_qty(p.units)} units'].join('  ·  ');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: CrmCard(
-        padding: const EdgeInsets.all(12),
-        onTap: isPayment ? null : () => _showPurchase(context, p!, _load),
+  /// One ledger line: date and particulars, then Debit | Credit | Balance. Tap a bill or payment
+  /// to open it.
+  Widget _ledgerLine(LedgerRow? r, {bool header = false}) {
+    final fmt = NumberFormat('#,##0');
+    Widget cell(String text, {Color? color, double width = 78, bool bold = false}) => SizedBox(
+          width: width,
+          child: Text(text,
+              textAlign: TextAlign.right,
+              style: CrmTokens.body(
+                  size: header ? 11 : 12,
+                  color: color ?? (header ? CrmTokens.muted : null),
+                  w: header || bold ? FontWeight.w700 : FontWeight.w500)),
+        );
+    if (header) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: CrmTokens.border))),
         child: Row(children: [
+          Expanded(child: Text('DATE · PARTICULARS', style: CrmTokens.body(size: 11, color: CrmTokens.muted, w: FontWeight.w700))),
+          cell('DEBIT'),
+          cell('CREDIT'),
+          cell('BALANCE', width: 92),
+        ]),
+      );
+    }
+    final row = r!;
+    final pay = row.payment;
+    final tags = <Widget>[
+      if (pay != null && row.debit > 0)
+        _tag(pay.hasProof ? 'proof' : 'no proof', pay.hasProof ? CrmTokens.green : CrmTokens.red,
+            pay.hasProof ? Icons.verified_outlined : Icons.report_gmailerrorred_outlined),
+      if (pay != null && pay.chequePending && row.debit > 0) _tag('not cleared', CrmTokens.amber, Icons.schedule),
+      if (pay != null && pay.bounced && row.debit > 0) _tag('bounced', CrmTokens.red, Icons.block),
+      if (row.purchase != null && !row.purchase!.isReturn && _book != null)
+        Builder(builder: (_) {
+          final st = _book!.billStatus(row.purchase!);
+          return _tag(st.isPaid ? 'paid' : (st.isPart ? 'part paid' : 'unpaid'),
+              st.isPaid ? CrmTokens.green : (st.overdueOn(DateTime.now()) ? CrmTokens.red : CrmTokens.amber), null);
+        }),
+    ];
+    return InkWell(
+      onTap: row.purchase != null
+          ? () => _showPurchase(context, row.purchase!, _load, book: _book)
+          : pay != null
+              ? () => showSupplierPayment(context, pay, onDelete: () => _deletePayment(pay), onChanged: _load)
+              : null,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: CrmTokens.border, width: 0.6))),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$kind  ·  ${crmDay.format(date)}', style: CrmTokens.body(w: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text(detail, style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+              Text(row.title, style: CrmTokens.body(w: FontWeight.w600)),
+              Text(
+                [row.date.year <= 2000 ? '' : crmDay.format(row.date), row.detail].where((x) => x.isNotEmpty).join('  ·  '),
+                style: CrmTokens.body(size: 11, color: CrmTokens.muted),
+              ),
+              if (tags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Wrap(spacing: 4, runSpacing: 4, children: tags)),
             ]),
           ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${amount < 0 ? '−' : '+'} ${crmRs(amount.abs())}',
-                style: CrmTokens.body(w: FontWeight.w700, color: amount < 0 ? CrmTokens.green : CrmTokens.red)),
-            Text('Balance ${crmRs(running)}', style: CrmTokens.body(size: 11, color: CrmTokens.muted)),
-          ]),
-          if (isPayment)
-            IconButton(
-              tooltip: 'Delete payment',
-              onPressed: () => _deletePayment(pay),
-              icon: const Icon(Icons.delete_outline, size: 18, color: CrmTokens.muted),
-            ),
+          cell(row.debit == 0 ? '' : fmt.format(row.debit), color: CrmTokens.green),
+          cell(row.credit == 0 ? '' : fmt.format(row.credit), color: CrmTokens.red),
+          cell('${fmt.format(row.balance.abs())} ${row.balance >= 0 ? 'Cr' : 'Dr'}', width: 92, bold: true),
         ]),
       ),
     );
   }
 }
+
+Widget _tag(String text, Color color, IconData? icon) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[Icon(icon, size: 11, color: color), const SizedBox(width: 3)],
+        Text(text, style: CrmTokens.body(size: 10, color: color, w: FontWeight.w700)),
+      ]),
+    );
 
 // -----------------------------------------------------------------------------
 // Profit

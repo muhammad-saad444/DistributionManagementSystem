@@ -5,6 +5,7 @@ import 'package:an_agency/ui/app_theme.dart';
 import '../crm/crm_ui.dart';
 import 'inventory_data.dart';
 import 'quotations_data.dart';
+import 'supplier_pay_screen.dart';
 import '../orders/orders_data.dart';
 
 class PurchaseFormScreen extends StatefulWidget {
@@ -49,10 +50,8 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
   String? _supplierId;
   final _billNo = TextEditingController();
   final _discount = TextEditingController();
-  final _paid = TextEditingController();
   final _note = TextEditingController();
   DateTime _date = DateTime.now();
-  String _method = 'Cash';
   final List<_Line> _lines = [_Line()];
   bool _saving = false;
   bool _tracking = true; // false: an existing business that hasn't set up its opening stock yet
@@ -67,7 +66,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_billNo, _discount, _paid, _note]) {
+    for (final c in [_billNo, _discount, _note]) {
       c.dispose();
     }
     for (final l in _lines) {
@@ -216,8 +215,6 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
           note: _note.text.trim(),
           warehouseId: _warehouseId,
         ),
-        paidNow: widget.isReturn ? 0 : (num.tryParse(_paid.text.trim()) ?? 0),
-        method: _method,
       );
       final q = widget.quotation;
       if (q != null && !widget.isReturn) {
@@ -231,6 +228,30 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
       }
       if (!mounted) return;
       crmSnack(context, widget.isReturn ? 'Return saved. Stock reduced.' : 'Purchase saved. Stock added.');
+      // Paid on the spot? Record it now, with its proof.
+      if (!widget.isReturn) {
+        final payNow = await showDialog<bool>(
+          context: context,
+          builder: (d) => AlertDialog(
+            title: Text('Did you pay this bill now?', style: CrmTokens.display(size: 17)),
+            content: Text(
+              'If you paid ${supplier.name} for it (cash, transfer or cheque), record the payment with its proof. '
+              'Otherwise it shows as unpaid until you pay it.',
+              style: CrmTokens.body(),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Not yet', style: CrmTokens.body())),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                onPressed: () => Navigator.pop(d, true),
+                child: Text('Record payment', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
+              ),
+            ],
+          ),
+        );
+        if (payNow == true && mounted) await paySupplier(context, supplier, billId: purchaseId);
+      }
+      if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
       debugPrint('Saving purchase failed: $e');
@@ -249,7 +270,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
     } catch (_) {
       return true; // can't check right now; don't block the bill
     }
-    final bill = lines.fold<num>(0, (s, l) => s + l.amount) - _discountValue - (num.tryParse(_paid.text.trim()) ?? 0);
+    final bill = lines.fold<num>(0, (s, l) => s + l.amount) - _discountValue;
     if (balance + bill <= supplier.creditLimit || !mounted) return true;
     final ok = await showDialog<bool>(
       context: context,
@@ -401,31 +422,6 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
                 ]),
                 const Divider(height: 22),
                 _sumRow(widget.isReturn ? 'Credit from supplier' : 'Bill total', crmRs(_total), bold: true),
-                if (!widget.isReturn) ...[
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _paid,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: CrmTokens.body(),
-                        decoration: crmInput('Paid now (optional)', icon: Icons.payments_outlined),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      width: 150,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _method,
-                        decoration: crmInput('Method'),
-                        items: [
-                          for (final m in paymentMethods) DropdownMenuItem(value: m, child: Text(m, style: CrmTokens.body())),
-                        ],
-                        onChanged: (v) => setState(() => _method = v ?? 'Cash'),
-                      ),
-                    ),
-                  ]),
-                ],
               ]),
             ),
             const SizedBox(height: 12),
@@ -623,4 +619,3 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
   }
 }
 
-const paymentMethods = ['Cash', 'Bank transfer', 'Cheque', 'Other'];

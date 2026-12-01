@@ -38,7 +38,7 @@ service cloud.firestore {
     // Which module each collection belongs to; everything else is always available.
     function moduleAllows(c, coll) {
       return (!(coll in ['crm_visits', 'crm_followups']) || hasModule(c, 'crm'))
-          && (!(coll in ['purchases', 'supplier_payments', 'stock_moves', 'quotations', 'purchase_orders']) || hasModule(c, 'purchases'))
+          && (!(coll in ['purchases', 'supplier_payments', 'payment_proofs', 'stock_moves', 'quotations', 'purchase_orders']) || hasModule(c, 'purchases'))
           && (!(coll in ['booker_credits', 'customer_recoveries']) || hasModule(c, 'khata'))
           // shop balances are part of both Khata and CRM
           && (coll != 'khata_entries' || hasModule(c, 'khata') || hasModule(c, 'crm'))
@@ -53,7 +53,8 @@ service cloud.firestore {
     // link, attendance, leave requests and payslips. [legacy]: the original company's shared copy.
     function privateColls() {
       return ['employees', 'advances', 'payroll', 'payslips', 'hr_links', 'attendance', 'leave_requests',
-              'sales_orders', 'expenses', 'cash_entries', 'returns', 'targets', 'dispatches', 'audit_log', 'cheques'];
+              'sales_orders', 'expenses', 'cash_entries', 'returns', 'targets', 'dispatches', 'audit_log', 'cheques',
+              'supplier_payments', 'payment_proofs'];
     }
 
     // ---------------------------------------------------------------- closed books
@@ -120,6 +121,36 @@ service cloud.firestore {
     // everything, as before. The owner and the super admin always may.
     function sec(s) { return isSuper() || me().role == 'owner' || !('sections' in me()) || s in me().sections; }
     function accAdmin(c, legacy) { return expAdmin(c, legacy) && sec('accounts'); }
+    // Supplier payments: admins who handle accounts or stock, with the Purchases module on.
+    function payAdmin(c, legacy) {
+      return isSuper() || (expAdmin(c, legacy) && (sec('accounts') || sec('stock')) && hasModule(c, 'purchases'));
+    }
+    // A payment is saved only with its proof: the proof file (written in the same batch), how it
+    // was paid, and that method's details. A cheque starts as issued.
+    function supplierPayOk(proofDoc) {
+      let p = request.resource.data;
+      let m = p.get('method', '');
+      return p.get('proofId', '') is string && p.get('proofId', '') != '' && existsAfter(proofDoc)
+          && p.get('amount', 0) is number && p.get('amount', 0) > 0
+          && m in ['Cash', 'Bank transfer', 'JazzCash / Easypaisa', 'Cheque']
+          && (!(m in ['Bank transfer', 'JazzCash / Easypaisa']) || p.get('reference', '') != '')
+          && (m != 'Cheque' || (p.get('chequeNo', '') != '' && p.get('chequeBank', '') != ''
+                                && p.get('chequeDate', null) is timestamp && p.get('status', '') == 'issued'))
+          && (m == 'Cheque' || p.get('status', '') == '')
+          && (m != 'Cash' || p.get('receivedBy', '') != '');
+    }
+    // After saving, only an issued cheque changes: to cleared or bounced.
+    function chequeSettled() {
+      return resource.data.get('status', '') == 'issued'
+          && request.resource.data.get('status', '') in ['cleared', 'bounced']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusAt', 'statusBy', 'statusNote']);
+    }
+    // A proof file: the bytes (under the 1 MB document limit), its name and type.
+    function proofOk() {
+      let p = request.resource.data;
+      return p.get('data', null) is bytes && p.data.size() <= 950000
+          && p.get('type', '') in ['image/jpeg', 'application/pdf'];
+    }
     function salesAdmin(c, legacy) { return expAdmin(c, legacy) && sec('sales'); }
     function soCancel(c, legacy) {
       return soIn(c, legacy) && resource.data.userId == request.auth.uid && resource.data.status == 'pending'
@@ -215,6 +246,18 @@ service cloud.firestore {
         allow read: if accAdmin(c, false);
         allow create: if isSuper() || auditCreate(member(c));
         allow update, delete: if false;
+      }
+      // Money paid to suppliers: each needs its proof (see supplierPayOk).
+      match /supplier_payments/{d} {
+        allow read, delete: if payAdmin(c, false);
+        allow create: if isSuper() || (payAdmin(c, false) && supplierPayOk(
+            /databases/$(database)/documents/companies/$(c)/payment_proofs/$(request.resource.data.get('proofId', 'none'))));
+        allow update: if isSuper() || (payAdmin(c, false) && chequeSettled());
+      }
+      match /payment_proofs/{d} {
+        allow read, delete: if payAdmin(c, false);
+        allow create: if payAdmin(c, false) && proofOk();
+        allow update: if false;
       }
       match /cheques/{d} {
         allow read: if accAdmin(c, false) || chequeOwnRead(member(c));
@@ -349,6 +392,17 @@ service cloud.firestore {
       allow create: if accAdmin(legacyC(), true) || chequeOwnCreate(legacyMember());
       allow update, delete: if accAdmin(legacyC(), true);
     }
+    match /supplier_payments/{d} {
+      allow read, delete: if payAdmin(legacyC(), true);
+      allow create: if isSuper() || (payAdmin(legacyC(), true) && supplierPayOk(
+          /databases/$(database)/documents/payment_proofs/$(request.resource.data.get('proofId', 'none'))));
+      allow update: if isSuper() || (payAdmin(legacyC(), true) && chequeSettled());
+    }
+    match /payment_proofs/{d} {
+      allow read, delete: if payAdmin(legacyC(), true);
+      allow create: if payAdmin(legacyC(), true) && proofOk();
+      allow update: if false;
+    }
     match /returns/{d} { allow read, write: if salesAdmin(legacyC(), true); }
     match /dispatches/{d} { allow read, write: if salesAdmin(legacyC(), true); }
     match /targets/{d} {
@@ -369,7 +423,7 @@ service cloud.firestore {
           && coll in ['areas', 'booker_credits', 'crm_followups', 'crm_visits',
                       'customer_recoveries', 'customers', 'dsr_reports', 'invoices',
                       'khata_entries', 'load_sheets', 'products', 'purchase_orders', 'purchases', 'quotations',
-                      'sessions', 'settings', 'stock_moves', 'supplier_payments',
+                      'sessions', 'settings', 'stock_moves',
                       'suppliers', 'user_areas', 'user_customers', 'warehouses']
           && (beforeSetup() || isSuper() || legacyMember());
     }

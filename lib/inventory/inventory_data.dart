@@ -1009,6 +1009,21 @@ class Purchase {
   }
 }
 
+/// Which bill a payment pays, and how much of it.
+class BillShare {
+  final String purchaseId;
+  final String billNo;
+  final num amount;
+  const BillShare(this.purchaseId, this.billNo, this.amount);
+
+  Map<String, dynamic> toMap() => {'purchaseId': purchaseId, 'billNo': billNo, 'amount': amount};
+  factory BillShare.fromMap(Map m) =>
+      BillShare((m['purchaseId'] ?? '').toString(), (m['billNo'] ?? '').toString(), _asNum(m['amount']));
+}
+
+/// Money paid to a supplier, with its proof: a bank or wallet transfer's transaction ID and
+/// screenshot, a cheque's number, bank and date with a photo, or a cash receipt and who received
+/// it. A cheque is `issued` until it clears; a bounced cheque doesn't count as paid.
 class SupplierPayment {
   final String id;
   final String supplierId;
@@ -1017,26 +1032,93 @@ class SupplierPayment {
   final DateTime date;
   final String method;
   final String note;
-  const SupplierPayment(this.id, this.supplierId, this.supplierName, this.amount, this.date, this.method, this.note);
+  final String reference; // transfer: the transaction ID
+  final String fromAccount; // transfer: our bank account or wallet it went from
+  final String chequeNo;
+  final String chequeBank;
+  final DateTime? chequeDate;
+  final String receivedBy; // the supplier's person who took it
+  final String proofId; // payment_proofs/{proofId}
+  final String proofName;
+  final String proofType; // image/jpeg or application/pdf
+  final List<BillShare> bills;
+  final String status; // '' = done; cheques: issued, cleared or bounced
+  final String by;
+
+  const SupplierPayment(
+    this.id,
+    this.supplierId,
+    this.supplierName,
+    this.amount,
+    this.date,
+    this.method,
+    this.note, {
+    this.reference = '',
+    this.fromAccount = '',
+    this.chequeNo = '',
+    this.chequeBank = '',
+    this.chequeDate,
+    this.receivedBy = '',
+    this.proofId = '',
+    this.proofName = '',
+    this.proofType = '',
+    this.bills = const [],
+    this.status = '',
+    this.by = '',
+  });
+
+  bool get bounced => status == 'bounced';
+  bool get chequePending => status == 'issued';
+  bool get hasProof => proofId.isNotEmpty;
+
+  /// What this takes off the balance (a bounced cheque: nothing).
+  num get paid => bounced ? 0 : amount;
+
+  /// One line saying how it was paid: "Bank transfer · TID 88213 · from Meezan".
+  String get howPaid => [
+        method,
+        if (reference.isNotEmpty) 'TID $reference',
+        if (fromAccount.isNotEmpty) 'from $fromAccount',
+        if (chequeNo.isNotEmpty) 'Cheque $chequeNo',
+        if (chequeBank.isNotEmpty) chequeBank,
+        if (receivedBy.isNotEmpty) 'received by $receivedBy',
+      ].where((x) => x.isNotEmpty).join('  ·  ');
 
   factory SupplierPayment.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final m = doc.data() ?? const {};
+    String s(String k) => (m[k] ?? '').toString().trim();
     return SupplierPayment(
       doc.id,
-      (m['supplierId'] ?? '').toString(),
-      (m['supplierName'] ?? '').toString(),
+      s('supplierId'),
+      s('supplierName'),
       _asNum(m['amount']),
       _asDate(m['date']) ?? DateTime(2000),
-      (m['method'] ?? '').toString(),
-      (m['note'] ?? '').toString(),
+      s('method'),
+      s('note'),
+      reference: s('reference'),
+      fromAccount: s('fromAccount'),
+      chequeNo: s('chequeNo'),
+      chequeBank: s('chequeBank'),
+      chequeDate: _asDate(m['chequeDate']),
+      receivedBy: s('receivedBy'),
+      proofId: s('proofId'),
+      proofName: s('proofName'),
+      proofType: s('proofType'),
+      bills: [
+        for (final b in (m['bills'] as List? ?? const [])) if (b is Map) BillShare.fromMap(b),
+        // Paid with the bill, before payments listed their bills.
+        if (m['bills'] == null && s('purchaseId').isNotEmpty) BillShare(s('purchaseId'), '', _asNum(m['amount'])),
+      ],
+      status: s('status'),
+      by: s('by'),
     );
   }
 }
 
-/// Saves a bill or return, moves stock, and (for a bill) records the new cost price. [paidNow]
-/// is cash handed over with the bill and is saved as a payment.
+/// Saves a bill or return, moves stock, and (for a bill) records the new cost price. Paying it is
+/// a separate step, with proof (supplier_payments.dart).
 /// Returns the new bill's id.
-Future<String> savePurchase(Purchase p, {num paidNow = 0, String method = 'Cash'}) async {
+Future<String> savePurchase(Purchase p) async {
   final products = await loadProductIndex(fresh: true);
   final byId = {for (final x in products.all) x.id: x};
   final tracking = await ensureStockTracking() != null;
@@ -1084,19 +1166,6 @@ Future<String> savePurchase(Purchase p, {num paidNow = 0, String method = 'Cash'
           sourceId: ref.id);
     }
   }
-  if (paidNow > 0) {
-    batch.set(companyCol('supplier_payments').doc(), {
-      'supplierId': p.supplierId,
-      'supplierName': p.supplierName,
-      'amount': paidNow,
-      'date': Timestamp.fromDate(p.date),
-      'method': method,
-      'note': p.billNo.isEmpty ? 'Paid with purchase' : 'Paid with bill ${p.billNo}',
-      'purchaseId': ref.id,
-      'by': _who(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-  }
   await batch.commit();
   _forgetProducts();
   return ref.id;
@@ -1139,21 +1208,13 @@ Future<void> deletePurchase(Purchase p) async {
   );
 }
 
-Future<void> addSupplierPayment(Supplier s, num amount, DateTime date, String method, String note) =>
-    companyCol('supplier_payments').add({
-      'supplierId': s.id,
-      'supplierName': s.name,
-      'amount': amount,
-      'date': Timestamp.fromDate(date),
-      'method': method,
-      'note': note,
-      'by': _who(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-
+/// Deletes a payment and its proof.
 Future<void> deleteSupplierPayment(String id) async {
   final before = (await companyCol('supplier_payments').doc(id).get()).data();
-  await companyCol('supplier_payments').doc(id).delete();
+  final batch = _db.batch()..delete(companyCol('supplier_payments').doc(id));
+  final proofId = '${before?['proofId'] ?? ''}'.trim();
+  if (proofId.isNotEmpty) batch.delete(companyCol('payment_proofs').doc(proofId));
+  await batch.commit();
   await logAudit(
     area: AuditArea.purchase,
     action: AuditAction.delete,
@@ -1166,6 +1227,20 @@ Future<void> deleteSupplierPayment(String id) async {
       if (auditValue(before?['note']).isNotEmpty) AuditChange('Note', auditValue(before?['note']), ''),
     ],
   );
+}
+
+/// How much of a bill is paid, and when the rest falls due.
+class BillStatus {
+  final num total;
+  final num paid;
+  final DateTime dueDate;
+  const BillStatus(this.total, this.paid, this.dueDate);
+
+  num get due => total - paid;
+  bool get isPaid => due < 1; // within a rupee
+  bool get isPart => !isPaid && paid >= 1;
+  bool overdueOn(DateTime day) => !isPaid && day.isAfter(DateTime(dueDate.year, dueDate.month, dueDate.day + 1));
+  String get label => isPaid ? 'Paid' : (isPart ? 'Part paid' : 'Unpaid');
 }
 
 /// All suppliers with their bills, returns and payments.
@@ -1184,30 +1259,84 @@ class PayablesBook {
 
   num purchasedFrom(String supplierId) =>
       purchasesOf(supplierId).fold<num>(0, (s, p) => s + p.payableEffect);
-  num paidTo(String supplierId) => paymentsOf(supplierId).fold<num>(0, (s, p) => s + p.amount);
+  /// Paid to the supplier (bounced cheques left out).
+  num paidTo(String supplierId) => paymentsOf(supplierId).fold<num>(0, (s, p) => s + p.paid);
 
   /// What we owe the supplier, opening balance included (negative = they owe us).
   num balanceOf(String supplierId) => openingOf(supplierId) + purchasedFrom(supplierId) - paidTo(supplierId);
 
-  /// The part of the balance that is past the supplier's payment terms. Payments and returns pay
-  /// off the oldest amounts first (the opening balance, then bills by date). Cash suppliers
-  /// (no credit days) are due on the bill date.
+  final _settled = <String, ({num openingDue, Map<String, num> paid})>{};
+
+  /// How much of each bill is paid. A payment that names its bills pays them first; everything
+  /// else (other payments, returns, an opening balance in our favour) pays the oldest amounts
+  /// first: the opening balance, then bills by date.
+  ({num openingDue, Map<String, num> paid}) _settle(String supplierId) => _settled.putIfAbsent(supplierId, () {
+        final opening = openingOf(supplierId);
+        final bills = purchasesOf(supplierId).where((p) => !p.isReturn).toList()..sort((a, b) => a.date.compareTo(b.date));
+        final byId = {for (final b in bills) b.id: b};
+        final paid = <String, num>{for (final b in bills) b.id: 0};
+        num pool = purchasesOf(supplierId).where((p) => p.isReturn).fold<num>(0, (t, p) => t + p.total) +
+            (opening < 0 ? -opening : 0);
+        for (final pay in paymentsOf(supplierId)) {
+          var left = pay.paid;
+          for (final share in pay.bills) {
+            final bill = byId[share.purchaseId];
+            if (bill == null || left <= 0) continue;
+            final room = bill.total - paid[bill.id]!;
+            var take = share.amount < left ? share.amount : left;
+            if (take > room) take = room;
+            if (take <= 0) continue;
+            paid[bill.id] = paid[bill.id]! + take;
+            left -= take;
+          }
+          pool += left;
+        }
+        var openingDue = opening > 0 ? opening : 0;
+        final o = pool < openingDue ? pool : openingDue;
+        openingDue -= o;
+        pool -= o;
+        for (final b in bills) {
+          if (pool <= 0) break;
+          final room = b.total - paid[b.id]!;
+          if (room <= 0) continue;
+          final take = pool < room ? pool : room;
+          paid[b.id] = paid[b.id]! + take;
+          pool -= take;
+        }
+        return (openingDue: openingDue, paid: paid);
+      });
+
+  /// Where a bill stands: how much is paid and when the rest is due (the supplier's terms).
+  BillStatus billStatus(Purchase p) {
+    final terms = supplier(p.supplierId)?.paymentTermsDays ?? 0;
+    final paid = p.isReturn ? p.total : (_settle(p.supplierId).paid[p.id] ?? 0);
+    return BillStatus(p.total, paid, p.date.add(Duration(days: terms)));
+  }
+
+  /// The supplier's bills with something still to pay, oldest first.
+  List<(Purchase, BillStatus)> unpaidBills(String supplierId) {
+    final out = [
+      for (final p in purchasesOf(supplierId).where((p) => !p.isReturn))
+        if (!billStatus(p).isPaid) (p, billStatus(p)),
+    ]..sort((a, b) => a.$1.date.compareTo(b.$1.date));
+    return out;
+  }
+
+  /// The opening balance still unpaid.
+  num openingDueOf(String supplierId) => _settle(supplierId).openingDue;
+
+  /// The part of the balance that is past the supplier's payment terms. Cash suppliers (no credit
+  /// days) are due on the bill date.
   num overdueOf(String supplierId, {DateTime? today}) {
     final s = supplier(supplierId);
     final now = today ?? DateTime.now();
     final terms = s?.paymentTermsDays ?? 0;
-    final owed = <(DateTime, num)>[
-      if ((s?.openingBalance ?? 0) > 0) (s!.openingDate ?? DateTime(2000), s.openingBalance),
-      for (final p in purchasesOf(supplierId).where((p) => !p.isReturn)) (p.date, p.total),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
-    var credit = paidTo(supplierId) +
-        purchasesOf(supplierId).where((p) => p.isReturn).fold<num>(0, (t, p) => t + p.total) +
-        ((s?.openingBalance ?? 0) < 0 ? -(s!.openingBalance) : 0);
     num overdue = 0;
-    for (final (date, amount) in owed) {
-      final unpaid = amount - (credit > amount ? amount : credit);
-      credit = credit > amount ? credit - amount : 0;
-      if (unpaid > 0 && now.difference(date).inDays > terms) overdue += unpaid;
+    final openingDue = openingDueOf(supplierId);
+    if (openingDue > 0 && now.difference(s?.openingDate ?? DateTime(2000)).inDays > terms) overdue += openingDue;
+    for (final p in purchasesOf(supplierId).where((p) => !p.isReturn)) {
+      final st = billStatus(p);
+      if (!st.isPaid && now.difference(p.date).inDays > terms) overdue += st.due;
     }
     return overdue;
   }
@@ -1216,6 +1345,86 @@ class PayablesBook {
         final b = balanceOf(x.id);
         return s + (b > 0 ? b : 0);
       });
+}
+
+/// One line of a supplier's ledger. Credit: what you owe goes up (a bill, a bounced cheque).
+/// Debit: it goes down (a payment, goods returned). [balance] after this line: above zero you owe
+/// them (Cr), below zero they owe you (Dr).
+class LedgerRow {
+  final DateTime date;
+  final String title;
+  final String detail;
+  final num debit;
+  final num credit;
+  final num balance;
+  final Purchase? purchase;
+  final SupplierPayment? payment;
+  const LedgerRow(this.date, this.title, this.detail, this.debit, this.credit, this.balance, {this.purchase, this.payment});
+}
+
+/// A supplier's ledger, oldest first, with the running balance.
+List<LedgerRow> supplierLedger(PayablesBook book, String supplierId) {
+  final s = book.supplier(supplierId);
+  final lines = <({DateTime date, int order, String title, String detail, num debit, num credit, Purchase? p, SupplierPayment? pay})>[];
+  final opening = book.openingOf(supplierId);
+  if (opening != 0) {
+    lines.add((
+      date: s?.openingDate ?? DateTime(2000),
+      order: 0,
+      title: 'Opening balance',
+      detail: opening > 0 ? 'Owed to them when added' : 'They owed us when added',
+      debit: opening < 0 ? -opening : 0,
+      credit: opening > 0 ? opening : 0,
+      p: null,
+      pay: null,
+    ));
+  }
+  for (final p in book.purchasesOf(supplierId)) {
+    final no = p.billNo.isEmpty ? '' : ' ${p.billNo}';
+    lines.add((
+      date: p.date,
+      order: p.isReturn ? 2 : 1,
+      title: p.isReturn ? 'Goods returned$no' : 'Bill$no',
+      detail: '${p.lines.length} product${p.lines.length == 1 ? '' : 's'}',
+      debit: p.isReturn ? p.total : 0,
+      credit: p.isReturn ? 0 : p.total,
+      p: p,
+      pay: null,
+    ));
+  }
+  for (final pay in book.paymentsOf(supplierId)) {
+    lines.add((
+      date: pay.date,
+      order: 3,
+      title: pay.chequePending ? 'Payment (cheque not cleared yet)' : 'Payment',
+      detail: pay.howPaid,
+      debit: pay.amount,
+      credit: 0,
+      p: null,
+      pay: pay,
+    ));
+    if (pay.bounced) {
+      lines.add((
+        date: pay.date,
+        order: 4,
+        title: 'Cheque ${pay.chequeNo} bounced',
+        detail: pay.chequeBank,
+        debit: 0,
+        credit: pay.amount,
+        p: null,
+        pay: pay,
+      ));
+    }
+  }
+  lines.sort((a, b) {
+    final d = a.date.compareTo(b.date);
+    return d != 0 ? d : a.order.compareTo(b.order);
+  });
+  num running = 0;
+  return [
+    for (final l in lines)
+      LedgerRow(l.date, l.title, l.detail, l.debit, l.credit, running += l.credit - l.debit, purchase: l.p, payment: l.pay),
+  ];
 }
 
 Future<PayablesBook> loadPayables() async {
@@ -1311,7 +1520,7 @@ ProfitReport profitFromInvoices(
   return ProfitReport(
     rows.values.toList()..sort((a, b) => b.sales.compareTo(a.sales)),
     payables.purchases.where((p) => inRange(p.date)).fold<num>(0, (s, p) => s + p.payableEffect),
-    payables.payments.where((p) => inRange(p.date)).fold<num>(0, (s, p) => s + p.amount),
+    payables.payments.where((p) => inRange(p.date)).fold<num>(0, (s, p) => s + p.paid),
     invoices.length,
     noCost,
   );

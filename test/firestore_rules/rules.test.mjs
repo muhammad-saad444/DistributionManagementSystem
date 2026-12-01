@@ -7,7 +7,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, Timestamp, updateDoc, where, writeBatch,
+  Bytes, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, Timestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
 let env;
@@ -624,5 +624,67 @@ describe('what each admin may open', () => {
   test('an admin without a list still reaches everything', async () => {
     await assertSucceeds(getDoc(doc(db(A_ADMIN), `${A}/expenses/e1`)));
     await assertSucceeds(getDoc(doc(db(A_ADMIN), `${A}/employees/emp1`)));
+  });
+});
+
+describe('paying suppliers needs proof', () => {
+  const A = 'companies/an-agency';
+  const SALES = 'aSalesOnly2';
+  const proofBytes = () => Bytes.fromUint8Array(new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]));
+  beforeEach(async () => {
+    await seed();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `users/${SALES}`), { companyId: 'an-agency', role: 'admin', status: 'active', name: '', email: '', sections: ['sales'] });
+    });
+  });
+
+  // The proof and the payment go in one batch, as the app saves them.
+  async function pay(uid, id, payment, { withProof = true } = {}) {
+    const d = db(uid);
+    const batch = writeBatch(d);
+    if (withProof) {
+      batch.set(doc(d, `${A}/payment_proofs/pr_${id}`), { data: proofBytes(), name: 'proof.jpg', type: 'image/jpeg' });
+    }
+    batch.set(doc(d, `${A}/supplier_payments/${id}`), { supplierId: 's1', amount: 1000, date: Timestamp.now(), proofId: `pr_${id}`, ...payment });
+    return batch.commit();
+  }
+
+  test('a transfer saves only with its transaction ID and proof file', async () => {
+    await assertSucceeds(pay(A_ADMIN, 'p1', { method: 'Bank transfer', reference: 'TID123' }));
+    await assertFails(pay(A_ADMIN, 'p2', { method: 'Bank transfer' }));
+    await assertFails(pay(A_ADMIN, 'p3', { method: 'JazzCash / Easypaisa', reference: 'TID9' }, { withProof: false }));
+    await assertFails(pay(A_ADMIN, 'p4', { method: 'Other', reference: 'x' }));
+  });
+
+  test('a cheque needs its number, bank and date, and starts as issued', async () => {
+    const cheque = { method: 'Cheque', chequeNo: '0042', chequeBank: 'HBL', chequeDate: Timestamp.now() };
+    await assertSucceeds(pay(A_ADMIN, 'c1', { ...cheque, status: 'issued' }));
+    await assertFails(pay(A_ADMIN, 'c2', { ...cheque, status: 'cleared' }));
+    await assertFails(pay(A_ADMIN, 'c3', { method: 'Cheque', chequeNo: '0043', status: 'issued' }));
+    // Then only its status changes, from issued to cleared or bounced.
+    await assertFails(updateDoc(doc(db(A_ADMIN), `${A}/supplier_payments/c1`), { amount: 5 }));
+    await assertSucceeds(updateDoc(doc(db(A_ADMIN), `${A}/supplier_payments/c1`), { status: 'bounced' }));
+    await assertFails(updateDoc(doc(db(A_ADMIN), `${A}/supplier_payments/c1`), { status: 'cleared' }));
+  });
+
+  test('cash needs who received it', async () => {
+    await assertSucceeds(pay(A_ADMIN, 'k1', { method: 'Cash', receivedBy: 'Akram' }));
+    await assertFails(pay(A_ADMIN, 'k2', { method: 'Cash' }));
+  });
+
+  test('bookers, sales-only admins and other companies cannot see or record payments', async () => {
+    await assertSucceeds(pay(A_ADMIN, 'p1', { method: 'Bank transfer', reference: 'TID1' }));
+    await assertFails(pay(A_BOOKER, 'p2', { method: 'Bank transfer', reference: 'TID2' }));
+    await assertFails(getDoc(doc(db(A_BOOKER), `${A}/supplier_payments/p1`)));
+    await assertFails(getDoc(doc(db(A_BOOKER), `${A}/payment_proofs/pr_p1`)));
+    await assertFails(getDoc(doc(db(SALES), `${A}/supplier_payments/p1`)));
+    await assertFails(getDoc(doc(db(X_OWNER), `${A}/payment_proofs/pr_p1`)));
+    await assertSucceeds(getDoc(doc(db(A_OWNER), `${A}/payment_proofs/pr_p1`)));
+  });
+
+  test('a proof file is never changed after it is saved', async () => {
+    await assertSucceeds(pay(A_ADMIN, 'p1', { method: 'Bank transfer', reference: 'TID1' }));
+    await assertFails(updateDoc(doc(db(A_ADMIN), `${A}/payment_proofs/pr_p1`), { name: 'other.jpg' }));
+    await assertFails(setDoc(doc(db(A_ADMIN), `${A}/payment_proofs/bad`), { data: 'not bytes', type: 'image/jpeg' }));
   });
 });
