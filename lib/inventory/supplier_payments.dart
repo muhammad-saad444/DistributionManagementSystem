@@ -19,6 +19,7 @@ import 'package:image/image.dart' as img;
 import '../account/account.dart';
 import '../audit/audit.dart';
 import 'inventory_data.dart';
+import 'photo_shrink_stub.dart' if (dart.library.js_interop) 'photo_shrink_web.dart';
 
 const supplierPayMethods = ['Cash', 'Bank transfer', 'JazzCash / Easypaisa', 'Cheque'];
 
@@ -44,17 +45,38 @@ class ProofProblem implements Exception {
   String toString() => message;
 }
 
-/// Lets the user pick a photo, screenshot or PDF. Photos are shrunk; null if they cancel.
-Future<ProofFile?> pickProof() async {
-  final f = await FilePicker.pickFile(
-    type: FileType.custom,
-    allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
-  );
+/// Lets the user take or pick a photo / screenshot (phones offer the camera too), or a PDF.
+/// Photos are shrunk; null if they cancel.
+Future<ProofFile?> pickProof({bool pdf = false}) async {
+  final f = pdf
+      ? await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf'])
+      : await FilePicker.pickFile(type: FileType.image);
   if (f == null) return null;
-  return proofFromBytes(await f.readAsBytes(), f.name);
+  return prepareProof(await f.readAsBytes(), f.name);
 }
 
-/// A picked file made ready to keep: photos are resized and saved as JPEG.
+/// A picked file made ready to keep, without freezing the screen: in the browser the browser
+/// shrinks the photo; on phones and Windows it's done in the background.
+Future<ProofFile> prepareProof(Uint8List bytes, String name) async {
+  if (name.toLowerCase().endsWith('.pdf')) return proofFromBytes(bytes, name);
+  if (kIsWeb) {
+    final base = name.contains('.') ? name.substring(0, name.lastIndexOf('.')) : name;
+    for (final (side, quality) in _sizes) {
+      final jpg = await shrinkPhoto(bytes, side: side, quality: quality / 100);
+      if (jpg == null) throw const ProofProblem("That file isn't a photo or PDF the app can read.");
+      if (jpg.length <= maxProofBytes) return ProofFile(jpg, '$base.jpg', 'image/jpeg');
+    }
+    throw const ProofProblem('That photo is too big. Try a smaller one.');
+  }
+  return compute(_proofFromBytes, (bytes, name));
+}
+
+ProofFile _proofFromBytes((Uint8List, String) f) => proofFromBytes(f.$1, f.$2);
+
+/// Long edge in pixels and JPEG quality, tried in turn until the photo fits.
+const _sizes = [(1600, 75), (1200, 65), (900, 55)];
+
+/// A picked file made ready to keep: photos are turned the right way up, resized and saved as JPEG.
 ProofFile proofFromBytes(Uint8List bytes, String name) {
   final lower = name.toLowerCase();
   if (lower.endsWith('.pdf')) {
@@ -63,9 +85,10 @@ ProofFile proofFromBytes(Uint8List bytes, String name) {
     }
     return ProofFile(bytes, name, 'application/pdf');
   }
-  final image = img.decodeImage(bytes);
-  if (image == null) throw const ProofProblem("That file isn't a photo or PDF the app can read.");
-  for (final (side, quality) in const [(1600, 75), (1200, 65), (900, 55)]) {
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) throw const ProofProblem("That file isn't a photo or PDF the app can read.");
+  final image = img.bakeOrientation(decoded); // phone photos: the right way up
+  for (final (side, quality) in _sizes) {
     final small = image.width > side || image.height > side
         ? img.copyResize(image, width: image.width >= image.height ? side : null, height: image.height > image.width ? side : null)
         : image;

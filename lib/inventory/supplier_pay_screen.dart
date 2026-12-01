@@ -85,15 +85,37 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
       ];
 
   Future<void> _attach() async {
+    final pdf = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined, color: CrmTokens.navy),
+            title: Text('Photo or screenshot', style: CrmTokens.body(w: FontWeight.w600)),
+            subtitle: Text('Take a photo, or choose one from the gallery', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+            onTap: () => Navigator.pop(ctx, false),
+          ),
+          ListTile(
+            leading: const Icon(Icons.picture_as_pdf_outlined, color: CrmTokens.navy),
+            title: Text('PDF file', style: CrmTokens.body(w: FontWeight.w600)),
+            subtitle: Text('A bank receipt saved as PDF (up to 900 KB)', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+            onTap: () => Navigator.pop(ctx, true),
+          ),
+        ]),
+      ),
+    );
+    if (pdf == null || !mounted) return;
     setState(() => _picking = true);
     try {
-      final f = await pickProof();
+      final f = await pickProof(pdf: pdf);
       if (f != null && mounted) setState(() => _proof = f);
     } on ProofProblem catch (e) {
       if (mounted) crmSnack(context, e.message, error: true);
     } catch (e) {
       debugPrint('Picking proof: $e');
-      if (mounted) crmSnack(context, "Couldn't open that file. Try another.", error: true);
+      if (mounted) crmSnack(context, "Couldn't open that file. Try another. ($e)", error: true);
     } finally {
       if (mounted) setState(() => _picking = false);
     }
