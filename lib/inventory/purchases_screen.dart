@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../crm/crm_ui.dart';
 import '../ui/excel_export.dart';
 import 'inventory_data.dart';
+import 'claims_screen.dart';
 import 'purchase_form.dart';
 import 'supplier_pay_screen.dart';
 import 'quotations_screen.dart';
@@ -56,7 +57,7 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         backgroundColor: CrmTokens.bg,
         appBar: AppBar(
@@ -77,7 +78,7 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
             labelStyle: CrmTokens.body(w: FontWeight.w600, color: AppColors.text),
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            tabs: const [Tab(text: 'Bills'), Tab(text: 'Orders'), Tab(text: 'Quotations'), Tab(text: 'Suppliers'), Tab(text: 'Profit')],
+            tabs: const [Tab(text: 'Bills'), Tab(text: 'Orders'), Tab(text: 'Quotations'), Tab(text: 'Suppliers'), Tab(text: 'Claims'), Tab(text: 'Profit')],
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
@@ -96,6 +97,7 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
                 PurchaseOrdersTab(onReceived: _load),
                 QuotationsTab(onPurchased: _load),
                 _guard((b) => _SuppliersTab(book: b, onChanged: _load)),
+                _guard((b) => ClaimsTab(book: b, onChanged: _load)),
                 const ProfitTab(),
               ]),
             ),

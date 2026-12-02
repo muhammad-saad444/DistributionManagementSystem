@@ -425,6 +425,7 @@ class _CashBookScreenState extends State<CashBookScreen> {
       CashSource.officeRecovery => (Icons.storefront_outlined, AppColors.green, AppColors.greenBg),
       CashSource.expense => (Icons.receipt_outlined, AppColors.amberDark, AppColors.amberBg),
       CashSource.supplier => (Icons.local_shipping_outlined, AppColors.blue, AppColors.blueBg),
+      CashSource.claim => (Icons.assignment_return_outlined, AppColors.green, AppColors.greenBg),
       CashSource.manual => (Icons.edit_note, AppColors.navy, AppColors.brandSoft),
     };
     return Container(

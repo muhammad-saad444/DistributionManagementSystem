@@ -1243,16 +1243,32 @@ class BillStatus {
   String get label => isPaid ? 'Paid' : (isPart ? 'Part paid' : 'Unpaid');
 }
 
+/// Part of a principal claim the supplier adjusted against what we owe them (see claims_data.dart):
+/// it lowers their balance like a payment does.
+class ClaimCredit {
+  final String supplierId;
+  final String claimId;
+  final String title;
+  final DateTime date;
+  final num amount;
+  final String reference;
+  const ClaimCredit(this.supplierId, this.claimId, this.title, this.date, this.amount, [this.reference = '']);
+}
+
 /// All suppliers with their bills, returns and payments.
 class PayablesBook {
   final List<Supplier> suppliers;
   final List<Purchase> purchases; // newest first, bills and returns
   final List<SupplierPayment> payments; // newest first
+  final List<ClaimCredit> claimCredits;
 
-  PayablesBook(this.suppliers, this.purchases, this.payments);
+  PayablesBook(this.suppliers, this.purchases, this.payments, [this.claimCredits = const []]);
 
   List<Purchase> purchasesOf(String supplierId) => purchases.where((p) => p.supplierId == supplierId).toList();
   List<SupplierPayment> paymentsOf(String supplierId) => payments.where((p) => p.supplierId == supplierId).toList();
+  List<ClaimCredit> claimCreditsOf(String supplierId) => claimCredits.where((c) => c.supplierId == supplierId).toList();
+  /// Claims the supplier adjusted against our account.
+  num claimedFrom(String supplierId) => claimCreditsOf(supplierId).fold<num>(0, (s, c) => s + c.amount);
 
   Supplier? supplier(String supplierId) => suppliers.where((s) => s.id == supplierId).firstOrNull;
   num openingOf(String supplierId) => supplier(supplierId)?.openingBalance ?? 0;
@@ -1263,7 +1279,8 @@ class PayablesBook {
   num paidTo(String supplierId) => paymentsOf(supplierId).fold<num>(0, (s, p) => s + p.paid);
 
   /// What we owe the supplier, opening balance included (negative = they owe us).
-  num balanceOf(String supplierId) => openingOf(supplierId) + purchasedFrom(supplierId) - paidTo(supplierId);
+  num balanceOf(String supplierId) =>
+      openingOf(supplierId) + purchasedFrom(supplierId) - paidTo(supplierId) - claimedFrom(supplierId);
 
   final _settled = <String, ({num openingDue, Map<String, num> paid})>{};
 
@@ -1276,6 +1293,7 @@ class PayablesBook {
         final byId = {for (final b in bills) b.id: b};
         final paid = <String, num>{for (final b in bills) b.id: 0};
         num pool = purchasesOf(supplierId).where((p) => p.isReturn).fold<num>(0, (t, p) => t + p.total) +
+            claimedFrom(supplierId) +
             (opening < 0 ? -opening : 0);
         for (final pay in paymentsOf(supplierId)) {
           var left = pay.paid;
@@ -1392,6 +1410,18 @@ List<LedgerRow> supplierLedger(PayablesBook book, String supplierId) {
       pay: null,
     ));
   }
+  for (final c in book.claimCreditsOf(supplierId)) {
+    lines.add((
+      date: c.date,
+      order: 3,
+      title: 'Claim adjusted',
+      detail: [c.title, if (c.reference.isNotEmpty) c.reference].join(' · '),
+      debit: c.amount,
+      credit: 0,
+      p: null,
+      pay: null,
+    ));
+  }
   for (final pay in book.paymentsOf(supplierId)) {
     lines.add((
       date: pay.date,
@@ -1427,17 +1457,48 @@ List<LedgerRow> supplierLedger(PayablesBook book, String supplierId) {
   ];
 }
 
+/// How a claim settlement that lowers what we owe the supplier is recorded (see claims_data.dart).
+const claimAdjusted = 'Adjusted in our account';
+
+/// The parts of saved claims (`claims` docs) that were adjusted against our account.
+List<ClaimCredit> claimCreditsFrom(Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+  final out = <ClaimCredit>[];
+  for (final d in docs) {
+    final m = d.data();
+    final kind = '${m['kind'] ?? ''}';
+    final title = switch (kind) {
+      'scheme' => 'Scheme free goods claim',
+      'damage' => 'Damaged / expired claim',
+      'discount' => 'Discount claim',
+      _ => 'Claim',
+    };
+    for (final s in (m['settlements'] as List? ?? const [])) {
+      if (s is! Map || s['how'] != claimAdjusted) continue;
+      final amount = _asNum(s['amount']);
+      final date = _asDate(s['date']);
+      if (amount <= 0 || date == null) continue;
+      out.add(ClaimCredit('${m['supplierId'] ?? ''}', d.id, title, date, amount, '${s['reference'] ?? ''}'));
+    }
+  }
+  return out;
+}
+
 Future<PayablesBook> loadPayables() async {
   final results = await Future.wait<Object>([
     loadSuppliers(),
     companyCol('purchases').get(),
     companyCol('supplier_payments').get(),
+    // Only admins who handle accounts or stock may read claims; anyone else sees no credits.
+    companyCol('claims')
+        .get()
+        .then<Object>((s) => claimCreditsFrom(s.docs))
+        .catchError((Object _) => const <ClaimCredit>[]),
   ]);
   final purchases = (results[1] as QuerySnapshot<Map<String, dynamic>>).docs.map(Purchase.fromDoc).toList()
     ..sort((a, b) => b.date.compareTo(a.date));
   final payments = (results[2] as QuerySnapshot<Map<String, dynamic>>).docs.map(SupplierPayment.fromDoc).toList()
     ..sort((a, b) => b.date.compareTo(a.date));
-  return PayablesBook(results[0] as List<Supplier>, purchases, payments);
+  return PayablesBook(results[0] as List<Supplier>, purchases, payments, results[3] as List<ClaimCredit>);
 }
 
 // =============================================================================

@@ -688,3 +688,29 @@ describe('paying suppliers needs proof', () => {
     await assertFails(setDoc(doc(db(A_ADMIN), `${A}/payment_proofs/bad`), { data: 'not bytes', type: 'image/jpeg' }));
   });
 });
+
+describe('principal claims', () => {
+  const A = 'companies/an-agency';
+  const SALES = 'aSalesOnly3';
+  beforeEach(async () => {
+    await seed();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `users/${SALES}`), { companyId: 'an-agency', role: 'admin', status: 'active', name: '', email: '', sections: ['sales'] });
+    });
+  });
+  const claim = { supplierId: 's1', supplierName: 'Lever', kind: 'scheme', amount: 5000, settlements: [], date: Timestamp.now() };
+
+  test('admins who handle accounts or stock lodge and settle claims', async () => {
+    await assertSucceeds(setDoc(doc(db(A_ADMIN), `${A}/claims/c1`), claim));
+    await assertSucceeds(updateDoc(doc(db(A_ADMIN), `${A}/claims/c1`), { settlements: [{ amount: 1000, how: 'Cash' }] }));
+    await assertSucceeds(getDoc(doc(db(A_OWNER), `${A}/claims/c1`)));
+  });
+
+  test('bookers, sales-only admins and other companies cannot see or lodge claims', async () => {
+    await assertSucceeds(setDoc(doc(db(A_ADMIN), `${A}/claims/c1`), claim));
+    await assertFails(getDoc(doc(db(A_BOOKER), `${A}/claims/c1`)));
+    await assertFails(setDoc(doc(db(A_BOOKER), `${A}/claims/c2`), claim));
+    await assertFails(getDoc(doc(db(SALES), `${A}/claims/c1`)));
+    await assertFails(getDoc(doc(db(X_OWNER), `${A}/claims/c1`)));
+  });
+});

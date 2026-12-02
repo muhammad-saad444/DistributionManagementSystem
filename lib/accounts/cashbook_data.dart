@@ -43,7 +43,7 @@ MoneyAccount accountForMethod(String method) {
   return MoneyAccount.cash;
 }
 
-enum CashSource { shopPayment, officeRecovery, expense, supplier, manual }
+enum CashSource { shopPayment, officeRecovery, expense, supplier, claim, manual }
 
 /// One movement of money in one account. [amount] is positive for money in, negative for out.
 class CashLine {
@@ -159,6 +159,7 @@ List<CashLine> buildCashLines({
   List<Map<String, dynamic>> officeRecoveries = const [],
   List<Map<String, dynamic>> expenses = const [],
   List<Map<String, dynamic>> supplierPayments = const [],
+  List<Map<String, dynamic>> claims = const [],
   List<CashEntry> manual = const [],
 }) {
   final out = <CashLine>[];
@@ -224,6 +225,24 @@ List<CashLine> buildCashLines({
       title: 'Paid to ${(m['supplierName'] ?? 'supplier').toString().trim()}',
       note: [if (method.isNotEmpty) method, (m['note'] ?? '').toString().trim()].where((s) => s.isNotEmpty).join(' · '),
     ));
+  }
+  // Principal claims the supplier paid in money (not those adjusted against our account).
+  for (final m in claims) {
+    for (final s in (m['settlements'] as List? ?? const [])) {
+      if (s is! Map) continue;
+      final how = (s['how'] ?? '').toString();
+      final amount = _n(s['amount']);
+      final date = _ts(s['date']);
+      if (how == 'Adjusted in our account' || amount <= 0 || date == null) continue;
+      out.add(CashLine(
+        date: date,
+        account: accountForMethod(how),
+        amount: amount,
+        source: CashSource.claim,
+        title: 'Claim received from ${(m['supplierName'] ?? 'supplier').toString().trim()}',
+        note: [how, (s['reference'] ?? '').toString().trim()].where((x) => x.isNotEmpty).join(' · '),
+      ));
+    }
   }
   for (final e in manual) {
     out.addAll(e.lines);
@@ -304,12 +323,14 @@ Future<List<CashLine>> loadCashLines() async {
     all(companyCol('customer_recoveries')),
     all(companyCol('expenses')),
     all(companyCol('supplier_payments')),
+    all(companyCol('claims')),
   ]);
   return buildCashLines(
     khataEntries: results[0],
     officeRecoveries: results[1],
     expenses: results[2],
     supplierPayments: results[3],
+    claims: results[4],
     manual: [for (final d in (await manual).docs) CashEntry.fromMap(d.id, d.data())],
   );
 }

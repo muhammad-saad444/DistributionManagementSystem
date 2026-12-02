@@ -38,7 +38,7 @@ service cloud.firestore {
     // Which module each collection belongs to; everything else is always available.
     function moduleAllows(c, coll) {
       return (!(coll in ['crm_visits', 'crm_followups']) || hasModule(c, 'crm'))
-          && (!(coll in ['purchases', 'supplier_payments', 'payment_proofs', 'stock_moves', 'quotations', 'purchase_orders']) || hasModule(c, 'purchases'))
+          && (!(coll in ['purchases', 'supplier_payments', 'payment_proofs', 'claims', 'stock_moves', 'quotations', 'purchase_orders']) || hasModule(c, 'purchases'))
           && (!(coll in ['booker_credits', 'customer_recoveries']) || hasModule(c, 'khata'))
           // shop balances are part of both Khata and CRM
           && (coll != 'khata_entries' || hasModule(c, 'khata') || hasModule(c, 'crm'))
@@ -54,7 +54,7 @@ service cloud.firestore {
     function privateColls() {
       return ['employees', 'advances', 'payroll', 'payslips', 'hr_links', 'attendance', 'leave_requests',
               'sales_orders', 'expenses', 'cash_entries', 'returns', 'targets', 'dispatches', 'audit_log', 'cheques',
-              'supplier_payments', 'payment_proofs'];
+              'supplier_payments', 'payment_proofs', 'claims'];
     }
 
     // ---------------------------------------------------------------- closed books
@@ -259,6 +259,8 @@ service cloud.firestore {
         allow create: if payAdmin(c, false) && proofOk();
         allow update: if false;
       }
+      // Principal claims: what suppliers owe us back. The same people as supplier payments.
+      match /claims/{d} { allow read, write: if payAdmin(c, false); }
       match /cheques/{d} {
         allow read: if accAdmin(c, false) || chequeOwnRead(member(c));
         allow create: if accAdmin(c, false) || chequeOwnCreate(member(c));
@@ -403,6 +405,7 @@ service cloud.firestore {
       allow create: if payAdmin(legacyC(), true) && proofOk();
       allow update: if false;
     }
+    match /claims/{d} { allow read, write: if payAdmin(legacyC(), true); }
     match /returns/{d} { allow read, write: if salesAdmin(legacyC(), true); }
     match /dispatches/{d} { allow read, write: if salesAdmin(legacyC(), true); }
     match /targets/{d} {
