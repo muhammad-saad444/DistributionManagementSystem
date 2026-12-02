@@ -2,7 +2,13 @@
 import 'package:flutter/material.dart';
 import 'package:an_agency/ui/app_theme.dart';
 
+import 'package:pdf/widgets.dart' as pw;
+
+import '../account/account.dart';
 import '../crm/crm_ui.dart';
+import '../invoices/invoice_pdf.dart';
+import '../print_preview.dart';
+import '../report_areas.dart';
 import 'orders_data.dart';
 
 (String, Color, Color) soStatusLook(String status) => switch (status) {
@@ -72,6 +78,40 @@ class _MySalesOrdersPageState extends State<MySalesOrdersPage> {
     );
   }
 
+  String? _printing; // the order whose invoice is being read
+
+  /// The invoice the office made from [o], in the same preview and layout as Book Order's.
+  Future<void> _print(SalesOrder o) async {
+    setState(() => _printing = o.id);
+    try {
+      final invoice = (await companyCol('invoices').doc(o.invoiceId).get()).data();
+      if (invoice == null) {
+        if (mounted) crmSnack(context, 'This invoice no longer exists. The office may have deleted it.', error: true);
+        return;
+      }
+      final area = await invoiceAreaOf(invoice);
+      final (profile, buyer) = await invoicePrintDetails(invoice);
+      if (!mounted) return;
+      final number = '${invoice['invoiceNumber'] ?? o.invoiceNumber}';
+      final booker = o.bookerName.isNotEmpty ? o.bookerName : '${invoice['userEmail'] ?? ''}';
+      await showPrintPreview(
+        context,
+        title: 'Invoice #$number',
+        buildPdf: () {
+          final pdf = pw.Document();
+          pdf.addPage(invoicePdfPage(invoice, profile: profile, buyer: buyer, booker: booker, area: area));
+          return pdf.save();
+        },
+        fileName: 'Invoice_$number.pdf',
+      );
+    } catch (e) {
+      debugPrint('My sales orders: printing failed: $e');
+      if (mounted) crmSnack(context, "Couldn't open the invoice. Check your connection and try again.", error: true);
+    } finally {
+      if (mounted) setState(() => _printing = null);
+    }
+  }
+
   Widget _card(SalesOrder o) {
     final (label, color, bg) = soStatusLook(o.status);
     return Padding(
@@ -96,6 +136,17 @@ class _MySalesOrdersPageState extends State<MySalesOrdersPage> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text('Office: ${o.decisionNote}', style: CrmTokens.body(size: 12, color: color)),
+            ),
+          if (o.status == 'invoiced' && o.invoiceId.isNotEmpty)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _printing == o.id ? null : () => _print(o),
+                icon: _printing == o.id
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy))
+                    : const Icon(Icons.print_outlined, size: 18, color: CrmTokens.navy),
+                label: Text('Print invoice', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
+              ),
             ),
           if (o.status == 'pending')
             Align(
