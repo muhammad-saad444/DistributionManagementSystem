@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../crm/crm_ui.dart';
 import '../inventory/inventory_data.dart';
 import '../inventory/schemes.dart';
+import '../inventory/schemes_screen.dart';
 import 'product_list_screen.dart';
 
 /// Selling units. A product saved with something else (older products) keeps it as an option.
@@ -472,84 +473,58 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         ),
       ]);
 
+  /// Schemes are kept in their own section now: here the product just shows the ones it is in.
   Widget _schemeSection(Widget Function(Widget a, Widget b) pair) {
-    final buy = _num(_schemeBuy).toInt();
-    final free = _num(_schemeFree).toInt();
-    Future<void> pick(bool start) async {
-      final now = DateTime.now();
-      final d = await showDatePicker(
-        context: context,
-        initialDate: (start ? _schemeFrom : _schemeTo) ?? now,
-        firstDate: DateTime(now.year - 1),
-        lastDate: DateTime(now.year + 3),
-      );
-      if (d != null) setState(() => start ? _schemeFrom = d : _schemeTo = d);
-    }
-
-    Widget dateBox(String label, DateTime? value, bool start) => InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => pick(start),
-          child: InputDecorator(
-            decoration: crmInput(label, icon: Icons.event_outlined).copyWith(
-              suffixIcon: value == null
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear',
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () => setState(() => start ? _schemeFrom = null : _schemeTo = null),
-                    ),
+    final name = _name.text.trim();
+    final now = DateTime.now();
+    final old = _schemeOn && _num(_schemeBuy) > 0 && _num(_schemeFree) > 0
+        ? TradeScheme(buy: _num(_schemeBuy).toInt(), free: _num(_schemeFree).toInt(), from: _schemeFrom, to: _schemeTo, tiers: _schemeTiers)
+        : null;
+    return FutureBuilder<List<Scheme>>(
+      future: loadSchemes(),
+      builder: (context, snap) {
+        final mine = [
+          for (final s in snap.data ?? const <Scheme>[])
+            if (name.isNotEmpty && s.covers(name) && s.stateOn(now) != SchemeState.ended) s,
+        ];
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.local_offer_outlined, size: 18, color: CrmTokens.navy),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Free goods scheme', style: CrmTokens.body(w: FontWeight.w600))),
+            TextButton(
+              onPressed: () async {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => const SchemesScreen()));
+                if (mounted) setState(() {});
+              },
+              child: const Text('Open Schemes'),
             ),
-            child: Text(
-              value == null ? (start ? 'From today' : 'No end date') : '${value.day}-${value.month}-${value.year}',
-              style: CrmTokens.body(color: value == null ? CrmTokens.muted : CrmTokens.textDark),
+          ]),
+          if (mine.isEmpty && old == null)
+            Text(
+              'None. Schemes (e.g. 12 + 1) are set in Schemes, for one product or many at once.',
+              style: CrmTokens.body(size: 12, color: CrmTokens.muted),
             ),
-          ),
-        );
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        value: _schemeOn,
-        onChanged: (v) => setState(() => _schemeOn = v),
-        title: Text('Free goods scheme', style: CrmTokens.body(w: FontWeight.w600)),
-        subtitle: Text(
-          _schemeOn
-              ? 'Book Order fills the free goods (FOC) from the quantity. Bookers can give fewer, never more.'
-              : 'e.g. 12 + 1: buy 12, get 1 free. Off: bookers type the FOC themselves.',
-          style: CrmTokens.body(size: 12, color: CrmTokens.muted),
-        ),
-      ),
-      if (_schemeOn) ...[
-        const SizedBox(height: 8),
-        pair(
-          _text(_schemeBuy, 'Buy (units)', icon: Icons.shopping_basket_outlined, number: true, decimals: false, onChanged: true,
-              validator: (v) => _schemeOn && (int.tryParse((v ?? '').trim()) ?? 0) <= 0 ? 'How many to buy' : null),
-          _text(_schemeFree, 'Get free (units)', icon: Icons.card_giftcard_outlined, number: true, decimals: false, onChanged: true,
-              validator: (v) => _schemeOn && (int.tryParse((v ?? '').trim()) ?? 0) <= 0 ? 'How many free' : null),
-        ),
-        if (buy > 0 && free > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 8, left: 4),
-            child: Text(
-              'Scheme $buy + $free: ${buy * 2} sold → ${free * 2} free, ${buy * 3 - 1} sold → ${free * 2} free.',
-              style: CrmTokens.body(size: 12, color: CrmTokens.green, w: FontWeight.w600),
+          for (final s in mine)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '${s.label}  ·  ${s.name}  ·  ${s.stateOn(now) == SchemeState.upcoming ? 'starts ${s.from!.day}-${s.from!.month}-${s.from!.year}' : 'running'}'
+                '  ·  paid by ${s.byPrincipal ? (s.supplierName.isEmpty ? 'the principal' : s.supplierName) : 'us'}',
+                style: CrmTokens.body(size: 12, color: CrmTokens.green, w: FontWeight.w600),
+              ),
             ),
-          ),
-        const SizedBox(height: 12),
-        pair(dateBox('Starts', _schemeFrom, true), dateBox('Ends', _schemeTo, false)),
-        const SizedBox(height: 12),
-        Text('For which shops? (none ticked: all)', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
-        const SizedBox(height: 6),
-        Wrap(spacing: 8, children: [
-          for (final t in const ['b2b', 'b2r', 'b2c'])
-            FilterChip(
-              label: Text(tierLabel(t)),
-              selected: _schemeTiers.contains(t),
-              onSelected: (on) => setState(() => on ? _schemeTiers.add(t) : _schemeTiers.remove(t)),
+          if (old != null && old.isCurrent(now))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '${old.label} set on this product the old way. Open Schemes once to move it there.',
+                style: CrmTokens.body(size: 12, color: AppColors.amberDark, w: FontWeight.w600),
+              ),
             ),
-        ]),
-      ],
-    ]);
+        ]);
+      },
+    );
   }
 
   /// The box for one tier: its profit % (profit % mode) or its price (fixed mode).

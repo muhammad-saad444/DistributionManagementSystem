@@ -203,7 +203,8 @@ Map<String, StockProduct> _supplied(ProductIndex products, String supplierName) 
 }
 
 /// Scheme free goods: free units (BNS / FOC) on invoices dated [from]..[to] for [supplierName]'s
-/// products, one line per product.
+/// products, one line per product. Free goods under a scheme we pay for ourselves
+/// (`schemeFunded: 'us'`) aren't claimed; lines from before schemes were named count as before.
 List<ClaimLine> schemeLines(List<Map<String, dynamic>> invoices, ProductIndex products, String supplierName,
     DateTime from, DateTime to) {
   final mine = _supplied(products, supplierName);
@@ -216,6 +217,7 @@ List<ClaimLine> schemeLines(List<Map<String, dynamic>> invoices, ProductIndex pr
       if (it is! Map) continue;
       final key = '${it['Product Name'] ?? ''}'.trim().toLowerCase();
       if (!mine.containsKey(key)) continue;
+      if (it['schemeFunded'] == 'us') continue;
       final free = _n(it['BNS'] ?? it['FOC']);
       if (free > 0) qty[key] = (qty[key] ?? 0) + free;
     }
@@ -274,6 +276,93 @@ Future<List<ClaimLine>> workOutClaim(ClaimKind kind, String supplierName, DateTi
     return damageLines([for (final d in snap.docs) d.data()], products, supplierName, from, to);
   }
   return const [];
+}
+
+/// What could be claimed from a supplier but isn't yet: since the end of their last claim of that
+/// kind (or [since] when they have none).
+class Unclaimed {
+  final Supplier supplier;
+  final ClaimKind kind;
+  final DateTime from;
+  final DateTime to;
+  final List<ClaimLine> lines;
+  const Unclaimed(this.supplier, this.kind, this.from, this.to, this.lines);
+
+  num get amount => lines.fold<num>(0, (t, l) => t + l.amount);
+  num get units => lines.fold<num>(0, (t, l) => t + l.qty);
+}
+
+/// The day after the last [kind] claim from [supplierId] ends, or [fallback] when there is none.
+DateTime unclaimedFrom(List<Claim> claims, String supplierId, ClaimKind kind, DateTime fallback) {
+  DateTime? last;
+  for (final c in claims) {
+    if (c.supplierId != supplierId || c.kind != kind || c.to == null) continue;
+    if (last == null || c.to!.isAfter(last)) last = c.to;
+  }
+  return last == null ? fallback : DateTime(last.year, last.month, last.day + 1);
+}
+
+/// Scheme free goods and damaged goods not claimed yet, per supplier, worked out from
+/// [invoices] and [returns] up to [today].
+List<Unclaimed> unclaimed({
+  required List<Supplier> suppliers,
+  required List<Claim> claims,
+  required List<Map<String, dynamic>> invoices,
+  required List<Map<String, dynamic>> returns,
+  required ProductIndex products,
+  required DateTime fallback,
+  required DateTime today,
+  DateTime? floor, // the first day the sales were read from
+}) {
+  final out = <Unclaimed>[];
+  for (final s in suppliers) {
+    for (final kind in const [ClaimKind.scheme, ClaimKind.damage]) {
+      var from = unclaimedFrom(claims, s.id, kind, fallback);
+      if (floor != null && from.isBefore(floor)) from = floor;
+      if (from.isAfter(today)) continue;
+      final lines = kind == ClaimKind.scheme
+          ? schemeLines(invoices, products, s.name, from, today)
+          : damageLines(returns, products, s.name, from, today);
+      final u = Unclaimed(s, kind, from, today, lines);
+      if (u.amount >= 1) out.add(u);
+    }
+  }
+  return out..sort((a, b) => b.amount.compareTo(a.amount));
+}
+
+/// Reads what [unclaimed] needs: sales and returns from the earliest day any supplier's unclaimed
+/// period starts (at most a year back; three months when nothing was ever claimed).
+Future<List<Unclaimed>> loadUnclaimed(List<Supplier> suppliers, List<Claim> claims) async {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final fallback = DateTime(now.year, now.month - 3, 1);
+  final yearAgo = DateTime(now.year - 1, now.month, now.day);
+  final active = suppliers.where((s) => s.active).toList();
+  if (active.isEmpty) return const [];
+  var earliest = today;
+  for (final s in active) {
+    for (final kind in const [ClaimKind.scheme, ClaimKind.damage]) {
+      final f = unclaimedFrom(claims, s.id, kind, fallback);
+      if (f.isBefore(earliest)) earliest = f;
+    }
+  }
+  if (earliest.isBefore(yearAgo)) earliest = yearAgo;
+  final start = Timestamp.fromDate(earliest);
+  final results = await Future.wait<Object>([
+    loadProductIndex(),
+    companyCol('invoices').where('salesDateTs', isGreaterThanOrEqualTo: start).get(),
+    companyCol('returns').where('date', isGreaterThanOrEqualTo: start).get(),
+  ]);
+  return unclaimed(
+    suppliers: active,
+    claims: claims,
+    invoices: [for (final d in (results[1] as QuerySnapshot<Map<String, dynamic>>).docs) d.data()],
+    returns: [for (final d in (results[2] as QuerySnapshot<Map<String, dynamic>>).docs) d.data()],
+    products: results[0] as ProductIndex,
+    fallback: earliest.isAfter(fallback) ? earliest : fallback,
+    today: today,
+    floor: earliest,
+  );
 }
 
 // -----------------------------------------------------------------------------

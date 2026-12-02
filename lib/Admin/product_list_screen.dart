@@ -106,10 +106,16 @@ Future<void> _exportProducts(BuildContext context) async {
   );
 }
 
-/// The product's trade scheme while it is running or still to come (an ended one isn't shown).
+/// The product's trade scheme while it is running or still to come (an ended one isn't shown):
+/// a saved scheme it is in, or one still set on the product the old way.
 TradeScheme? _scheme(Map<String, dynamic> d) {
+  final now = DateTime.now();
+  final name = _str(d['productName']);
+  for (final s in cachedSchemes) {
+    if (s.covers(name) && s.deal.isCurrent(now)) return s.deal;
+  }
   final s = TradeScheme.of(d);
-  return s != null && s.isCurrent(DateTime.now()) ? s : null;
+  return s != null && s.isCurrent(now) ? s : null;
 }
 
 /// "B2B Rs. 90" when the product has its own price for that tier (otherwise it sells at TP).
@@ -158,8 +164,10 @@ class ProductListScreen extends StatelessWidget {
         stream: companyCol('products')
             .orderBy('createdAt', descending: true)
             .snapshots(),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
+        builder: (context, snapshot) => FutureBuilder<List<Scheme>>(
+          future: loadSchemes(), // to show each product's scheme
+          builder: (context, schemes) {
+          if (!snapshot.hasData || !schemes.hasData) {
             return Center(child: CircularProgressIndicator(color: _Tokens.amber));
           }
 
@@ -288,7 +296,8 @@ class ProductListScreen extends StatelessWidget {
               );
             },
           );
-        },
+          },
+        ),
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: _Tokens.amber,

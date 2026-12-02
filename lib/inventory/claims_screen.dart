@@ -58,10 +58,76 @@ class _ClaimsTabState extends State<ClaimsTab> {
     try {
       final c = await loadClaims();
       if (mounted) setState(() => (_claims = c, _error = null));
+      _loadUnclaimed(c);
     } catch (e) {
       debugPrint('Claims: loading failed: $e');
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  List<Unclaimed>? _unclaimed;
+  bool _unclaimedFailed = false;
+
+  /// What could be claimed but isn't yet (reads recent sales, so it comes in after the list).
+  Future<void> _loadUnclaimed(List<Claim> claims) async {
+    try {
+      final u = await loadUnclaimed(widget.book.suppliers, claims);
+      if (mounted) setState(() => (_unclaimed = u, _unclaimedFailed = false));
+    } catch (e) {
+      debugPrint('Claims: working out unclaimed failed: $e');
+      if (mounted) setState(() => _unclaimedFailed = true);
+    }
+  }
+
+  Future<void> _lodge(Unclaimed u) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ClaimFormScreen(
+          suppliers: widget.book.suppliers,
+          claims: _claims ?? const [],
+          supplier: u.supplier,
+          kind: u.kind,
+          from: u.from,
+          to: u.to,
+        ),
+      ),
+    );
+    if (saved == true) _changed();
+  }
+
+  Widget _unclaimedSection() {
+    final u = _unclaimed;
+    if (_unclaimedFailed) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      CrmSectionTitle('Not claimed yet',
+          trailing: u == null ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy)) : null),
+      if (u != null && u.isEmpty)
+        Text('Nothing waiting: every free good and damaged return so far is in a claim.',
+            style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+      if (u != null)
+        for (final x in u)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: CrmCard(
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(x.supplier.name, style: CrmTokens.body(size: 14, w: FontWeight.w600)),
+                    Text(
+                      '${x.kind.label}  ·  ${_qty(x.units)} units since ${crmDay.format(x.from)}',
+                      style: CrmTokens.body(size: 12, color: CrmTokens.muted),
+                    ),
+                  ]),
+                ),
+                Text(crmRs(x.amount), style: CrmTokens.body(size: 14, w: FontWeight.w700, color: AppColors.amberDark)),
+                const SizedBox(width: 6),
+                TextButton(onPressed: () => _lodge(x), child: const Text('Claim')),
+              ]),
+            ),
+          ),
+    ]);
   }
 
   void _changed() {
@@ -137,6 +203,7 @@ class _ClaimsTabState extends State<ClaimsTab> {
               label: Text('New claim', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
             ),
           ),
+          _unclaimedSection(),
           if (dueList.length > 1) ...[
             const CrmSectionTitle('Still due, by principal'),
             CrmCard(
@@ -514,7 +581,12 @@ class _SettlementDialogState extends State<_SettlementDialog> {
 class ClaimFormScreen extends StatefulWidget {
   final List<Supplier> suppliers;
   final List<Claim> claims; // to warn about claiming the same period twice
-  const ClaimFormScreen({super.key, required this.suppliers, required this.claims});
+  // Filled in from "Not claimed yet": the claim is worked out straight away.
+  final Supplier? supplier;
+  final ClaimKind? kind;
+  final DateTime? from;
+  final DateTime? to;
+  const ClaimFormScreen({super.key, required this.suppliers, required this.claims, this.supplier, this.kind, this.from, this.to});
 
   @override
   State<ClaimFormScreen> createState() => _ClaimFormScreenState();
@@ -556,6 +628,13 @@ class _ClaimFormScreenState extends State<ClaimFormScreen> {
     _to = DateTime(now.year, now.month, 0);
     final active = widget.suppliers.where((s) => s.active).toList();
     if (active.length == 1) _supplier = active.single;
+    if (widget.supplier != null) {
+      _supplier = widget.supplier;
+      _kind = widget.kind ?? _kind;
+      _from = widget.from ?? _from;
+      _to = widget.to ?? _to;
+      if (_kind.fromSales) WidgetsBinding.instance.addPostFrameCallback((_) => _workOut());
+    }
   }
 
   num get _total => _lines.isEmpty ? (num.tryParse(_amount.text.replaceAll(',', '').trim()) ?? 0) : _lines.fold<num>(0, (t, l) => t + l.amount);

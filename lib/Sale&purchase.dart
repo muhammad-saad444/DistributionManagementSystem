@@ -105,6 +105,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
   void initState() {
     super.initState();
     _salesDateController = TextEditingController(text: _formatDate(DateTime.now()));
+    loadSchemes(fresh: true); // the running trade schemes, for the free goods
     loadCompanyProfile().then((p) {
       if (!mounted) return;
       _profile = p;
@@ -449,6 +450,8 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       if (!anyNonBnsFilled) continue;
       if (_taxRates[rowControllers[0]] case final r?) rowData['GST'] = r; // the product's own tax rate
       if (_perCarton[rowControllers[0]] case final p?) rowData['perCarton'] = '$p'; // shows as cartons + pieces
+      // Free goods given under a saved scheme name it, so claims count only the principal's ones.
+      if ((double.tryParse(rowData['BNS'] ?? '') ?? 0) > 0) rowData.addAll(_schemes[rowControllers[0]]?.lineFields ?? const {});
       rows.add(rowData);
     }
 
@@ -598,6 +601,8 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
             'TP': row[2].text.trim(),
             'QTY': row[3].text.trim(),
             'BNS': row[4].text.trim(),
+            // Free goods given under a saved scheme name it (claims count the principal's ones).
+            if ((num.tryParse(row[4].text.trim()) ?? 0) > 0) ...(_schemes[row[0]]?.lineFields ?? const {}),
             if (_taxRates[row[0]] case final r?) 'GST': r,
             if (_perCarton[row[0]] case final p?) 'perCarton': '$p',
           },
@@ -781,10 +786,10 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     } else {
       _taxRates[tableControllers[row][0]] = rate;
     }
-    final s = TradeScheme.of(product);
     final day = _parseDate(_salesDateController.text) ?? DateTime.now();
+    final s = pickScheme(cachedSchemes, product, _tier, day, productName: tableControllers[row][0].text);
     final key = tableControllers[row][0];
-    if (s != null && s.appliesTo(_tier, day)) {
+    if (s != null) {
       _schemes[key] = s;
       _fillFree(row);
     } else if (_schemes.remove(key) != null) {

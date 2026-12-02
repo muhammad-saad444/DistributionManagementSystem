@@ -54,7 +54,7 @@ service cloud.firestore {
     function privateColls() {
       return ['employees', 'advances', 'payroll', 'payslips', 'hr_links', 'attendance', 'leave_requests',
               'sales_orders', 'expenses', 'cash_entries', 'returns', 'targets', 'dispatches', 'audit_log', 'cheques',
-              'supplier_payments', 'payment_proofs', 'claims'];
+              'supplier_payments', 'payment_proofs', 'claims', 'schemes'];
     }
 
     // ---------------------------------------------------------------- closed books
@@ -261,6 +261,11 @@ service cloud.firestore {
       }
       // Principal claims: what suppliers owe us back. The same people as supplier payments.
       match /claims/{d} { allow read, write: if payAdmin(c, false); }
+      // Trade schemes: everyone reads them (Book Order gives their free goods); admins set them.
+      match /schemes/{d} {
+        allow read: if isSuper() || member(c);
+        allow write: if isSuper() || (member(c) && isAdminOf(c));
+      }
       match /cheques/{d} {
         allow read: if accAdmin(c, false) || chequeOwnRead(member(c));
         allow create: if accAdmin(c, false) || chequeOwnCreate(member(c));
@@ -406,6 +411,10 @@ service cloud.firestore {
       allow update: if false;
     }
     match /claims/{d} { allow read, write: if payAdmin(legacyC(), true); }
+    match /schemes/{d} {
+      allow read: if isSuper() || legacyMember();
+      allow write: if expAdmin(legacyC(), true);
+    }
     match /returns/{d} { allow read, write: if salesAdmin(legacyC(), true); }
     match /dispatches/{d} { allow read, write: if salesAdmin(legacyC(), true); }
     match /targets/{d} {

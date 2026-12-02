@@ -80,12 +80,14 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
     super.initState();
     loadProductIndex(); // warms the search list
     // Lines already on the invoice: pick up their products' schemes for the FOC box.
-    for (final it in widget.items) {
-      productNamed('${it['Product Name'] ?? ''}').then((p) {
-        final s = TradeScheme.of(p);
-        if (s != null && s.appliesTo(widget.tier, widget.day) && mounted) setState(() => _schemes[it] = s);
-      });
-    }
+    loadSchemes().then((schemes) {
+      for (final it in widget.items) {
+        productNamed('${it['Product Name'] ?? ''}').then((p) {
+          final s = pickScheme(schemes, p, widget.tier, widget.day, productName: '${it['Product Name'] ?? ''}');
+          if (s != null && mounted) setState(() => _schemes[it] = s);
+        });
+      }
+    });
   }
 
   @override
@@ -121,6 +123,18 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
     final free = s.freeFor(_n(it['QTY']));
     it['BNS'] = '$free';
     _boxesOf(it).foc.text = free > 0 ? '$free' : '';
+    _markScheme(it);
+  }
+
+  /// A line with free goods under a saved scheme names it (claims count the principal's ones).
+  void _markScheme(Map<String, dynamic> it) {
+    if (_n(it['BNS']) <= 0) {
+      it.remove('scheme');
+      it.remove('schemeFunded');
+      return;
+    }
+    final fields = _schemes[it]?.lineFields ?? const {};
+    if (fields.isNotEmpty) it.addAll(fields);
   }
 
   Future<void> _pick(Map<String, dynamic> it, String name) async {
@@ -131,12 +145,15 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
       return;
     }
     _boxesOf(it).tp.text = '${it['TP']}';
-    final s = TradeScheme.of(product);
-    if (s != null && s.appliesTo(widget.tier, widget.day)) {
+    final s = pickScheme(await loadSchemes(), product, widget.tier, widget.day, productName: name);
+    if (!mounted) return;
+    if (s != null) {
       _schemes[it] = s;
       _fillFree(it);
     } else {
       _schemes.remove(it);
+      it.remove('scheme'); // another product: the old one's scheme no longer applies
+      it.remove('schemeFunded');
     }
     _changed(it);
   }
@@ -261,6 +278,7 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
                 onChanged: (v) {
                   final f = _n(v);
                   it['BNS'] = _q(f);
+                  _markScheme(it);
                   _changed(it);
                 },
               ),

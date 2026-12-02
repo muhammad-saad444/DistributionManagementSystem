@@ -714,3 +714,21 @@ describe('principal claims', () => {
     await assertFails(getDoc(doc(db(X_OWNER), `${A}/claims/c1`)));
   });
 });
+
+describe('trade schemes', () => {
+  const A = 'companies/an-agency';
+  beforeEach(seed);
+  const scheme = { name: 'Lever 12+1', buy: 12, free: 1, fundedBy: 'principal', products: ['Soap'] };
+
+  test('admins set schemes; bookers read them but cannot change them', async () => {
+    await assertSucceeds(setDoc(doc(db(A_ADMIN), `${A}/schemes/s1`), scheme));
+    await assertSucceeds(getDoc(doc(db(A_BOOKER), `${A}/schemes/s1`)));
+    await assertFails(setDoc(doc(db(A_BOOKER), `${A}/schemes/s2`), scheme));
+    await assertFails(updateDoc(doc(db(A_BOOKER), `${A}/schemes/s1`), { free: 5 }));
+  });
+
+  test('another company cannot see them', async () => {
+    await assertSucceeds(setDoc(doc(db(A_ADMIN), `${A}/schemes/s1`), scheme));
+    await assertFails(getDoc(doc(db(X_OWNER), `${A}/schemes/s1`)));
+  });
+});

@@ -28,6 +28,7 @@ import '../deliveries/deliveries_screen.dart';
 import '../accounts/pnl_screen.dart';
 import '../audit/audit_screen.dart';
 import '../cheques/cheques_screen.dart';
+import '../inventory/schemes_screen.dart';
 
 // Design tokens
 class _Tokens {
@@ -72,6 +73,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     "Deliveries",
     "Audit log",
     "Cheques",
+    "Schemes",
   ];
 
   // The module each menu item needs (null = always shown). The super admin chooses each company's modules.
@@ -98,6 +100,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     null, // Deliveries (trips, admins only)
     null, // Audit log and closed books (admins only)
     null, // Cheques from shops (admins only)
+    null, // Schemes (trade schemes run on products)
   ];
 
   final List<IconData> menuIcons = [
@@ -123,6 +126,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Icons.local_shipping_outlined,
     Icons.fact_check_outlined,
     Icons.money_outlined,
+    Icons.local_offer_outlined,
   ];
 
 
@@ -137,7 +141,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     ('', [0]),
     ('SALES', [7, 8, 19, 9, 10, 11]),
     ('ACCOUNTS', [15, 18, 21, 17, 16, 20]),
-    ('STOCK', [1, 2, 3, 5]),
+    ('STOCK', [1, 2, 3, 5, 22]),
     ('CUSTOMERS', [12, 4, 6]),
     ('TEAM', [13]),
     ('', [14]),
@@ -354,6 +358,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     'sales', // Deliveries
     'accounts', // Audit log
     'accounts', // Cheques
+    'stock', // Schemes
   ];
 
   List<int> get _visibleMenu => [
@@ -387,6 +392,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       const DeliveriesScreen(),
       const AuditLogScreen(),
       const ChequesScreen(),
+      const SchemesScreen(),
     ];
     return pages[_selectedIndex];
   }
