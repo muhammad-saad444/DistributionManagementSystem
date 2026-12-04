@@ -59,7 +59,6 @@ class AdminBookerCreditReportScreen extends StatefulWidget {
 }
 
 class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportScreen> with SingleTickerProviderStateMixin {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final NumberFormat _moneyFormat = NumberFormat("#,##0.00");
 
   late TabController _tabController;

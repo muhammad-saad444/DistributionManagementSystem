@@ -14,15 +14,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 // ---------------------------------------------------------------------------
 class _Tokens {
   static const navyDark = AppColors.navy;
-  static const navySlate = AppColors.navyMid;
   static const amber = AppColors.amber;
   static const bg = AppColors.bg;
-  static const surface = Color(0xFFFFFFFF);
   static const textPrimary = AppColors.text;
   static const textSecondary = AppColors.muted;
   static const border = AppColors.border;
   static const error = AppColors.red;
-  static const green = AppColors.green;
 
   static TextStyle display({double size = 20, Color? color, FontWeight w = FontWeight.w600}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textPrimary, height: 1.2);

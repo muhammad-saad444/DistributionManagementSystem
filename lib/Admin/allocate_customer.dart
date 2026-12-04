@@ -24,7 +24,6 @@ class AllocateCustomerPage extends StatefulWidget {
 }
 
 class _AllocateCustomerPageState extends State<AllocateCustomerPage> {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   String? _selectedUser;
   List<String> _selectedCustomers = [];

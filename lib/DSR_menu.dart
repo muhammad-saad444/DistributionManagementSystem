@@ -9,13 +9,11 @@ import 'DSR_detail.dart'; // Ensure this matches your filename
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
   static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
   static const amber = AppColors.amber;
   static const bg = AppColors.bg;
   static const border = AppColors.border;
   static const textDark = AppColors.text;
   static const muted = AppColors.muted;
-  static const error = AppColors.red;
 }
 
 class DsrMenuPage extends StatefulWidget {

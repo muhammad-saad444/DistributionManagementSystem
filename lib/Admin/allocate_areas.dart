@@ -24,7 +24,6 @@ class AllocateAreaPage extends StatefulWidget {
 }
 
 class _AllocateAreaPageState extends State<AllocateAreaPage> {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   String? _selectedUser;
   List<String> _selectedAreas = [];

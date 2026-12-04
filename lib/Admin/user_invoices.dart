@@ -31,10 +31,7 @@ class _Tokens {
   static const textDark = AppColors.text;
   static const muted = AppColors.muted;
   static const error = AppColors.red;
-  static const errorBg = AppColors.redBg;
   static const green = AppColors.green;
-  static const greenBg = AppColors.greenBg;
-  static const amberBg = AppColors.amberBg;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w700}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textDark);

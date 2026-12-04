@@ -1,4 +1,3 @@
-import 'package:an_agency/Admin/addproduct.dart';
 import 'package:an_agency/ui/app_theme.dart';
 import 'account/account.dart';
 import 'package:flutter/material.dart';
@@ -13,13 +12,9 @@ import 'crm/crm_customers_page.dart';
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
   static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
   static const amber = AppColors.amber;
   static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
   static const muted = AppColors.muted;
-  static const error = AppColors.red;
 }
 
 class HomeScreen extends StatefulWidget {

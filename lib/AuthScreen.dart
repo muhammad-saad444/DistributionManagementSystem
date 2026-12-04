@@ -12,10 +12,8 @@ import 'account/account_gate.dart';
 // ---------------------------------------------------------------------------
 class _Tokens {
   static const navyDark = AppColors.navy; // brand panel background
-  static const navySlate = AppColors.navyMid; // secondary brand surface
   static const amber = AppColors.amber; // accent / primary action
   static const bg = AppColors.bg; // form panel background
-  static const surface = Color(0xFFFFFFFF);
   static const textPrimary = AppColors.text;
   static const textSecondary = AppColors.muted;
   static const border = AppColors.border;

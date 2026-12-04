@@ -8,13 +8,11 @@ import 'print_preview.dart';
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
   static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
   static const amber = AppColors.amber;
   static const bg = AppColors.bg;
   static const border = AppColors.border;
   static const textDark = AppColors.text;
   static const muted = AppColors.muted;
-  static const error = AppColors.red;
 }
 
 class DsrDetailPage extends StatelessWidget {
@@ -28,7 +26,6 @@ class DsrDetailPage extends StatelessWidget {
     final List<dynamic> rowsData = data['rows'] ?? [];
 
     final List<Map<String, dynamic>> tableItems = [];
-    double totalSumQty = 0;
     Set<String> uniqueProducts = {};
     double totalNetSale = 0;
 
@@ -43,7 +40,6 @@ class DsrDetailPage extends StatelessWidget {
       productQtyMap.forEach((pName, pQty) {
         uniqueProducts.add(pName);
         double qty = (pQty is num) ? pQty.toDouble() : 0;
-        totalSumQty += qty;
 
         tableItems.add({
           "customer": customer,

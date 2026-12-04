@@ -289,7 +289,6 @@ Future<T> _timed<T>(String label, Future<T> query) async {
 
 /// Loads a booker's shops with their khata, visits and follow-ups (and caches the result).
 Future<CrmBook> loadCrmBook({required String userId, required String bookerName}) async {
-  final db = FirebaseFirestore.instance;
   final results = await Future.wait<Object>([
     _timed('customers ($bookerName)', companyCol('customers').where('salesman', isEqualTo: bookerName).get()),
     _timed('invoices + khata ($bookerName)', loadKhata(userId)),

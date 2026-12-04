@@ -27,7 +27,6 @@ class AddAreaPage extends StatefulWidget {
 
 class _AddAreaPageState extends State<AddAreaPage> {
   final TextEditingController _areaController = TextEditingController();
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   bool _loading = false;
   String? _editingId;

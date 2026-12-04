@@ -12,7 +12,6 @@ import 'package:intl/intl.dart';
 // ---------------------------------------------------------------------------
 class _Tokens {
   static const navyDark = AppColors.navy;
-  static const navySlate = AppColors.navyMid;
   static const amber = AppColors.amber;
   static const bg = AppColors.bg;
   static const textPrimary = AppColors.text;
@@ -40,8 +39,6 @@ class ProductTransactionsScreen extends StatefulWidget {
 }
 
 class _ProductTransactionsScreenState extends State<ProductTransactionsScreen> {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final DateFormat _format = DateFormat('dd MMM yyyy, hh:mm a');
   bool _isLoading = true;
 
   List<Map<String, dynamic>> _transactions = [];

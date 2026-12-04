@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:an_agency/ui/app_theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'AuthScreen.dart'; // <-- Replace with your actual login/auth screen import
 import 'account/account.dart';

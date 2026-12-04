@@ -12,7 +12,6 @@ import 'invoice_detail.dart';
 // class per file.
 // ---------------------------------------------------------------------------
 class _Tokens {
-  static const navyDark = AppColors.navy;
   static const navySlate = AppColors.navyMid;
   static const amber = AppColors.amber;
   static const bg = AppColors.bg;
@@ -20,7 +19,6 @@ class _Tokens {
   static const textSecondary = AppColors.muted;
   static const border = AppColors.border;
   static const error = AppColors.red;
-  static const green = AppColors.green;
   static const navySlateBg = AppColors.blueBg;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w600}) =>

@@ -56,7 +56,6 @@ class AdminDSRReportsScreen extends StatefulWidget {
 }
 
 class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
-  final _firestore = FirebaseFirestore.instance;
   final NumberFormat _money = NumberFormat("#,##0");
 
   String? selectedUserId;

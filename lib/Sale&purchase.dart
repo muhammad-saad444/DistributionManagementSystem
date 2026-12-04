@@ -27,10 +27,8 @@ import 'package:flutter/services.dart';
 // ---------------------------------------------------------------------------
 class _Tokens {
   static const navyDark = AppColors.navy;
-  static const navySlate = AppColors.navyMid;
   static const amber = AppColors.amber;
   static const bg = AppColors.bg;
-  static const surface = Color(0xFFFFFFFF);
   static const textPrimary = AppColors.text;
   static const textSecondary = AppColors.muted;
   static const border = AppColors.border;
@@ -164,7 +162,9 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
   Future<void> _initInvoiceAndData() async {
     ordersNeedApproval().then((v) {
       if (mounted) setState(() => _ordersNeedApproval = v);
-    }).catchError((Object e) => debugPrint('Order approval setting: $e'));
+    }).catchError((Object e) {
+      debugPrint('Order approval setting: $e');
+    });
     await _fetchNextInvoiceNumber();
     await _fetchAreasForCurrentUser();
   }
@@ -1542,27 +1542,27 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         onChanged: (v) {
           if (rowIndex == null) return;
-          if (colIndex == 3) _fillFree(rowIndex!); // quantity sets the scheme's free goods
-          if (colIndex == 4) _capFree(rowIndex!);
+          if (colIndex == 3) _fillFree(rowIndex); // quantity sets the scheme's free goods
+          if (colIndex == 4) _capFree(rowIndex);
           if (colIndex == 2 || colIndex == 3) {
-            _recalcRow(rowIndex!);
+            _recalcRow(rowIndex);
           }
         },
         textAlignVertical: TextAlignVertical.center,
         decoration: _cellDecoration().copyWith(
           // The FOC box names the scheme it follows.
           suffixText: colIndex == 4 && rowIndex != null
-              ? _schemeOf(rowIndex!)?.label
+              ? _schemeOf(rowIndex)?.label
               : colIndex == 3 && rowIndex != null
-                  ? cartonShort(double.tryParse(controller?.text.trim() ?? '') ?? 0, _cartonOf(rowIndex!))
+                  ? cartonShort(double.tryParse(controller.text.trim()) ?? 0, _cartonOf(rowIndex))
                   : null,
-          suffixIcon: colIndex == 3 && rowIndex != null && _cartonOf(rowIndex!) > 1
+          suffixIcon: colIndex == 3 && rowIndex != null && _cartonOf(rowIndex) > 1
               ? IconButton(
                   tooltip: 'Cartons + pieces',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                   icon: Icon(Icons.all_inbox_outlined, size: 17, color: AppColors.navy),
-                  onPressed: () => _enterCartons(rowIndex!),
+                  onPressed: () => _enterCartons(rowIndex),
                 )
               : null,
           suffixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 26),

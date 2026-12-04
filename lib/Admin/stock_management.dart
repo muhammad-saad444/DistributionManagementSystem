@@ -42,7 +42,6 @@ class StockAndSalesScreen extends StatefulWidget {
 }
 
 class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   DateTime? _selectedDate;
   final DateFormat _dateFormat = DateFormat('yyyy-MM-dd');
 
