@@ -306,7 +306,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
         progress: s.monthRecoveryRate,
         progressLabel: '${(s.monthRecoveryRate * 100).toStringAsFixed(0)}% recovered',
       ),
-      _kpi(
+      if (Account.has('salesorders')) _kpi(
         label: 'ORDERS WAITING',
         icon: Icons.assignment_late_outlined,
         tint: s.pendingOrders > 0 ? _T.red : _T.muted,
@@ -409,7 +409,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
           const Icon(Icons.account_balance_wallet_outlined, size: 16, color: _T.amber),
           const SizedBox(width: 8),
           Expanded(child: Text('MARKET OUTSTANDING', style: _T.caps(Colors.white70))),
-          if (Account.has('khata'))
+          if (Account.has('khata') && Account.has('accounts'))
             InkWell(
               borderRadius: BorderRadius.circular(6),
               onTap: () => widget.onOpen('Receivables'),

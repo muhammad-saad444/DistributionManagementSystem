@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:an_agency/ui/app_theme.dart';
 import 'package:intl/intl.dart';
 
+import '../account/account.dart';
 import '../crm/crm_ui.dart';
 import '../ui/excel_export.dart';
 import 'inventory_data.dart';
@@ -23,6 +24,7 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
   PayablesBook? _book;
   Object? _error;
   bool _loading = false;
+  final bool _orders = Account.has('purchaseorders'); // the Orders tab
 
   @override
   void initState() {
@@ -57,7 +59,7 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 6,
+      length: _orders ? 6 : 5,
       child: Scaffold(
         backgroundColor: CrmTokens.bg,
         appBar: AppBar(
@@ -78,7 +80,14 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
             labelStyle: CrmTokens.body(w: FontWeight.w600, color: AppColors.text),
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            tabs: const [Tab(text: 'Bills'), Tab(text: 'Orders'), Tab(text: 'Quotations'), Tab(text: 'Suppliers'), Tab(text: 'Claims'), Tab(text: 'Profit')],
+            tabs: [
+              const Tab(text: 'Bills'),
+              if (_orders) const Tab(text: 'Orders'),
+              const Tab(text: 'Quotations'),
+              const Tab(text: 'Suppliers'),
+              const Tab(text: 'Claims'),
+              const Tab(text: 'Profit'),
+            ],
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
@@ -94,7 +103,7 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
             Expanded(
               child: TabBarView(children: [
                 _guard((b) => _BillsTab(book: b, onChanged: _load, onReturn: () => _newPurchase(isReturn: true))),
-                PurchaseOrdersTab(onReceived: _load),
+                if (_orders) PurchaseOrdersTab(onReceived: _load),
                 QuotationsTab(onPurchased: _load),
                 _guard((b) => _SuppliersTab(book: b, onChanged: _load)),
                 _guard((b) => ClaimsTab(book: b, onChanged: _load)),

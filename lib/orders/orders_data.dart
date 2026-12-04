@@ -195,7 +195,9 @@ Future<void> receiveAgainstOrder(PurchaseOrder po, List<PurchaseLine> received, 
 /// Whether bookers' orders wait for the office's approval before becoming invoices.
 DocumentReference<Map<String, dynamic>> get _ordersSettings => companyCol('settings').doc('orders');
 
-Future<bool> ordersNeedApproval() async => (await _ordersSettings.get()).data()?['requireApproval'] == true;
+/// Bookers' orders wait for the office's approval. Never for a company without sales orders.
+Future<bool> ordersNeedApproval() async =>
+    Account.has('salesorders') && (await _ordersSettings.get()).data()?['requireApproval'] == true;
 Future<void> setOrdersNeedApproval(bool on) =>
     _ordersSettings.set({'requireApproval': on, 'by': _who(), 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
 

@@ -52,6 +52,7 @@ class StockProduct {
   final String category;
   final String size;
   final String brand; // brand or principal company, for grouping (optional)
+  final String code; // the product code (optional)
   final bool active; // inactive products are hidden from new bills and invoices
   final num reorderLevel; // warn when stock falls to this (0 = no warning)
   // How TP is set. Profit % (markup): every purchase sets TP = cost + markupPct%. Fixed: TP is typed
@@ -77,6 +78,7 @@ class StockProduct {
     required this.category,
     required this.size,
     this.brand = '',
+    this.code = '',
     this.active = true,
     this.reorderLevel = 0,
     this.fixedTp = true,
@@ -104,6 +106,7 @@ class StockProduct {
       category: (m['productCategory'] ?? '').toString(),
       size: (m['productSize'] ?? '').toString(),
       brand: (m['brand'] ?? '').toString(),
+      code: (m['productCode'] ?? '').toString().trim(),
       active: m['active'] != false,
       reorderLevel: _asNum(m['reorderLevel']),
       // Products from before pricing modes keep the TP they were given.
@@ -725,6 +728,39 @@ Future<void> adjustStock(StockProduct product, num qty, String reason, {String w
     changes: [AuditChange('Units', '', '${qty > 0 ? '+' : ''}${auditValue(qty)} in $warehouseId')],
     reason: reason,
   );
+}
+
+/// Sets products' counts in one warehouse to what was counted (an uploaded stock sheet): each one
+/// moves by the difference, with one audit entry for the lot. Returns how many products changed.
+Future<int> setStockCounts(Map<StockProduct, num> counts,
+    {String warehouseId = mainWarehouseId, String note = 'Stock sheet uploaded'}) async {
+  final changes = [
+    for (final e in counts.entries)
+      if (e.value != e.key.inWarehouse(warehouseId)) (e.key, e.value - e.key.inWarehouse(warehouseId)),
+  ];
+  // Two writes per product (count + history row); a batch holds 500.
+  for (var i = 0; i < changes.length; i += 200) {
+    final batch = _db.batch();
+    for (final (p, by) in changes.skip(i).take(200)) {
+      _move(batch, product: p, type: 'adjust', qty: by, warehouseId: warehouseId, note: note);
+    }
+    await batch.commit();
+  }
+  _forgetProducts();
+  if (changes.isNotEmpty) {
+    await logAudit(
+      area: AuditArea.stock,
+      action: AuditAction.edit,
+      refId: 'stock-sheet',
+      title: 'Stock sheet · ${changes.length} product${changes.length == 1 ? '' : 's'}',
+      changes: [
+        for (final (p, by) in changes.take(100))
+          AuditChange(p.name, auditValue(p.inWarehouse(warehouseId)), auditValue(p.inWarehouse(warehouseId) + by)),
+      ],
+      reason: note,
+    );
+  }
+  return changes.length;
 }
 
 /// Moves [qty] units of a product from one warehouse to another. The company total stays the same.

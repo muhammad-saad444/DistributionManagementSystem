@@ -10,6 +10,7 @@ import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import '../dsr_pdf_table.dart';
 import '../loadsheet_pdf.dart';
+import '../ui/excel_export.dart';
 
 // Same tokens used across the Admin section (admin_dashboard_screen.dart,
 // stock_and_sales_screen.dart, user_invoices_screen.dart). Delete this block
@@ -426,6 +427,131 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
     await Printing.layoutPdf(onLayout: (_) => pdf.save());
   }
 
+  // --- EXCEL ---
+  String _bookerOf(Map<String, dynamic> data) {
+    final uid = (data['userId'] ?? '').toString();
+    for (final u in userList) {
+      if (u['uid'] == uid && '${u['username'] ?? ''}'.trim().isNotEmpty) return '${u['username']}'.trim();
+    }
+    return (data['userEmail'] ?? '').toString();
+  }
+
+  /// [docs] (every report matching the filters, or one) as an Excel file: DSRs as one row per
+  /// invoice plus a tab of products sold; load sheets as one row per sheet plus a tab of products.
+  Future<void> _exportExcel(List<Map<String, dynamic>> docs) async {
+    if (docs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No reports to export')));
+      return;
+    }
+    double n(dynamic v) => (num.tryParse('${v ?? 0}') ?? 0).toDouble();
+    final subtitle = [
+      if (selectedUserId != null) _bookerOf({'userId': selectedUserId}),
+      if (!showAllDates && selectedDate != null) DateFormat('dd-MM-yyyy').format(selectedDate!),
+      '${docs.length} report${docs.length == 1 ? '' : 's'}',
+    ].join(' · ');
+    final day = docs.length == 1 ? '-${docs.first['dateStr'] ?? ''}' : '';
+    if (showLoadsheets) {
+      final sheets = <List<Object?>>[];
+      final items = <List<Object?>>[];
+      double sumNet = 0, sumQty = 0, sumBonus = 0;
+      for (final d in docs) {
+        final lines = [for (final i in (d['items'] as List? ?? const [])) if (i is Map) i];
+        final qty = lines.fold<double>(0, (s, i) => s + n(i['qty']));
+        final bonus = lines.fold<double>(0, (s, i) => s + n(i['bns']));
+        final totals = d['totals'] is Map ? d['totals'] as Map : const {};
+        final net = totals['sumAmount'] != null ? n(totals['sumAmount']) : lines.fold<double>(0, (s, i) => s + n(i['amount']));
+        sumNet += net;
+        sumQty += qty;
+        sumBonus += bonus;
+        sheets.add([d['dateStr'] ?? '', _bookerOf(d), _extractAreas(d), lines.length, qty, bonus, net]);
+        for (final i in lines) {
+          items.add([
+            d['dateStr'] ?? '',
+            _bookerOf(d),
+            (i['productName'] ?? i['Product Name'] ?? '').toString(),
+            n(i['qty']),
+            n(i['bns']),
+            n(i['amount']),
+          ]);
+        }
+      }
+      await exportToExcel(
+        context,
+        fileName: exportFileName('load-sheets$day'),
+        title: 'Load sheets',
+        subtitle: subtitle,
+        sheets: [
+          ExportSheet(
+            name: 'Load sheets',
+            headers: const ['Date', 'Booker', 'Areas', 'Products', 'Qty', 'Bonus', 'Net amount (Rs)'],
+            rows: sheets,
+            totals: ['Total', null, null, null, sumQty, sumBonus, sumNet],
+          ),
+          ExportSheet(name: 'Products', headers: const ['Date', 'Booker', 'Product', 'Qty', 'Bonus', 'Amount (Rs)'], rows: items),
+        ],
+      );
+      return;
+    }
+    final invoices = <List<Object?>>[];
+    final products = <List<Object?>>[];
+    double sumTotal = 0, sumDiscount = 0, sumNet = 0;
+    for (final d in docs) {
+      final rows = [for (final r in (d['rows'] as List? ?? const [])) if (r is Map) r]
+        ..sort((a, b) => (int.tryParse('${a['invoiceNumber'] ?? ''}') ?? 0).compareTo(int.tryParse('${b['invoiceNumber'] ?? ''}') ?? 0));
+      for (final r in rows) {
+        final total = n(r['totalSale']), net = n(r['netSale']);
+        final discount = r['discount'] != null ? n(r['discount']) : total - net;
+        sumTotal += total;
+        sumDiscount += discount;
+        sumNet += net;
+        final qty = r['productQty'] is Map ? r['productQty'] as Map : const {};
+        final bonus = r['productBns'] is Map ? r['productBns'] as Map : const {};
+        final invoice = (r['invoiceNumber'] ?? '').toString();
+        final shop = (r['customer'] ?? '').toString();
+        invoices.add([
+          d['dateStr'] ?? '',
+          _bookerOf(d),
+          invoice,
+          shop,
+          (r['area'] ?? '').toString(),
+          qty.values.fold<double>(0, (s, v) => s + n(v)),
+          total,
+          discount,
+          net,
+        ]);
+        for (final p in {...qty.keys, ...bonus.keys}) {
+          products.add([d['dateStr'] ?? '', _bookerOf(d), invoice, shop, '$p', n(qty[p]), n(bonus[p])]);
+        }
+      }
+    }
+    await exportToExcel(
+      context,
+      fileName: exportFileName('dsr$day'),
+      title: 'Daily sales reports',
+      subtitle: subtitle,
+      sheets: [
+        ExportSheet(
+          name: 'DSR',
+          headers: const ['Date', 'Booker', 'Invoice #', 'Shop', 'Area', 'Qty', 'Total sale (Rs)', 'Discount (Rs)', 'Net sale (Rs)'],
+          rows: invoices,
+          totals: ['Total', null, null, null, null, null, sumTotal, sumDiscount, sumNet],
+        ),
+        ExportSheet(name: 'Products', headers: const ['Date', 'Booker', 'Invoice #', 'Shop', 'Product', 'Qty', 'Bonus'], rows: products),
+      ],
+    );
+  }
+
+  /// The toolbar's Excel: every report matching the filters, not just the loaded pages.
+  Future<void> _exportAll() async {
+    try {
+      final snap = await _buildQuery().get();
+      if (!mounted) return;
+      await _exportExcel([for (final d in snap.docs) d.data() as Map<String, dynamic>]);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Couldn't export: $e")));
+    }
+  }
+
   // --- QUERY BUILDER ---
   Query _buildQuery() {
     String coll = showLoadsheets ? "load_sheets" : "dsr_reports";
@@ -448,6 +574,7 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
         ),
         elevation: 0,
         actions: [
+          ExcelButton(onPressed: _exportAll),
           IconButton(
             icon: const Icon(Icons.print_outlined),
             onPressed: _printingAll ? null : () async {
@@ -730,6 +857,16 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
                         icon: const Icon(Icons.print_outlined, color: _Tokens.navyDark),
                         label: Text("Print Document", style: _Tokens.body(color: _Tokens.navyDark, w: FontWeight.w700)),
                         onPressed: () => _printSingle(data)
+                    ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: _Tokens.border),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
+                      ),
+                      icon: const Icon(Icons.grid_on_outlined, size: 18, color: _Tokens.navy),
+                      label: Text("Excel", style: _Tokens.body(color: _Tokens.navy, w: FontWeight.w600)),
+                      onPressed: () => _exportExcel([data]),
                     ),
                     OutlinedButton(
                       style: OutlinedButton.styleFrom(

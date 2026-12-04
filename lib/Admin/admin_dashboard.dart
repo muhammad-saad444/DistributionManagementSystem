@@ -86,7 +86,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     null, // Add Product
     null, // Allocate Customers
     null, // Invoices
-    null, // Sales Orders
+    'salesorders', // Sales Orders
     'dsr', // Reports (DSR)
     'khata', // Booker Credits
     'khata', // Khata
@@ -364,6 +364,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<int> get _visibleMenu => [
         for (var i = 0; i < menuTitles.length; i++)
           if ((menuModules[i] == null || Account.has(menuModules[i]!)) &&
+              // The ACCOUNTS group is a module of its own too.
+              (menuSections[i] != 'accounts' || Account.has('accounts')) &&
               (menuSections[i] == null || Account.can(menuSections[i]!)))
             i,
       ];

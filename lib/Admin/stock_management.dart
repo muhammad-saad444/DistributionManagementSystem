@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 
 import '../inventory/inventory_data.dart';
 import '../inventory/stock_screens.dart';
+import '../inventory/stock_upload_screen.dart';
+import '../ui/excel_export.dart';
 
 // Same tokens used in admin_dashboard_screen.dart and the rest of the Admin
 // section. Delete this block and import your shared _Tokens file if you
@@ -110,6 +112,66 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
       }
     } catch (e) {
       debugPrint("Stock tracking check failed: $e");
+    }
+  }
+
+  Future<void> _openUpload() async {
+    final done = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const StockUploadScreen()));
+    if (done == true) _refreshAll();
+  }
+
+  /// What is in stock now, per warehouse, with its value: every product, as an Excel file.
+  Future<void> _exportStock() async {
+    try {
+      final r = await Future.wait<Object>([loadProductIndex(fresh: true), loadWarehouses(fresh: true)]);
+      if (!mounted) return;
+      final products = (r[0] as ProductIndex).all;
+      final warehouses = r[1] as List<Warehouse>;
+      final split = warehouses.length > 1;
+      num units = 0, atCost = 0, atTp = 0;
+      final rows = <List<Object?>>[];
+      for (final p in products) {
+        final onHand = p.onHand;
+        units += onHand;
+        atCost += p.stockValue;
+        atTp += onHand > 0 ? onHand * p.salePrice : 0;
+        rows.add([
+          p.name,
+          p.code.isEmpty ? null : p.code,
+          p.category.isEmpty ? null : p.category,
+          p.size.isEmpty ? null : p.size,
+          if (split) for (final w in warehouses) p.inWarehouse(w.id),
+          onHand,
+          p.salePrice,
+          p.costPrice > 0 ? p.costPrice : null,
+          onHand > 0 ? onHand * p.salePrice : 0,
+          p.stockValue,
+          !p.active ? 'Inactive' : onHand <= 0 ? 'Out of stock' : p.isLow ? 'Low stock' : 'In stock',
+        ]);
+      }
+      await exportToExcel(
+        context,
+        fileName: exportFileName('stock'),
+        title: 'Stock in hand',
+        subtitle: '${products.length} products',
+        sheets: [
+          ExportSheet(
+            name: 'Stock',
+            headers: [
+              'Product', 'Code', 'Category', 'Unit',
+              if (split) for (final w in warehouses) w.name,
+              'Quantity', 'TP (Rs)', 'Cost (Rs)', 'Value at TP (Rs)', 'Value at cost (Rs)', 'Status',
+            ],
+            rows: rows,
+            totals: ['Total', null, null, null, if (split) for (final _ in warehouses) null, units, null, null, atTp, atCost],
+          ),
+        ],
+      );
+    } catch (e) {
+      debugPrint('Stock export failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Couldn't export the stock: $e")));
+      }
     }
   }
 
@@ -345,6 +407,12 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
         centerTitle: false,
         elevation: 0,
         actions: [
+          TextButton.icon(
+            onPressed: _openUpload,
+            icon: const Icon(Icons.upload_file, size: 18),
+            label: const Text('Upload'),
+          ),
+          ExcelButton(onPressed: _exportStock),
           IconButton(
             icon: const Icon(Icons.refresh, color: AppColors.text),
             onPressed: _refreshAll,

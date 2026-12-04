@@ -33,7 +33,19 @@ String roleLabel(Role r) => switch (r) {
 
 /// Modules the super admin switches on per company. Orders, invoices, products, areas and customers
 /// are always on.
-const allModules = ['crm', 'purchases', 'khata', 'dsr', 'loadsheet', 'hr'];
+const allModules = ['crm', 'purchases', 'khata', 'dsr', 'loadsheet', 'hr', 'accounts', 'salesorders', 'purchaseorders'];
+
+/// Modules added after companies already existed: a company saved before them has them on.
+const modulesAddedLater = {'accounts', 'salesorders', 'purchaseorders'};
+
+/// The modules switched on in a company's saved `modules` map.
+Set<String> modulesFrom(Object? saved) {
+  if (saved is! Map) return allModules.toSet();
+  return {
+    for (final e in saved.entries) if (e.value == true) e.key.toString(),
+    for (final m in modulesAddedLater) if (!saved.containsKey(m)) m,
+  };
+}
 
 String moduleLabel(String m) => switch (m) {
       'crm' => 'CRM (customer visits and follow-ups)',
@@ -42,6 +54,9 @@ String moduleLabel(String m) => switch (m) {
       'dsr' => 'DSR reports',
       'loadsheet' => 'Load sheets',
       'hr' => 'HR: staff, attendance, leave and payroll',
+      'accounts' => 'Accounts: receivables, expenses, cash book, cheques, profit and loss',
+      'salesorders' => 'Sales orders (bookers send orders for the office to approve)',
+      'purchaseorders' => 'Purchase orders to suppliers',
       _ => m,
     };
 
@@ -116,7 +131,7 @@ class Company {
       id: doc.id,
       name: (m['name'] ?? doc.id).toString(),
       suspended: m['status'] == 'suspended',
-      modules: mods is Map ? {for (final e in mods.entries) if (e.value == true) e.key.toString()} : allModules.toSet(),
+      modules: modulesFrom(mods),
       maxBookers: limits is Map && limits['maxBookers'] is num ? (limits['maxBookers'] as num).toInt() : 0,
       legacyData: m['legacyData'] == true,
     );

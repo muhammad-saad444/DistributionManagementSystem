@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:an_agency/ui/app_theme.dart';
 
+import '../account/account.dart';
 import '../crm/crm_ui.dart';
 import 'inventory_data.dart';
 import 'purchase_form.dart';
@@ -212,7 +213,7 @@ class _QuotationsTabState extends State<QuotationsTab> {
           if (!isBest) Text('+${_rs(moreThanBest)}', style: CrmTokens.body(size: 11, color: CrmTokens.red)),
         ]),
         const SizedBox(width: 6),
-        TextButton(
+        if (Account.has('purchaseorders')) TextButton(
           onPressed: () => _order(q, [o.line]),
           child: Text('Order', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
         ),
@@ -319,11 +320,13 @@ class _QuotationsTabState extends State<QuotationsTab> {
                 icon: const Icon(Icons.edit_outlined, color: CrmTokens.navy),
               ),
               const Spacer(),
-              OutlinedButton(
-                onPressed: () => Navigator.pop(sheet, 'order'),
-                child: Text('Purchase order', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
-              ),
-              const SizedBox(width: 6),
+              if (Account.has('purchaseorders')) ...[
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(sheet, 'order'),
+                  child: Text('Purchase order', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
+                ),
+                const SizedBox(width: 6),
+              ],
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
                 onPressed: () => Navigator.pop(sheet, 'buy'),
