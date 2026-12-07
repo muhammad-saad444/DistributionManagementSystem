@@ -54,19 +54,47 @@ Future<String> bookerDayAreas(String userId, String salesDate) async {
   return found.isEmpty ? '-' : found.join(', ');
 }
 
-/// The areas the admin allocated to a booker (user_areas, by their username).
-Future<List<String>> bookerAssignedAreas(String userId) async {
-  try {
-    final session = await companyCol('sessions').doc(userId).get();
-    final username = _s(session.data()?['username']);
-    if (username.isEmpty) return const [];
-    final snap = await companyCol('user_areas').where('username', isEqualTo: username).limit(1).get();
-    if (snap.docs.isEmpty) return const [];
-    return [for (final a in (snap.docs.first.data()['areas'] as List? ?? const [])) if (_s(a).isNotEmpty) _s(a)];
-  } catch (_) {
-    return const [];
+/// The areas a booker works: the ones the admin allocated (user_areas, found by their login or
+/// their name) and then the areas of every shop they hold. A handover moves shops by login, so
+/// their areas come along even when the two bookers' names were saved differently.
+Future<List<String>> bookerAreas(String userId, {String username = ''}) async {
+  var name = username.trim();
+  if (name.isEmpty) {
+    try {
+      name = _s((await companyCol('sessions').doc(userId).get()).data()?['username']);
+    } catch (_) {}
   }
+  Future<List<Map<String, dynamic>>> rows(Query<Map<String, dynamic>> q) =>
+      q.get().then((s) => [for (final d in s.docs) d.data()]).catchError((Object _) => <Map<String, dynamic>>[]);
+
+  final results = await Future.wait([
+    rows(companyCol('user_areas').where('uid', isEqualTo: userId)),
+    if (name.isNotEmpty) rows(companyCol('user_areas').where('username', isEqualTo: name)),
+    rows(companyCol('customers').where('salesmanUid', isEqualTo: userId)),
+    if (name.isNotEmpty) rows(companyCol('customers').where('salesman', isEqualTo: name)),
+  ]);
+  final allocatedLists = name.isNotEmpty ? 2 : 1;
+
+  final seen = <String>{};
+  final out = <String>[];
+  void add(dynamic a) {
+    final t = _s(a);
+    if (t.isNotEmpty && seen.add(t.toLowerCase())) out.add(t);
+  }
+
+  for (final m in results.take(allocatedLists).expand((r) => r)) {
+    for (final a in (m['areas'] as List? ?? const [])) {
+      add(a);
+    }
+  }
+  final shopAreas = [for (final m in results.skip(allocatedLists).expand((r) => r)) _s(m['area'])]
+    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  shopAreas.forEach(add);
+  return out;
 }
+
+/// The areas the admin allocated to a booker, or else those of their shops (see [bookerAreas]).
+Future<List<String>> bookerAssignedAreas(String userId) => bookerAreas(userId);
 
 /// A saved report's date (yyyy-MM-dd) as an invoice sales date (dd-MM-yyyy).
 String salesDateOf(String dateStr) {

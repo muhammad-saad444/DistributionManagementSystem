@@ -1,3 +1,4 @@
+import 'report_areas.dart' show bookerAreas;
 import 'package:flutter/material.dart';
 import 'package:an_agency/ui/app_theme.dart';
 import 'account/account.dart';
@@ -89,27 +90,15 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
       final sessionSnap = await companyCol('sessions')
           .doc(user.uid)
           .get();
-
-      if (!sessionSnap.exists) {
-        setState(() => _isLoadingAreas = false);
-        return;
-      }
-
       final username = (sessionSnap.data()?['username'] ?? '').toString().trim();
 
-      final areaSnap = await companyCol('user_areas')
-          .where('username', isEqualTo: username)
-          .limit(1)
-          .get();
-
-      if (areaSnap.docs.isNotEmpty) {
-        final data = areaSnap.docs.first.data();
-        final fetchedAreas = List<String>.from(data['areas'] ?? []);
-        setState(() {
-          _areaList = fetchedAreas;
-          _selectedArea = _areaList.isNotEmpty ? _areaList.first : null;
-        });
-      }
+      // Allocated areas, plus the areas of the shops this booker holds (e.g. handed over to them).
+      final fetchedAreas = await bookerAreas(user.uid, username: username);
+      if (!mounted) return;
+      setState(() {
+        _areaList = fetchedAreas;
+        _selectedArea = _areaList.isNotEmpty ? _areaList.first : null;
+      });
     } catch (e) {
       debugPrint("Error fetching areas: $e");
     } finally {

@@ -6,6 +6,7 @@ import 'invoices/company_profile.dart';
 import 'invoices/invoice_pdf.dart';
 import 'invoices/invoice_tax.dart';
 import 'print_preview.dart';
+import 'report_areas.dart' show bookerAreas;
 import 'inventory/inventory_data.dart';
 import 'inventory/schemes.dart';
 import 'inventory/packs.dart';
@@ -301,34 +302,13 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       final sessionSnap = await companyCol('sessions')
           .doc(user.uid)
           .get();
-
-      if (!sessionSnap.exists) {
-        debugPrint("No session found for user ${user.uid}");
-        setState(() => isLoadingAreas = false);
-        return;
-      }
-
+      // No name in the session yet: areas are still found by this login.
       final username = (sessionSnap.data()?['username'] ?? '').toString().trim();
-      if (username.isEmpty) {
-        debugPrint("Username not found in session document");
-        setState(() => isLoadingAreas = false);
-        return;
-      }
 
-      final areaSnap = await companyCol('user_areas')
-          .where('username', isEqualTo: username)
-          .limit(1)
-          .get();
-
-      if (areaSnap.docs.isEmpty) {
-        debugPrint("No areas found for username: $username");
-        setState(() => isLoadingAreas = false);
-        _fetchCustomersFromFirebase(); // still show their shops
-        return;
-      }
-
-      final data = areaSnap.docs.first.data();
-      final fetchedAreas = List<String>.from(data['areas'] ?? []);
+      // Allocated areas, plus the areas of the shops this booker holds (e.g. handed over to them).
+      final fetchedAreas = await bookerAreas(user.uid, username: username);
+      if (!mounted) return;
+      if (fetchedAreas.isEmpty) debugPrint("No areas found for username: $username");
 
       setState(() {
         areaList = fetchedAreas;

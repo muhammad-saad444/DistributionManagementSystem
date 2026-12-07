@@ -50,6 +50,15 @@ class Handover {
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _listDocs(String coll, String name) async =>
     (await companyCol(coll).where('username', isEqualTo: name).get()).docs;
 
+/// [_listDocs] for [name], plus any kept under the booker's login ([uid]).
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _listDocsFor(String coll, String name, String uid) async {
+  final results = await Future.wait([
+    _listDocs(coll, name),
+    companyCol(coll).where('uid', isEqualTo: uid).get().then((s) => s.docs),
+  ]);
+  return {for (final d in [...results[0], ...results[1]]) d.id: d}.values.toList();
+}
+
 List<String> _names(Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs, String field) =>
     mergeNames(const [], [for (final d in docs) for (final x in (d.data()[field] as List? ?? const [])) '$x']);
 
@@ -57,8 +66,8 @@ List<String> _names(Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs, 
 Future<Handover> loadHandover(AppUser from) async {
   final name = await bookerName(from);
   final results = await Future.wait([
-    _listDocs('user_areas', name),
-    _listDocs('user_customers', name),
+    _listDocsFor('user_areas', name, from.uid),
+    _listDocsFor('user_customers', name, from.uid),
     companyCol('customers').where('salesman', isEqualTo: name).get().then((s) => s.docs),
     companyCol('customers').where('salesmanUid', isEqualTo: from.uid).get().then((s) => s.docs),
     // A company without the CRM module has no follow-ups (and may not read them).
@@ -89,8 +98,13 @@ Future<({int areas, int shops, int followUps})> handOver(AppUser from, AppUser t
     final mine = await _listDocs(coll, toName);
     final target = mine.isNotEmpty ? mine.first.reference : companyCol(coll).doc(toName);
     final merged = mergeNames(_names(mine, field), names);
-    writes.add((b) => b.set(target, {'username': toName, field: merged, 'updated_at': FieldValue.serverTimestamp()}, SetOptions(merge: true)));
-    for (final d in await _listDocs(coll, h.fromName)) {
+    writes.add((b) => b.set(
+        target,
+        // The login too, so the new booker finds them even if their name is spelled differently.
+        {'username': toName, 'uid': to.uid, field: merged, 'updated_at': FieldValue.serverTimestamp()},
+        SetOptions(merge: true)));
+    for (final d in await _listDocsFor(coll, h.fromName, from.uid)) {
+      if (d.reference.path == target.path) continue;
       writes.add((b) => b.update(d.reference, {field: <String>[], 'updated_at': FieldValue.serverTimestamp()}));
     }
   }

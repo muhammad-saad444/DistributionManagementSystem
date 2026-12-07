@@ -50,8 +50,16 @@ class _AllocateAreaPageState extends State<AllocateAreaPage> {
 
       final updatedAreas = {...existingAreas, ..._selectedAreas}.toList();
 
+      // The booker's login too, so their areas still find them if their name is spelled differently.
+      String? uid;
+      try {
+        final s = await companyCol('sessions').where('username', isEqualTo: _selectedUser).limit(1).get();
+        if (s.docs.isNotEmpty) uid = s.docs.first.id;
+      } catch (_) {}
+
       await docRef.set({
         'username': _selectedUser,
+        if (uid != null) 'uid': uid,
         'areas': updatedAreas,
         'updated_at': FieldValue.serverTimestamp(),
       });
