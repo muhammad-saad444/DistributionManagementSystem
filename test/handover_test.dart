@@ -11,4 +11,15 @@ void main() {
     expect(mergeNames(const [], ['', '  ', 'DHA']), ['DHA']);
     expect(mergeNames(const [], const []), isEmpty);
   });
+
+  test('reads the old and new booker from a handover record', () {
+    expect(namesFromAuditTitle('Work handed over: Ali Raza → Naeem'), ('Ali Raza', 'Naeem'));
+    expect(namesFromAuditTitle('Areas from Ali given to Naeem'), isNull);
+  });
+
+  test('reads the areas noted on a handover record', () {
+    expect(areasFromAuditNote('Naeem (Saddar, Gulberg , saddar)'), ['Saddar', 'Gulberg']);
+    expect(areasFromAuditNote('Naeem (12)'), ['12']);
+    expect(areasFromAuditNote('Ali'), isEmpty);
+  });
 }

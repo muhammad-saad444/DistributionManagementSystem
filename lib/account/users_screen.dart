@@ -7,6 +7,7 @@ import '../crm/crm_ui.dart';
 import 'account.dart';
 import 'add_user_dialog.dart';
 import 'handover.dart';
+import 'handover_history_screen.dart';
 
 class UsersScreen extends StatefulWidget {
   const UsersScreen({super.key});
@@ -343,6 +344,13 @@ class _UsersScreenState extends State<UsersScreen> {
       backgroundColor: CrmTokens.bg,
       appBar: AppBar(
         title: Text('Users', style: CrmTokens.display(size: 18, color: AppColors.text, w: FontWeight.w600)),
+        actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HandoverHistoryScreen())),
+            icon: const Icon(Icons.history, size: 18),
+            label: const Text('Handover history'),
+          ),
+        ],
       ),
       body: body,
     );
