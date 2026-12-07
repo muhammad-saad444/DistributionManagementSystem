@@ -10,6 +10,7 @@ import '../inventory/inventory_data.dart';
 import '../inventory/stock_screens.dart';
 import '../inventory/stock_upload_screen.dart';
 import '../ui/excel_export.dart';
+import '../inventory/monthly_sales_screen.dart';
 
 // Same tokens used in admin_dashboard_screen.dart and the rest of the Admin
 // section. Delete this block and import your shared _Tokens file if you
@@ -413,6 +414,11 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
           ),
           ExcelButton(onPressed: _exportStock),
           IconButton(
+            tooltip: 'Monthly sales report',
+            icon: const Icon(Icons.leaderboard_outlined, color: AppColors.text),
+            onPressed: _openMonthlyReport,
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh, color: AppColors.text),
             onPressed: _refreshAll,
           ),
@@ -443,6 +449,8 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
                             _buildSetupBanner(),
                             const SizedBox(height: 16),
                           ],
+                          _buildMonthlyReportCard(),
+                          const SizedBox(height: 16),
                           _buildDatePicker(),
                           const SizedBox(height: 25),
                           // STOCK OVERVIEW
@@ -495,6 +503,43 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
                 ],
               ),
             ),
+    );
+  }
+
+  void _openMonthlyReport() =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const MonthlySalesScreen()));
+
+  Widget _buildMonthlyReportCard() {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: _openMonthlyReport,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: _Tokens.border),
+          ),
+          child: Row(children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: AppColors.amberBg, borderRadius: BorderRadius.circular(8)),
+              child: const Icon(Icons.leaderboard_outlined, color: AppColors.amberDark),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text("Monthly sales report", style: _Tokens.body(size: 14, w: FontWeight.w600)),
+                Text("Units sold per product this month and the highest selling products",
+                    style: _Tokens.body(size: 12, color: _Tokens.muted)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: _Tokens.muted),
+          ]),
+        ),
+      ),
     );
   }
 
