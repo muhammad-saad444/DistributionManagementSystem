@@ -4,6 +4,7 @@ import 'package:an_agency/ui/app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../crm/crm_ui.dart';
+import '../audit/audit.dart';
 import 'account.dart';
 import 'add_user_dialog.dart';
 import 'handover.dart';
@@ -172,6 +173,107 @@ class _UsersScreenState extends State<UsersScreen> {
     }
   }
 
+  /// Deletes [u] from the company, once their shops, areas and follow-ups are with someone else.
+  Future<void> _delete(AppUser u) async {
+    if (u.role == Role.booker) {
+      Handover h;
+      try {
+        h = await loadHandover(u);
+      } catch (e) {
+        debugPrint("Checking the booker's work failed: $e");
+        if (mounted) crmSnack(context, "Couldn't check ${u.display}'s shops. Try again.", error: true);
+        return;
+      }
+      if (!mounted) return;
+      if (!h.isEmpty) {
+        final still = [
+          if (h.shops.isNotEmpty) '${h.shops.length} shop${h.shops.length == 1 ? '' : 's'}',
+          if (h.areas.isNotEmpty) '${h.areas.length} area${h.areas.length == 1 ? '' : 's'}',
+          if (h.allocatedShops.isNotEmpty) 'an allocated shop list',
+          if (h.followUps.isNotEmpty) '${h.followUps.length} open follow-up${h.followUps.length == 1 ? '' : 's'}',
+        ].join(', ');
+        final handOverFirst = await showDialog<bool>(
+          context: context,
+          builder: (d) => AlertDialog(
+            title: Text('Hand over first', style: CrmTokens.display(size: 17)),
+            content: Text(
+                '${u.display} still has $still. Hand them over to another booker before deleting, '
+                'so no shop is left without a booker.',
+                style: CrmTokens.body()),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Hand over…')),
+            ],
+          ),
+        );
+        if (handOverFirst == true) _handOver(u);
+        return;
+      }
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Delete ${u.display}?', style: CrmTokens.display(size: 17)),
+        content: Text(
+          "${u.display} (${u.email}) won't be able to log in and won't be listed with your people any more. "
+          'Their past invoices, DSRs, payments and reports stay, under their name.\n\n'
+          'You can bring them back from Deleted users at the bottom of this list.',
+          style: CrmTokens.body(),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: CrmTokens.red),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run(() async {
+      await deleteUser(u);
+      await logAudit(
+        area: AuditArea.team,
+        action: AuditAction.delete,
+        refId: u.uid,
+        title: 'User deleted: ${u.display}',
+        changes: [AuditChange('User', '${u.display} (${u.email}, ${roleLabel(u.role)})', 'Deleted')],
+      );
+    }, '${u.display} deleted');
+  }
+
+  Future<void> _restore(AppUser u) => _run(() async {
+        await restoreUser(u);
+        await logAudit(
+          area: AuditArea.team,
+          action: AuditAction.edit,
+          refId: u.uid,
+          title: 'User restored: ${u.display}',
+          changes: [AuditChange('User', 'Deleted', 'Switched off')],
+        );
+      }, '${u.display} is back, switched off. Switch them on when they should log in.');
+
+  Widget _deletedList(List<AppUser> deleted) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: CrmCard(
+          padding: EdgeInsets.zero,
+          child: ExpansionTile(
+            title: Text('Deleted users (${deleted.length})', style: CrmTokens.body(w: FontWeight.w600)),
+            children: [
+              for (final u in deleted)
+                ListTile(
+                  dense: true,
+                  title: Text(u.display, style: CrmTokens.body(w: FontWeight.w600)),
+                  subtitle: Text('${u.email} · ${roleLabel(u.role)}', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+                  trailing: TextButton(onPressed: () => _restore(u), child: const Text('Restore')),
+                ),
+            ],
+          ),
+        ),
+      );
+
   Future<void> _resetPassword(AppUser u) async {
     try {
       await sendPasswordReset(u.email);
@@ -270,7 +372,7 @@ class _UsersScreenState extends State<UsersScreen> {
                   icon: const Icon(Icons.person_add_alt, size: 18, color: CrmTokens.navy),
                   label: Text('Add user', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
                 )),
-            for (final u in users)
+            for (final u in users.where((u) => !u.isDeleted))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: CrmCard(
@@ -308,6 +410,8 @@ class _UsersScreenState extends State<UsersScreen> {
                               _run(() => setUserActive(u, false), '${u.display} switched off');
                             case 'on':
                               _switchOn(u);
+                            case 'delete':
+                              _delete(u);
                           }
                         },
                         itemBuilder: (_) => [
@@ -321,6 +425,8 @@ class _UsersScreenState extends State<UsersScreen> {
                           u.isActive
                               ? const PopupMenuItem(value: 'off', child: Text('Switch off (can\'t log in)'))
                               : const PopupMenuItem(value: 'on', child: Text('Switch on')),
+                          const PopupMenuDivider(),
+                          PopupMenuItem(value: 'delete', child: Text('Delete user…', style: CrmTokens.body(color: CrmTokens.red))),
                         ],
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           CrmPill(roleLabel(u.role), color: CrmTokens.navy, background: CrmTokens.blueBg),
@@ -330,10 +436,11 @@ class _UsersScreenState extends State<UsersScreen> {
                   ]),
                 ),
               ),
+            if (users.any((u) => u.isDeleted)) _deletedList(users.where((u) => u.isDeleted).toList()),
             const SizedBox(height: 8),
             Text(
               'Add user creates the login; send the person their username, email and password yourself. '
-              'Switched-off people can\'t open the app, but their past orders stay in reports.',
+              'Switched-off and deleted people can\'t open the app, but their past orders stay in reports.',
               style: CrmTokens.body(size: 12, color: CrmTokens.muted),
             ),
           ],

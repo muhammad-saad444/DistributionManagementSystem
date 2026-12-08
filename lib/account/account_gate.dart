@@ -167,7 +167,7 @@ class _AccountGateState extends State<AccountGate> {
       AccountState.disabled => _Message(
           icon: Icons.block,
           title: 'Account switched off',
-          text: 'Your company admin has switched off this account. Contact them if this is a mistake.',
+          text: 'Your company admin has switched off or removed this account. Contact them if this is a mistake.',
           onSignOut: _toLogin,
         ),
       AccountState.suspended => _Message(

@@ -1,7 +1,7 @@
 // Who is signed in: their company and role.
 //
 //   - `companies/{companyId}`: name, status (active | suspended), modules, limits, ownerUid.
-//   - `users/{uid}`: companyId, role (owner | admin | booker), status (active | pending | disabled),
+//   - `users/{uid}`: companyId, role (owner | admin | booker), status (active | pending | disabled | deleted),
 //     name, email.
 //
 // A user's role decides admin vs booker screens (it used to be "is the email admin@gmail.com").
@@ -20,7 +20,7 @@ final _db = FirebaseFirestore.instance;
 
 enum Role { owner, admin, booker }
 
-enum UserStatus { active, pending, disabled }
+enum UserStatus { active, pending, disabled, deleted } // deleted: removed by an admin; past sales stay in reports
 
 Role _role(dynamic v) => Role.values.firstWhere((r) => r.name == v, orElse: () => Role.booker);
 UserStatus _status(dynamic v) => UserStatus.values.firstWhere((s) => s.name == v, orElse: () => UserStatus.pending);
@@ -101,6 +101,7 @@ class AppUser {
   /// May open [section] (one of [appSections]). The owner always may.
   bool can(String section) => role == Role.owner || sections == null || sections!.contains(section);
   bool get isActive => status == UserStatus.active;
+  bool get isDeleted => status == UserStatus.deleted;
   String get display => name.isNotEmpty ? name : email;
 }
 
@@ -269,7 +270,7 @@ Future<AccountState> _loadAccount(User authUser, {String name = '', bool cacheOn
 
   final user = AppUser.fromDoc(snap);
   Account.user = user;
-  if (user.status == UserStatus.disabled) return AccountState.disabled;
+  if (user.status == UserStatus.disabled || user.status == UserStatus.deleted) return AccountState.disabled;
   if (user.status == UserStatus.pending || user.companyId == null) return AccountState.pending;
 
   final companySnap = await read(_db.collection('companies').doc(user.companyId));
@@ -393,6 +394,24 @@ Future<void> setUserSections(AppUser u, Set<String>? sections) async {
 
 Future<void> setUserActive(AppUser u, bool active) async {
   await _db.collection('users').doc(u.uid).update({'status': active ? 'active' : 'disabled'});
+  _companyUsers = null;
+}
+
+/// Removes [u] from the company: they can't log in and drop off the Users list and booker
+/// pickers, but their past invoices, reports and payments stay (under their name). Their login
+/// itself stays with Firebase, so [restoreUser] can bring them back.
+Future<void> deleteUser(AppUser u) async {
+  await _db.collection('users').doc(u.uid).update({
+    'status': 'deleted',
+    'deletedAt': FieldValue.serverTimestamp(),
+    'deletedBy': FirebaseAuth.instance.currentUser?.uid ?? '',
+  });
+  _companyUsers = null;
+}
+
+/// Brings back a deleted user, switched off: an admin switches them on when they should log in.
+Future<void> restoreUser(AppUser u) async {
+  await _db.collection('users').doc(u.uid).update({'status': 'disabled', 'deletedAt': FieldValue.delete(), 'deletedBy': FieldValue.delete()});
   _companyUsers = null;
 }
 

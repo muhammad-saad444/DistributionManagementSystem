@@ -70,4 +70,13 @@ void main() {
     expect(sameHandover(saved(when: at.add(const Duration(seconds: 2))), logged), isTrue);
     expect(sameHandover(saved(when: at.add(const Duration(days: 3))), logged), isFalse);
   });
+
+  test('a deleted user is neither active nor listed as active, and reads back as deleted', () {
+    final u = booker('n10', 'naeem');
+    final gone = AppUser(uid: u.uid, companyId: 'c', role: Role.booker, status: UserStatus.deleted, name: u.name, email: u.email);
+    expect(gone.isDeleted, isTrue);
+    expect(gone.isActive, isFalse);
+    expect(u.isDeleted, isFalse);
+    expect(UserStatus.values.byName('deleted'), UserStatus.deleted);
+  });
 }
