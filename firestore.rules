@@ -54,7 +54,7 @@ service cloud.firestore {
     function privateColls() {
       return ['employees', 'advances', 'payroll', 'payslips', 'hr_links', 'attendance', 'leave_requests',
               'sales_orders', 'expenses', 'cash_entries', 'returns', 'targets', 'dispatches', 'audit_log', 'cheques',
-              'supplier_payments', 'payment_proofs', 'claims', 'schemes'];
+              'supplier_payments', 'payment_proofs', 'claims', 'schemes', 'handovers'];
     }
 
     // ---------------------------------------------------------------- closed books
@@ -271,6 +271,8 @@ service cloud.firestore {
         allow create: if accAdmin(c, false) || chequeOwnCreate(member(c));
         allow update, delete: if accAdmin(c, false);
       }
+      // Handover history (Settings → Users → Handovers): admins only.
+      match /handovers/{d} { allow read, write: if isSuper() || (member(c) && isAdminOf(c)); }
       // Goods back from shops: only the office records them (it changes the bill and stock).
       match /returns/{d} { allow read, write: if salesAdmin(c, false); }
       // Delivery trips (van, delivery man, invoices): the office's.
@@ -415,6 +417,7 @@ service cloud.firestore {
       allow read: if isSuper() || legacyMember();
       allow write: if expAdmin(legacyC(), true);
     }
+    match /handovers/{d} { allow read, write: if isSuper() || (legacyMember() && isAdminOf(legacyC())); }
     match /returns/{d} { allow read, write: if salesAdmin(legacyC(), true); }
     match /dispatches/{d} { allow read, write: if salesAdmin(legacyC(), true); }
     match /targets/{d} {

@@ -340,19 +340,24 @@ class _UsersScreenState extends State<UsersScreen> {
         ),
       );
     }
-    return Scaffold(
-      backgroundColor: CrmTokens.bg,
-      appBar: AppBar(
-        title: Text('Users', style: CrmTokens.display(size: 18, color: AppColors.text, w: FontWeight.w600)),
-        actions: [
-          TextButton.icon(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HandoverHistoryScreen())),
-            icon: const Icon(Icons.history, size: 18),
-            label: const Text('Handover history'),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: CrmTokens.bg,
+        appBar: AppBar(
+          title: Text('Users', style: CrmTokens.display(size: 18, color: AppColors.text, w: FontWeight.w600)),
+          bottom: const TabBar(
+            labelColor: CrmTokens.navy,
+            indicatorColor: CrmTokens.navy,
+            tabs: [
+              Tab(icon: Icon(Icons.people_outline, size: 20), text: 'People'),
+              Tab(icon: Icon(Icons.swap_horiz, size: 20), text: 'Handovers'),
+            ],
           ),
-        ],
+        ),
+        // The Handovers tab loads afresh each time it opens, so a handover just done shows there.
+        body: TabBarView(children: [body, const HandoversTab()]),
       ),
-      body: body,
     );
   }
 

@@ -6,12 +6,14 @@
 //   - their shops: every shop saved under their name or their login (customers.salesman /
 //     salesmanUid), and the shop list allocated to them (user_customers),
 //   - their open CRM follow-ups.
+// Each handover is saved in the history (handovers), where an admin can later move the work to
+// another booker, give it back, or change its areas.
 // What stays with the old booker: their past invoices, payments collected, visits and reports,
 // so history still shows who actually did the work.
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../audit/audit.dart';
-import '../report_areas.dart' show bookerAreas;
 import 'account.dart';
 
 /// [incoming] added to [existing], without repeats (ignoring capitals and spaces), in order.
@@ -51,13 +53,27 @@ class Handover {
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _listDocs(String coll, String name) async =>
     (await companyCol(coll).where('username', isEqualTo: name).get()).docs;
 
-/// [_listDocs] for [name], plus any kept under the booker's login ([uid]).
+/// [_listDocs] for [name], plus any kept under the booker's login ([uid]). A list saved under the
+/// same name but another login belongs to someone else with that name, so it's left out.
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _listDocsFor(String coll, String name, String uid) async {
   final results = await Future.wait([
-    _listDocs(coll, name),
-    companyCol(coll).where('uid', isEqualTo: uid).get().then((s) => s.docs),
+    if (name.trim().isNotEmpty) _listDocs(coll, name) else Future.value(<QueryDocumentSnapshot<Map<String, dynamic>>>[]),
+    if (uid.isNotEmpty)
+      companyCol(coll).where('uid', isEqualTo: uid).get().then((s) => s.docs)
+    else
+      Future.value(<QueryDocumentSnapshot<Map<String, dynamic>>>[]),
   ]);
-  return {for (final d in [...results[0], ...results[1]]) d.id: d}.values.toList();
+  return {
+    for (final d in [...results[0], ...results[1]])
+      if (belongsTo(d.data()['uid'], uid)) d.id: d,
+  }.values.toList();
+}
+
+/// Whether a record saved with login [savedUid] (may be empty) is [uid]'s, when it was found by
+/// name: one saved with someone else's login isn't, even if the names match.
+bool belongsTo(Object? savedUid, String uid) {
+  final s = '${savedUid ?? ''}'.trim();
+  return s.isEmpty || uid.isEmpty || s == uid;
 }
 
 List<String> _names(Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs, String field) =>
@@ -78,7 +94,12 @@ Future<Handover> loadHandover(AppUser from) async {
         .then((s) => s.docs)
         .catchError((Object _) => <QueryDocumentSnapshot<Map<String, dynamic>>>[]),
   ]);
-  final shops = {for (final d in [...results[2], ...results[3]]) d.id: d.reference};
+  // Shops found by name only when they weren't saved with another booker's login (two bookers
+  // can share a name).
+  final shops = {
+    for (final d in [...results[2], ...results[3]])
+      if (belongsTo(d.data()['salesmanUid'], from.uid)) d.id: d.reference,
+  };
   return Handover(
     name,
     _names(results[0], 'areas'),
@@ -88,27 +109,85 @@ Future<Handover> loadHandover(AppUser from) async {
   );
 }
 
-/// Moves [h] (loaded for [from]) to [to]. Returns what moved: areas, shops, follow-ups.
-Future<({int areas, int shops, int followUps})> handOver(AppUser from, AppUser to, Handover h) async {
-  final toName = await bookerName(to);
-  final writes = <void Function(WriteBatch)>[];
 
-  // Areas and the allocated shop list: added to the new booker's, emptied from the old one's.
-  for (final (coll, field, names) in [('user_areas', 'areas', h.areas), ('user_customers', 'customers', h.allocatedShops)]) {
-    if (names.isEmpty) continue;
-    final mine = await _listDocs(coll, toName);
-    final target = mine.isNotEmpty ? mine.first.reference : companyCol(coll).doc(toName);
-    final merged = mergeNames(_names(mine, field), names);
-    writes.add((b) => b.set(
-        target,
-        // The login too, so the new booker finds them even if their name is spelled differently.
-        {'username': toName, 'uid': to.uid, field: merged, 'updated_at': FieldValue.serverTimestamp()},
-        SetOptions(merge: true)));
-    for (final d in await _listDocsFor(coll, h.fromName, from.uid)) {
-      if (d.reference.path == target.path) continue;
-      writes.add((b) => b.update(d.reference, {field: <String>[], 'updated_at': FieldValue.serverTimestamp()}));
+/// Writes that take [remove] off [fromName]/[fromUid]'s name-keyed list ([coll], field [field])
+/// and add [add] to [toName]/[toUid]'s. Both may be the same list (e.g. two bookers who share a
+/// name): it then ends up with exactly what it should, instead of the add being undone.
+Future<List<void Function(WriteBatch)>> _listWrites(
+  String coll,
+  String field, {
+  required String fromUid,
+  required String fromName,
+  required List<String> remove,
+  required String toUid,
+  required String toName,
+  required List<String> add,
+}) async {
+  final refs = <String, DocumentReference<Map<String, dynamic>>>{};
+  final lists = <String, List<String>>{};
+  if (remove.isNotEmpty && (fromUid.isNotEmpty || fromName.trim().isNotEmpty)) {
+    final gone = {for (final a in remove) a.trim().toLowerCase()};
+    for (final d in await _listDocsFor(coll, fromName, fromUid)) {
+      refs[d.reference.path] = d.reference;
+      lists[d.reference.path] = [for (final a in _names([d], field)) if (!gone.contains(a.toLowerCase())) a];
     }
   }
+  String? targetPath;
+  if (add.isNotEmpty) {
+    final mine = await _listDocsFor(coll, toName, toUid);
+    final own = mine.where((d) => '${d.data()['uid'] ?? ''}' == toUid).toList();
+    final t = own.isNotEmpty ? own.first : (mine.isNotEmpty ? mine.first : null);
+    final ref = t?.reference ?? companyCol(coll).doc(toName.trim().isNotEmpty ? toName.trim() : toUid);
+    targetPath = ref.path;
+    refs[ref.path] = ref;
+    lists[ref.path] = mergeNames(lists[ref.path] ?? (t == null ? const [] : _names([t], field)), add);
+  }
+  return [
+    for (final e in refs.entries)
+      (b) => b.set(
+            e.value,
+            {
+              // The login too, so the booker finds the list even if their name is spelled differently.
+              if (e.key == targetPath) ...{'username': toName, 'uid': toUid},
+              field: lists[e.key],
+              'updated_at': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          ),
+  ];
+}
+
+/// Commits [writes], at most 400 to a batch (Firestore takes up to 500).
+Future<void> _commit(List<void Function(WriteBatch)> writes) async {
+  for (var i = 0; i < writes.length; i += 400) {
+    final batch = FirebaseFirestore.instance.batch();
+    for (final w in writes.skip(i).take(400)) {
+      w(batch);
+    }
+    await batch.commit();
+  }
+}
+
+/// One line in a handover's edit history.
+Map<String, dynamic> _edit(String what) =>
+    {'at': Timestamp.now(), 'byName': Account.user?.display ?? '', 'what': what};
+
+/// Moves [h] (loaded for [from]) to [to] and records it in the handover history. Returns what
+/// moved: areas, shops, follow-ups.
+Future<({int areas, int shops, int followUps})> handOver(AppUser from, AppUser to, Handover h) async {
+  final toName = await bookerName(to);
+  final writes = <void Function(WriteBatch)>[
+    // Areas and the allocated shop list: added to the new booker's, taken off the old one's.
+    ...await _listWrites('user_areas', 'areas',
+        fromUid: from.uid, fromName: h.fromName, remove: h.areas, toUid: to.uid, toName: toName, add: h.areas),
+    ...await _listWrites('user_customers', 'customers',
+        fromUid: from.uid,
+        fromName: h.fromName,
+        remove: h.allocatedShops,
+        toUid: to.uid,
+        toName: toName,
+        add: h.allocatedShops),
+  ];
   for (final s in h.shops) {
     writes.add((b) => b.update(s, {
           'salesman': toName,
@@ -120,14 +199,28 @@ Future<({int areas, int shops, int followUps})> handOver(AppUser from, AppUser t
   for (final f in h.followUps) {
     writes.add((b) => b.update(f, {'userId': to.uid, 'userEmail': to.email}));
   }
+  await _commit(writes);
 
-  // Firestore takes up to 500 writes per batch.
-  for (var i = 0; i < writes.length; i += 400) {
-    final batch = FirebaseFirestore.instance.batch();
-    for (final w in writes.skip(i).take(400)) {
-      w(batch);
-    }
-    await batch.commit();
+  try {
+    await companyCol('handovers').add({
+      'fromUid': from.uid,
+      'fromName': h.fromName,
+      'fromEmail': from.email,
+      'toUid': to.uid,
+      'toName': toName,
+      'toEmail': to.email,
+      'areas': h.areas,
+      'shopIds': [for (final s in h.shops) s.id],
+      'followUps': h.followUps.length,
+      'at': FieldValue.serverTimestamp(),
+      'by': Account.user?.uid ?? '',
+      'byName': Account.user?.display ?? '',
+      'undone': false,
+      'edits': const [],
+    });
+  } catch (e) {
+    // The work has moved; only the history entry is missing (the activity log still has it).
+    debugPrint('Saving the handover record failed: $e');
   }
 
   await logAudit(
@@ -145,7 +238,7 @@ Future<({int areas, int shops, int followUps})> handOver(AppUser from, AppUser t
 }
 
 // =============================================================================
-// Handovers already done: which areas should have moved, and giving them now
+// Handover history: every handover, and changing one after it's done
 // =============================================================================
 
 /// The areas listed in a handover's audit note, e.g. "Naeem (Saddar, Gulberg)".
@@ -166,139 +259,232 @@ List<String> areasFromAuditNote(String note) {
   return from.isEmpty || to.isEmpty ? null : (from, to);
 }
 
-/// One handover done earlier, with the areas that should have gone with it.
-class PastHandover {
+class HandoverEdit {
+  final DateTime? at;
+  final String byName;
+  final String what;
+  const HandoverEdit(this.at, this.byName, this.what);
+}
+
+/// One handover: saved in the history ([id] set), or found only in the activity log (older ones,
+/// from before the history was kept), which must be added to the history before it can be changed.
+class HandoverRecord {
+  final String id;
+  final String auditId;
+  final String fromUid;
   final String fromName;
-  final String fromUid; // '' when only the shops record it
+  final String toUid; // who has the work now; '' when a log entry's name matches nobody (or several)
   final String toName;
   final DateTime? at;
-  final List<String> areas; // what should have moved
-  final AppUser? to; // the booker who got the work, when found
-  final List<String> toAreas; // areas allocated to them now
-  const PastHandover(this.fromName, this.fromUid, this.toName, this.at, this.areas, this.to, this.toAreas);
+  final String byName;
+  final List<String> areas;
+  final List<String> shopIds;
+  final int shopCount;
+  final int followUps;
+  final bool undone; // given back to the old booker
+  final List<HandoverEdit> edits;
 
-  List<String> get missing {
-    final have = {for (final a in toAreas) a.toLowerCase()};
-    return [for (final a in areas) if (!have.contains(a.toLowerCase())) a];
-  }
-}
+  const HandoverRecord({
+    this.id = '',
+    this.auditId = '',
+    required this.fromUid,
+    required this.fromName,
+    required this.toUid,
+    required this.toName,
+    this.at,
+    this.byName = '',
+    this.areas = const [],
+    this.shopIds = const [],
+    int? shopCount,
+    this.followUps = 0,
+    this.undone = false,
+    this.edits = const [],
+  }) : shopCount = shopCount ?? shopIds.length;
 
-/// Every handover found in the audit log or on handed-over shops, newest first.
-Future<List<PastHandover>> loadPastHandovers(List<AppUser> users) async {
-  Future<List<Map<String, dynamic>>> rows(Query<Map<String, dynamic>> q) => q
-      .get()
-      .then((s) => [for (final d in s.docs) {...d.data(), '_id': d.id}])
-      .catchError((Object _) => <Map<String, dynamic>>[]);
-  final results = await Future.wait([
-    rows(companyCol('audit_log').where('area', isEqualTo: 'team')),
-    rows(companyCol('customers').where('handedOverFrom', isGreaterThan: '')),
-    rows(companyCol('user_areas')),
-    rows(companyCol('sessions')),
-  ]);
-  final audit = results[0], shops = results[1], areaDocs = results[2], sessions = results[3];
+  bool get saved => id.isNotEmpty;
 
-  String s(dynamic v) => (v ?? '').toString().trim();
-  final loginName = {for (final m in sessions) s(m['_id']): s(m['username'])};
-  final byUid = {for (final u in users) u.uid: u};
-
-  /// The names a user may be filed under: their login name, their name and their email.
-  Set<String> namesOf(AppUser u) =>
-      {for (final n in [loginName[u.uid] ?? '', u.name, u.email, u.display]) if (n.trim().isNotEmpty) n.trim().toLowerCase()};
-
-  AppUser? userNamed(String name) {
-    final n = name.trim().toLowerCase();
-    for (final u in users) {
-      if (namesOf(u).contains(n)) return u;
-    }
-    return null;
-  }
-
-  /// Areas kept for a booker in user_areas: by login, or under any of their names.
-  List<String> allocatedTo({String uid = '', Set<String> names = const {}}) => mergeNames(const [], [
-        for (final m in areaDocs)
-          if ((uid.isNotEmpty && s(m['uid']) == uid) ||
-              names.contains(s(m['username']).toLowerCase()) ||
-              names.contains(s(m['_id']).toLowerCase()))
-            for (final a in (m['areas'] as List? ?? const [])) '$a',
-      ]);
-
-  // One entry per (old booker, new booker).
-  final found = <String, ({String from, String fromUid, String to, String toUid, DateTime? at, List<String> areas})>{};
-  void add(String from, String fromUid, String to, String toUid, DateTime? at, Iterable<String> areas) {
-    final key = '${from.toLowerCase()}→${toUid.isNotEmpty ? toUid : to.toLowerCase()}';
-    final old = found[key];
-    found[key] = (
-      from: from,
-      fromUid: fromUid.isNotEmpty ? fromUid : (old?.fromUid ?? ''),
-      to: old?.to ?? to,
-      toUid: toUid.isNotEmpty ? toUid : (old?.toUid ?? ''),
-      at: old?.at ?? at,
-      areas: mergeNames(old?.areas ?? const [], areas),
+  factory HandoverRecord.fromMap(String id, Map<String, dynamic> m) {
+    String s(dynamic v) => (v ?? '').toString().trim();
+    DateTime? t(dynamic v) => v is Timestamp ? v.toDate() : null;
+    final shopIds = [for (final x in (m['shopIds'] as List? ?? const [])) '$x'];
+    return HandoverRecord(
+      id: id,
+      auditId: s(m['auditId']),
+      fromUid: s(m['fromUid']),
+      fromName: s(m['fromName']),
+      toUid: s(m['toUid']),
+      toName: s(m['toName']),
+      at: t(m['at']),
+      byName: s(m['byName']),
+      areas: [for (final x in (m['areas'] as List? ?? const [])) '$x'],
+      shopIds: shopIds,
+      followUps: (m['followUps'] as num?)?.toInt() ?? 0,
+      undone: m['undone'] == true,
+      edits: [
+        for (final e in (m['edits'] as List? ?? const []))
+          if (e is Map) HandoverEdit(t(e['at']), s(e['byName']), s(e['what'])),
+      ],
     );
   }
 
-  for (final m in audit) {
+  /// A handover from an activity-log entry; [users] find who got it, when only one has that name.
+  static HandoverRecord? fromAudit(String auditId, Map<String, dynamic> m, List<AppUser> users) {
+    String s(dynamic v) => (v ?? '').toString().trim();
     final names = namesFromAuditTitle(s(m['title']));
-    if (names == null) continue;
-    final at = m['at'] is Timestamp ? (m['at'] as Timestamp).toDate() : null;
-    final noted = [
-      for (final c in (m['changes'] as List? ?? const []))
-        if (c is Map && s(c['field']) == 'Areas') ...areasFromAuditNote(s(c['to'])),
-    ];
-    add(names.$1, s(m['refId']), names.$2, userNamed(names.$2)?.uid ?? '', at, noted);
-  }
-  for (final m in shops) {
-    final toUid = s(m['salesmanUid']);
-    add(s(m['handedOverFrom']), '', s(m['salesman']), toUid, null, [s(m['area'])]);
-  }
-
-  final out = <PastHandover>[];
-  for (final h in found.values) {
-    final from = h.fromUid.isNotEmpty ? byUid[h.fromUid] : userNamed(h.from);
-    // The old booker's own list too: it stayed with them when their name didn't match.
-    final fromAreas = allocatedTo(
-      uid: from?.uid ?? h.fromUid,
-      names: {h.from.toLowerCase(), if (from != null) ...namesOf(from)},
+    if (names == null) return null;
+    final changes = [for (final c in (m['changes'] as List? ?? const [])) if (c is Map) c];
+    String note(String field) => s(changes.firstWhere((c) => s(c['field']) == field, orElse: () => const {})['to']);
+    final shopNote = areasFromAuditNote(note('Shops'));
+    final matches = [for (final u in users) if (u.name.trim().toLowerCase() == names.$2.toLowerCase()) u];
+    return HandoverRecord(
+      auditId: auditId,
+      fromUid: s(m['refId']),
+      fromName: names.$1,
+      toUid: matches.length == 1 ? matches.first.uid : '',
+      toName: names.$2,
+      at: m['at'] is Timestamp ? (m['at'] as Timestamp).toDate() : null,
+      byName: s(m['byName']),
+      areas: areasFromAuditNote(note('Areas')),
+      shopCount: shopNote.length == 1 ? int.tryParse(shopNote.first) ?? 0 : 0,
     );
-    final to = h.toUid.isNotEmpty ? byUid[h.toUid] : userNamed(h.to);
-    out.add(PastHandover(
-      h.from,
-      from?.uid ?? h.fromUid,
-      to?.display ?? h.to,
-      h.at,
-      mergeNames(h.areas, fromAreas),
-      to,
-      // Exactly what the new booker's bill shows: a list saved under another of their names (e.g.
-      // their email, when they hadn't logged in yet at the handover) doesn't reach them, so it
-      // mustn't count as given.
-      to == null ? const [] : await bookerAreas(to.uid, username: loginName[to.uid] ?? ''),
-    ));
   }
-  out.sort((a, b) => (b.at ?? DateTime(2000)).compareTo(a.at ?? DateTime(2000)));
-  return out;
 }
 
-/// Adds [areas] to [to]'s allocated areas, kept under their login and login name. Returns how
-/// many were new.
-Future<int> giveAreas(AppUser to, List<String> areas, {String fromName = ''}) async {
-  final name = await bookerName(to);
-  final mine = await _listDocsFor('user_areas', name, to.uid);
-  final had = _names(mine, 'areas');
-  final merged = mergeNames(had, areas);
-  final added = merged.length - had.length;
-  final target = mine.isNotEmpty ? mine.first.reference : companyCol('user_areas').doc(name);
-  await target.set(
-    {'username': name, 'uid': to.uid, 'areas': merged, 'updated_at': FieldValue.serverTimestamp()},
-    SetOptions(merge: true),
-  );
-  if (added > 0) {
-    await logAudit(
-      area: AuditArea.team,
-      action: AuditAction.edit,
-      refId: to.uid,
-      title: 'Areas from ${fromName.isEmpty ? 'a handover' : fromName} given to $name',
-      changes: [AuditChange('Areas', '', '$name (${merged.where((a) => !had.contains(a)).join(', ')})')],
-    );
+/// Whether a log entry is a handover already in the history (saved from it, or the same one:
+/// same old booker and new booker's name, within a few minutes).
+bool sameHandover(HandoverRecord saved, HandoverRecord logged) {
+  if (saved.auditId.isNotEmpty) return saved.auditId == logged.auditId;
+  if (saved.fromUid != logged.fromUid || saved.toName.toLowerCase() != logged.toName.toLowerCase()) return false;
+  final a = saved.at, b = logged.at;
+  return a == null || b == null || a.difference(b).abs() < const Duration(minutes: 10);
+}
+
+/// Every handover, newest first: the saved history, plus older ones found only in the activity log.
+Future<List<HandoverRecord>> loadHandoverHistory(List<AppUser> users) async {
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> docs(Query<Map<String, dynamic>> q) =>
+      q.get().then((s) => s.docs).catchError((Object _) => <QueryDocumentSnapshot<Map<String, dynamic>>>[]);
+  final results = await Future.wait([
+    docs(companyCol('handovers')),
+    docs(companyCol('audit_log').where('area', isEqualTo: 'team')),
+  ]);
+  final saved = [for (final d in results[0]) HandoverRecord.fromMap(d.id, d.data())];
+  final logged = [
+    for (final d in results[1])
+      if (HandoverRecord.fromAudit(d.id, d.data(), users) case final r?)
+        if (!saved.any((s) => sameHandover(s, r))) r,
+  ];
+  return [...saved, ...logged]..sort((a, b) => (b.at ?? DateTime(2000)).compareTo(a.at ?? DateTime(2000)));
+}
+
+/// Saves a handover found only in the activity log to the history, with [to] as the booker who
+/// has the work now (their shops handed over from the old booker come with it).
+Future<HandoverRecord> addToHistory(HandoverRecord r, AppUser to) async {
+  final toName = await bookerName(to);
+  final snap = await companyCol('customers').where('handedOverFrom', isEqualTo: r.fromName).get();
+  final shopIds = [
+    for (final d in snap.docs)
+      if ('${d.data()['salesmanUid'] ?? ''}' == to.uid ||
+          ('${d.data()['salesmanUid'] ?? ''}'.isEmpty && '${d.data()['salesman'] ?? ''}'.trim() == toName))
+        d.id,
+  ];
+  final data = {
+    'auditId': r.auditId,
+    'fromUid': r.fromUid,
+    'fromName': r.fromName,
+    'toUid': to.uid,
+    'toName': toName,
+    'toEmail': to.email,
+    'areas': r.areas,
+    'shopIds': shopIds,
+    'followUps': r.followUps,
+    'at': r.at == null ? FieldValue.serverTimestamp() : Timestamp.fromDate(r.at!),
+    'by': Account.user?.uid ?? '',
+    'byName': r.byName,
+    'undone': false,
+    'edits': [_edit('Added to the history, with ${to.display} holding the work')],
+  };
+  final ref = await companyCol('handovers').add(data);
+  return HandoverRecord.fromMap(ref.id, {...data, 'at': r.at == null ? Timestamp.now() : Timestamp.fromDate(r.at!), 'edits': const []});
+}
+
+/// Moves a handover's shops and areas from whoever has them now to [to]; to the old booker it
+/// gives the work back. Shops the holder has since handed on are left where they are. Returns how
+/// many shops moved.
+Future<int> changeHandoverHolder(HandoverRecord r, AppUser to) async {
+  final toName = await bookerName(to);
+  final giveBack = to.uid == r.fromUid;
+  final writes = <void Function(WriteBatch)>[];
+  var moved = 0;
+  for (var i = 0; i < r.shopIds.length; i += 30) {
+    final chunk = r.shopIds.sublist(i, i + 30 > r.shopIds.length ? r.shopIds.length : i + 30);
+    final snap = await companyCol('customers').where(FieldPath.documentId, whereIn: chunk).get();
+    for (final d in snap.docs) {
+      final uid = '${d.data()['salesmanUid'] ?? ''}'.trim();
+      final name = '${d.data()['salesman'] ?? ''}'.trim();
+      if (uid != r.toUid && !(uid.isEmpty && name == r.toName)) continue;
+      moved++;
+      writes.add((b) => b.update(d.reference, {
+            'salesman': toName,
+            'salesmanUid': to.uid,
+            'handedOverFrom': giveBack ? FieldValue.delete() : r.fromName,
+            'handedOverAt': giveBack ? FieldValue.delete() : FieldValue.serverTimestamp(),
+          }));
+    }
   }
-  return added;
+  writes.addAll(await _listWrites('user_areas', 'areas',
+      fromUid: r.toUid, fromName: r.toName, remove: r.areas, toUid: to.uid, toName: toName, add: r.areas));
+  await _commit(writes);
+
+  final what = giveBack ? 'Given back to ${to.display}' : 'Moved from ${r.toName} to ${to.display}';
+  await companyCol('handovers').doc(r.id).update({
+    'toUid': to.uid,
+    'toName': toName,
+    'toEmail': to.email,
+    'undone': giveBack,
+    'edits': FieldValue.arrayUnion([_edit('$what ($moved shops, ${r.areas.length} areas)')]),
+  });
+  await logAudit(
+    area: AuditArea.team,
+    action: AuditAction.edit,
+    refId: r.fromUid,
+    title: 'Handover changed: ${r.fromName} → $toName',
+    changes: [
+      AuditChange('Holder', r.toName, toName),
+      if (r.areas.isNotEmpty) AuditChange('Areas', r.toName, '$toName (${r.areas.join(', ')})'),
+      AuditChange('Shops', r.toName, '$toName ($moved)'),
+    ],
+  );
+  return moved;
+}
+
+/// Sets the areas that came with a handover: ones added go to the booker who has it, ones taken
+/// out come off their list.
+Future<void> editHandoverAreas(HandoverRecord r, AppUser holder, List<String> areas) async {
+  final had = {for (final a in r.areas) a.toLowerCase()};
+  final now = {for (final a in areas) a.toLowerCase()};
+  final added = [for (final a in areas) if (!had.contains(a.toLowerCase())) a];
+  final removed = [for (final a in r.areas) if (!now.contains(a.toLowerCase())) a];
+  if (added.isEmpty && removed.isEmpty) return;
+  final name = await bookerName(holder);
+  await _commit(await _listWrites('user_areas', 'areas',
+      fromUid: holder.uid, fromName: name, remove: removed, toUid: holder.uid, toName: name, add: added));
+  await companyCol('handovers').doc(r.id).update({
+    'areas': mergeNames(const [], areas),
+    'edits': FieldValue.arrayUnion([
+      _edit([
+        if (added.isNotEmpty) 'Areas added: ${added.join(', ')}',
+        if (removed.isNotEmpty) 'Areas taken out: ${removed.join(', ')}',
+      ].join('. ')),
+    ]),
+  });
+  await logAudit(
+    area: AuditArea.team,
+    action: AuditAction.edit,
+    refId: r.fromUid,
+    title: 'Handover areas changed: ${r.fromName} → $name',
+    changes: [
+      if (added.isNotEmpty) AuditChange('Areas added', '', added.join(', ')),
+      if (removed.isNotEmpty) AuditChange('Areas taken out', removed.join(', '), ''),
+    ],
+  );
 }

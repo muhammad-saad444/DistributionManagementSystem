@@ -598,6 +598,8 @@ const companyCollections = [
   'purchase_orders', 'sales_orders',
   // HR
   'employees', 'advances', 'payroll', 'payslips', 'hr_links', 'attendance', 'leave_requests',
+  // Handover history
+  'handovers',
 ];
 
 /// Super admin, once: copies the original company's data from the shared top-level collections
