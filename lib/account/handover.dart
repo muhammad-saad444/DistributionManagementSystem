@@ -11,6 +11,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../audit/audit.dart';
+import '../report_areas.dart' show bookerAreas;
 import 'account.dart';
 
 /// [incoming] added to [existing], without repeats (ignoring capitals and spaces), in order.
@@ -267,7 +268,10 @@ Future<List<PastHandover>> loadPastHandovers(List<AppUser> users) async {
       h.at,
       mergeNames(h.areas, fromAreas),
       to,
-      to == null ? const [] : allocatedTo(uid: to.uid, names: namesOf(to)),
+      // Exactly what the new booker's bill shows: a list saved under another of their names (e.g.
+      // their email, when they hadn't logged in yet at the handover) doesn't reach them, so it
+      // mustn't count as given.
+      to == null ? const [] : await bookerAreas(to.uid, username: loginName[to.uid] ?? ''),
     ));
   }
   out.sort((a, b) => (b.at ?? DateTime(2000)).compareTo(a.at ?? DateTime(2000)));
