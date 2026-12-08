@@ -84,16 +84,5 @@
     "ui": {
       "enabled": false
     }
-  },
-  "functions": [
-    {
-      "source": "functions",
-      "codebase": "default",
-      "ignore": [
-        "node_modules",
-        ".git",
-        "*.log"
-      ]
-    }
-  ]
+  }
 }

@@ -48,5 +48,3 @@ app.*.map.json
 test/firestore_rules/node_modules/
 firestore-debug.log
 
-# Cloud Functions
-functions/node_modules/

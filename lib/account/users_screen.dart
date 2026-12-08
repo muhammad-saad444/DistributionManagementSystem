@@ -22,6 +22,7 @@ class UsersScreen extends StatefulWidget {
 
 class _UsersScreenState extends State<UsersScreen> {
   List<AppUser>? _users;
+  List<PasswordRequest> _requests = const []; // bookers asking for help with their login
   Object? _error;
 
   @override
@@ -36,6 +37,8 @@ class _UsersScreenState extends State<UsersScreen> {
       final users = await loadCompanyUsers(fresh: true);
       if (!mounted) return;
       setState(() => _users = users);
+      final requests = await loadPasswordRequests(users);
+      if (mounted) setState(() => _requests = requests);
     } catch (e) {
       debugPrint('Loading users failed: $e');
       if (mounted) setState(() => _error = e);
@@ -426,7 +429,7 @@ class _UsersScreenState extends State<UsersScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 40),
           children: [
-            const PasswordRequestsCard(),
+            PasswordRequestsCard(requests: _requests, onChanged: _load, onAddSecondary: _editRecoveryEmail),
             if (left != null)
               Text('Bookers: ${Account.company!.maxBookers - left} of ${Account.company!.maxBookers} on your plan',
                   style: CrmTokens.body(color: left <= 0 ? CrmTokens.red : CrmTokens.muted)),

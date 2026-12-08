@@ -1,63 +1,79 @@
 // "Forgot password?" on the login screen, and the requests admins approve in Users.
 //
-// A booker who can't open their login email asks for a reset link at their secondary email (saved
-// by their admin, users/{uid}.recoveryEmail). The request waits in password_requests until one of
-// their admins approves it; the server (functions/index.js) then emails the link. Anyone can also
-// have the reset link sent to their login email straight away, as before.
+// A booker who can't open their login email asks their admin for help. The request is saved
+// (password_requests/{login email}, which anyone may create but only admins read), and shows at
+// the top of Users → People. Approve opens the admin's own email app with the booker's login
+// details (username, email, saved password) addressed to the secondary email the admin saved for
+// them (users/{uid}.recoveryEmail); the admin sends it. Anyone can also have Firebase's reset link
+// sent to their login email straight away.
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../audit/audit.dart';
 import '../crm/crm_ui.dart';
 import 'account.dart';
+import 'open_link_stub.dart' if (dart.library.js_interop) 'open_link_web.dart';
 
-FirebaseFunctions get _fns => FirebaseFunctions.instanceFor(region: 'us-central1');
-
-/// Asks the booker's admins to send a reset link to their secondary email. The answer is the same
-/// whether or not the login exists or has a secondary email.
-Future<void> requestPasswordReset(String loginEmail) =>
-    _fns.httpsCallable('requestPasswordReset').call<dynamic>({'login': loginEmail.trim().toLowerCase()});
-
-/// An admin's decision on a request; returns where the link was sent ('' when declined).
-Future<String> decidePasswordRequest(String id, {required bool approve}) async {
-  final r = await _fns.httpsCallable('decidePasswordRequest').call<dynamic>({'requestId': id, 'approve': approve});
-  final data = r.data;
-  return data is Map ? '${data['sentTo'] ?? ''}' : '';
-}
-
-/// A booker's open request for a reset link at their secondary email.
-class PasswordRequest {
-  final String id;
-  final String uid;
-  final String name;
-  final String loginEmail;
-  final String recoveryEmail;
-  final DateTime? at;
-  const PasswordRequest(this.id, this.uid, this.name, this.loginEmail, this.recoveryEmail, this.at);
-
-  factory PasswordRequest.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> d) {
-    final m = d.data();
-    return PasswordRequest(d.id, '${m['uid'] ?? ''}', '${m['name'] ?? ''}', '${m['loginEmail'] ?? ''}',
-        '${m['recoveryEmail'] ?? ''}', m['at'] is Timestamp ? (m['at'] as Timestamp).toDate() : null);
-  }
-}
-
-/// The company's requests waiting for an admin, oldest first.
-Stream<List<PasswordRequest>> pendingPasswordRequests() {
-  final c = Account.companyId;
-  if (c == null) return Stream.value(const []);
-  return FirebaseFirestore.instance
-      .collection('password_requests')
-      .where('companyId', isEqualTo: c)
-      .where('status', isEqualTo: 'pending')
-      .snapshots()
-      .map((s) => [for (final d in s.docs) PasswordRequest.fromDoc(d)]
-        ..sort((a, b) => (a.at ?? DateTime(3000)).compareTo(b.at ?? DateTime(3000))));
-}
+CollectionReference<Map<String, dynamic>> get _requests => FirebaseFirestore.instance.collection('password_requests');
 
 /// Whether [email] looks like an email address.
 bool looksLikeEmail(String email) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());
+
+/// Asks the admins of [loginEmail]'s company for help. Says nothing about whether it's a login:
+/// one already waiting is simply left as it is.
+Future<void> requestPasswordHelp(String loginEmail) async {
+  final e = loginEmail.trim().toLowerCase();
+  try {
+    await _requests.doc(e).set({'loginEmail': e, 'status': 'pending', 'at': FieldValue.serverTimestamp()});
+  } on FirebaseException catch (err) {
+    if (err.code != 'permission-denied') rethrow; // one is already waiting
+  }
+}
+
+/// A booker's open request for help with their login.
+class PasswordRequest {
+  final AppUser user;
+  final DateTime? at;
+  const PasswordRequest(this.user, this.at);
+}
+
+/// The requests waiting for this company's bookers, oldest first.
+Future<List<PasswordRequest>> loadPasswordRequests(List<AppUser> users) async {
+  final bookers = [for (final u in users) if (u.role == Role.booker && u.isActive && u.email.isNotEmpty) u];
+  final found = await Future.wait([
+    for (final u in bookers)
+      _requests.doc(u.email.trim().toLowerCase()).get().then<PasswordRequest?>((d) {
+        if (!d.exists || d.data()?['status'] != 'pending') return null;
+        final at = d.data()?['at'];
+        return PasswordRequest(u, at is Timestamp ? at.toDate() : null);
+      }).catchError((Object _) => null),
+  ]);
+  return [for (final r in found) if (r != null) r]
+    ..sort((a, b) => (a.at ?? DateTime(3000)).compareTo(b.at ?? DateTime(3000)));
+}
+
+/// A mailto: link that opens an email app with [to], [subject] and [body] filled in.
+String mailtoLink(String to, String subject, String body) =>
+    'mailto:${Uri.encodeComponent(to)}?subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}';
+
+/// The email an admin sends a booker with their login details.
+String loginDetailsEmail({
+  required String name,
+  required String username,
+  required String email,
+  required String password,
+  required String company,
+  required String adminName,
+}) =>
+    'Hi $name,\n\n'
+    'You asked for help signing in to depotOS${company.isEmpty ? '' : ' for $company'}. Your login:\n\n'
+    'Username: $username\n'
+    'Email: $email\n'
+    '${password.isEmpty ? 'Password: not saved yet. Use "Forgot password?" → "Email my login", or ask me for help.\n' : 'Password: $password\n'}'
+    '\nOpen the app and sign in with these details. If you did not ask for this, tell me straight away.\n\n'
+    '${adminName.isEmpty ? '' : '$adminName\n'}';
 
 /// The login screen's "Forgot password?".
 Future<void> showForgotPasswordDialog(BuildContext context) =>
@@ -91,26 +107,22 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
     });
     try {
       if (toAdmin) {
-        await requestPasswordReset(email);
-        _done = 'Request sent. When your admin approves it, a reset link goes to the secondary email they '
-            'saved for you. If none is saved, ask your admin to add one.';
+        await requestPasswordHelp(email);
+        _done = 'Request sent to your admin. Once they approve it, your login details are emailed to the '
+            'secondary email they saved for you. If you have none, ask your admin to add one.';
       } else {
         await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
         _done = 'If $email is a login, a reset link is on its way to it.';
       }
     } on FirebaseAuthException catch (e) {
       // Firebase may say a login doesn't exist; don't tell anyone which emails are logins.
-      _done = e.code == 'user-not-found' || e.code == 'invalid-email'
-          ? 'If $email is a login, a reset link is on its way to it.'
-          : null;
-      _error = _done == null ? "Couldn't send it. Check your connection and try again." : null;
-    } on FirebaseFunctionsException catch (e) {
-      debugPrint('Password reset request failed: ${e.code} ${e.message}');
-      _error = e.code == 'not-found' || e.code == 'unimplemented'
-          ? "Asking your admin isn't switched on yet. Contact your admin directly."
-          : "Couldn't send it. Check your connection and try again.";
+      if (e.code == 'user-not-found' || e.code == 'invalid-email') {
+        _done = 'If $email is a login, a reset link is on its way to it.';
+      } else {
+        _error = "Couldn't send it. Check your connection and try again.";
+      }
     } catch (e) {
-      debugPrint('Password reset request failed: $e');
+      debugPrint('Password help failed: $e');
       _error = "Couldn't send it. Check your connection and try again.";
     }
     if (mounted) setState(() => _busy = false);
@@ -139,7 +151,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                   Text(_error!, style: CrmTokens.body(size: 13, color: CrmTokens.red)),
                 ],
                 const SizedBox(height: 14),
-                Text("Can't open that email? Ask your admin to send the link to your secondary email instead.",
+                Text("Can't open that email? Ask your admin to send your login details to your secondary email.",
                     style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
               ]),
       ),
@@ -162,104 +174,141 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
   }
 }
 
-/// Users → People: requests waiting for an admin, with Approve and Decline.
+/// Users → People: bookers' requests waiting for an admin, with Approve and Decline.
 class PasswordRequestsCard extends StatefulWidget {
-  const PasswordRequestsCard({super.key});
+  final List<PasswordRequest> requests;
+  final VoidCallback onChanged; // reload the list
+  final void Function(AppUser) onAddSecondary;
+  const PasswordRequestsCard({super.key, required this.requests, required this.onChanged, required this.onAddSecondary});
 
   @override
   State<PasswordRequestsCard> createState() => _PasswordRequestsCardState();
 }
 
 class _PasswordRequestsCardState extends State<PasswordRequestsCard> {
-  late final Stream<List<PasswordRequest>> _stream = pendingPasswordRequests();
   final Set<String> _busy = {};
 
-  Future<void> _decide(PasswordRequest r, bool approve) async {
-    if (approve) {
+  Future<void> _close(PasswordRequest r) => _requests.doc(r.user.email.trim().toLowerCase()).delete();
+
+  Future<void> _decline(PasswordRequest r) async {
+    setState(() => _busy.add(r.user.uid));
+    try {
+      await _close(r);
+      await logAudit(
+        area: AuditArea.team,
+        action: AuditAction.edit,
+        refId: r.user.uid,
+        title: 'Login help declined: ${r.user.display}',
+      );
+      if (mounted) crmSnack(context, 'Request from ${r.user.display} declined');
+      widget.onChanged();
+    } catch (e) {
+      debugPrint('Declining failed: $e');
+      if (mounted) crmSnack(context, "Couldn't save. Try again.", error: true);
+    } finally {
+      if (mounted) setState(() => _busy.remove(r.user.uid));
+    }
+  }
+
+  Future<void> _approve(PasswordRequest r) async {
+    final u = r.user;
+    setState(() => _busy.add(u.uid));
+    try {
+      final d = await loadLoginDetails(u);
+      final username = (d?.username.isNotEmpty ?? false) ? d!.username : u.name;
+      final email = (d?.email.isNotEmpty ?? false) ? d!.email : u.email;
+      final password = d?.password ?? '';
+      if (!mounted) return;
       final ok = await showDialog<bool>(
         context: context,
-        builder: (d) => AlertDialog(
-          title: Text('Send a reset link?', style: CrmTokens.display(size: 17)),
+        builder: (c) => AlertDialog(
+          title: Text('Email ${u.display} their login?', style: CrmTokens.display(size: 17)),
           content: Text(
-              'A link to set a new password for ${r.name} (${r.loginEmail}) goes to ${r.recoveryEmail}. '
-              'Approve only if you know ${r.name} asked for it.',
-              style: CrmTokens.body()),
+            "Your email app opens with ${u.display}'s username, login email"
+            "${password.isEmpty ? " (their password isn't saved yet, so it can't be included)" : ' and password'}, "
+            'addressed to ${u.recoveryEmail}. Check it and tap Send.\n\n'
+            'Approve only if you know ${u.display} asked for it.',
+            style: CrmTokens.body(),
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Send link')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Open email')),
           ],
         ),
       );
       if (ok != true) return;
-    }
-    setState(() => _busy.add(r.id));
-    try {
-      final sentTo = await decidePasswordRequest(r.id, approve: approve);
-      if (mounted) crmSnack(context, approve ? 'Reset link sent to $sentTo' : 'Request from ${r.name} declined');
-    } on FirebaseFunctionsException catch (e) {
-      debugPrint('Deciding the request failed: ${e.code} ${e.message}');
+      final body = loginDetailsEmail(
+        name: u.display,
+        username: username,
+        email: email,
+        password: password,
+        company: Account.company?.name ?? '',
+        adminName: Account.user?.display ?? '',
+      );
+      final opened = openLink(mailtoLink(u.recoveryEmail, 'Your depotOS login', body));
+      if (!opened) await Clipboard.setData(ClipboardData(text: body));
+      await _close(r);
+      await logAudit(
+        area: AuditArea.team,
+        action: AuditAction.edit,
+        refId: u.uid,
+        title: 'Login details emailed: ${u.display}',
+        changes: [AuditChange('Login details', '', 'to ${u.recoveryEmail}${password.isEmpty ? ' (no password saved)' : ''}')],
+      );
       if (mounted) {
-        crmSnack(
-          context,
-          switch (e.code) {
-            // Our own answers (already handled, no rights, details changed) are written for people.
-            'failed-precondition' || 'permission-denied' || 'unauthenticated' => e.message ?? "Couldn't send it.",
-            'not-found' when e.message == 'This request is gone.' => 'This request is gone.',
-            // No server function yet, or the email account behind it isn't set up.
-            'not-found' || 'unimplemented' || 'internal' => "The email service isn't working yet. Ask depotOS support.",
-            _ => "Couldn't send it. Try again.",
-          },
-          error: true,
-        );
+        crmSnack(context,
+            opened ? 'Email opened. Send it from your email app.' : 'Copied. Paste it into an email to ${u.recoveryEmail}.');
       }
+      widget.onChanged();
     } catch (e) {
-      debugPrint('Deciding the request failed: $e');
-      if (mounted) crmSnack(context, "Couldn't send it. Try again.", error: true);
+      debugPrint('Approving failed: $e');
+      if (mounted) crmSnack(context, "Couldn't load ${u.display}'s login. Try again.", error: true);
     } finally {
-      if (mounted) setState(() => _busy.remove(r.id));
+      if (mounted) setState(() => _busy.remove(u.uid));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<PasswordRequest>>(
-      stream: _stream,
-      builder: (context, snap) {
-        final list = snap.data ?? const <PasswordRequest>[];
-        if (list.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: CrmCard(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                const Icon(Icons.lock_reset, size: 20, color: CrmTokens.amber),
-                const SizedBox(width: 8),
-                Text('Password reset requests (${list.length})', style: CrmTokens.body(size: 14, w: FontWeight.w700)),
-              ]),
-              for (final r in list)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Row(children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(r.name.isEmpty ? r.loginEmail : r.name, style: CrmTokens.body(w: FontWeight.w600)),
-                        Text('Login: ${r.loginEmail}', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
-                        Text('Link goes to: ${r.recoveryEmail}', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
-                      ]),
-                    ),
-                    if (_busy.contains(r.id))
-                      const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    else ...[
-                      TextButton(onPressed: () => _decide(r, false), child: const Text('Decline')),
-                      FilledButton(onPressed: () => _decide(r, true), child: const Text('Approve')),
-                    ],
+    final list = widget.requests;
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: CrmCard(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.lock_reset, size: 20, color: CrmTokens.amber),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('Login help requests (${list.length})', style: CrmTokens.body(size: 14, w: FontWeight.w700)),
+            ),
+          ]),
+          for (final r in list)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(r.user.display, style: CrmTokens.body(w: FontWeight.w600)),
+                    Text('Login: ${r.user.email}', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+                    r.user.recoveryEmail.isEmpty
+                        ? Text('No secondary email saved', style: CrmTokens.body(size: 12, color: CrmTokens.red))
+                        : Text('Goes to: ${r.user.recoveryEmail}', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
                   ]),
                 ),
-            ]),
-          ),
-        );
-      },
+                if (_busy.contains(r.user.uid))
+                  const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                else ...[
+                  TextButton(onPressed: () => _decline(r), child: const Text('Decline')),
+                  r.user.recoveryEmail.isEmpty
+                      ? OutlinedButton(onPressed: () => widget.onAddSecondary(r.user), child: const Text('Add secondary email'))
+                      : FilledButton(onPressed: () => _approve(r), child: const Text('Approve')),
+                ],
+              ]),
+            ),
+        ]),
+      ),
     );
   }
 }

@@ -350,12 +350,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ---------------------------------------------------------------- password reset requests
-    // Made and decided only by the server (functions/index.js); the booker's admins who manage
-    // people see their company's ones in Users.
-    match /password_requests/{d} {
-      allow read: if isSuper() || (isAdminOf(resource.data.companyId) && sec('team'));
-      allow write: if false;
+    // ---------------------------------------------------------------- login help requests
+    // Login screen → Forgot password? → Ask admin: anyone (signed out) may ask, once, for a login email;
+    // the doc id is that email. Admins read them one by one for their own bookers (no listing) and
+    // close them in Users (functions-free: the admin sends the email from their own email app).
+    match /password_requests/{email} {
+      allow create: if request.resource.data.keys().hasOnly(['loginEmail', 'status', 'at'])
+                    && request.resource.data.loginEmail == email && email.size() <= 200
+                    && request.resource.data.status == 'pending' && request.resource.data.at == request.time;
+      allow get, delete: if isSuper() || isAdmin();
     }
 
     // ---------------------------------------------------------------- login sessions
