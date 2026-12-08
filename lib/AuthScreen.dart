@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'account/account.dart' show rememberTypedPassword;
 import 'account/account_gate.dart';
 
 // ---------------------------------------------------------------------------
@@ -60,6 +61,8 @@ class _AuthScreenState extends State<AuthScreen> {
 
     try {
       await _auth.signInWithEmailAndPassword(email: email, password: password);
+      // A booker's login is kept for their admins (Users → View login details); see account.dart.
+      rememberTypedPassword(password);
       final user = _auth.currentUser!;
       final now = DateTime.now();
       final expiresAt = now.add(_sessionDuration);

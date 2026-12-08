@@ -289,6 +289,7 @@ Future<AccountState> _loadAccount(User authUser, {String name = '', bool cacheOn
     ref.update({'name': name}).catchError((Object e) => debugPrint('Updating name failed: $e'));
   }
   final username = user.name.isNotEmpty ? user.name : name;
+  _keepTypedPassword(user, username, authUser.email ?? user.email);
   // The company's own copy of the login session: screens list the company's people from it.
   // Nothing waits for this copy, so it runs alongside opening the app.
   if (!company.legacyData) {
@@ -553,11 +554,66 @@ Future<void> createAccount({
     throw AccountCreationError(
         'The login was created but not added to the company. Ask depotOS support to finish it ($e).');
   }
+  // A booker's login, kept so an admin can look it up when they forget it (own company only).
+  if (role == Role.booker && c == Account.companyId) {
+    await _saveLoginDetails(uid, username: username.trim(), email: e, password: password, when: 'added')
+        .catchError((Object err) => debugPrint('Saving login details failed: $err'));
+  }
   _companyUsers = null;
 }
 
 /// Emails the person a link to choose a new password (Firebase sends it).
 Future<void> sendPasswordReset(String email) => FirebaseAuth.instance.sendPasswordResetEmail(email: email.trim());
+
+// =============================================================================
+// Bookers' login details, kept for admins (Users → View login details)
+// =============================================================================
+// Firebase never gives a password back, so a booker's is kept in the company's `credentials`
+// (admins only, see firestore.rules): saved when an admin adds them, and refreshed each time they
+// log in, so it stays right after a password reset. Admins' and owners' passwords are never kept.
+
+/// A booker's login details as last saved.
+class LoginDetails {
+  final String username;
+  final String email;
+  final String password;
+  final DateTime? savedAt;
+  final String savedWhen; // 'added' (by an admin) or 'login' (when they last logged in)
+  const LoginDetails(this.username, this.email, this.password, this.savedAt, this.savedWhen);
+}
+
+String? _typedPassword; // the password just typed at login, until the account is loaded
+
+/// The login screen hands over the password typed, to keep a booker's saved login current.
+void rememberTypedPassword(String password) => _typedPassword = password;
+
+Future<void> _saveLoginDetails(String uid, {required String username, required String email, required String password, required String when}) =>
+    companyCol('credentials').doc(uid).set({
+      'username': username,
+      'email': email,
+      'password': password,
+      'savedAt': FieldValue.serverTimestamp(),
+      'savedWhen': when,
+    });
+
+/// After login: a booker's password as typed, saved for their admins. Never waits, never fails login.
+void _keepTypedPassword(AppUser user, String username, String email) {
+  final password = _typedPassword;
+  _typedPassword = null;
+  if (password == null || password.isEmpty || user.role != Role.booker) return;
+  _saveLoginDetails(user.uid, username: username, email: email, password: password, when: 'login')
+      .catchError((Object e) => debugPrint('Saving login details failed: $e'));
+}
+
+/// [u]'s saved login details, or null when none are saved (admins, or bookers added before this
+/// was kept who haven't logged in since).
+Future<LoginDetails?> loadLoginDetails(AppUser u) async {
+  final m = (await companyCol('credentials').doc(u.uid).get()).data();
+  if (m == null) return null;
+  final at = m['savedAt'];
+  return LoginDetails('${m['username'] ?? ''}', '${m['email'] ?? ''}', '${m['password'] ?? ''}',
+      at is Timestamp ? at.toDate() : null, '${m['savedWhen'] ?? ''}');
+}
 
 // =============================================================================
 // Super admin (depotOS)
@@ -618,7 +674,7 @@ const companyCollections = [
   // HR
   'employees', 'advances', 'payroll', 'payslips', 'hr_links', 'attendance', 'leave_requests',
   // Handover history
-  'handovers',
+  'handovers', 'credentials',
 ];
 
 /// Super admin, once: copies the original company's data from the shared top-level collections

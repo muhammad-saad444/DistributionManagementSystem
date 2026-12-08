@@ -54,7 +54,7 @@ service cloud.firestore {
     function privateColls() {
       return ['employees', 'advances', 'payroll', 'payslips', 'hr_links', 'attendance', 'leave_requests',
               'sales_orders', 'expenses', 'cash_entries', 'returns', 'targets', 'dispatches', 'audit_log', 'cheques',
-              'supplier_payments', 'payment_proofs', 'claims', 'schemes', 'handovers'];
+              'supplier_payments', 'payment_proofs', 'claims', 'schemes', 'handovers', 'credentials'];
     }
 
     // ---------------------------------------------------------------- closed books
@@ -119,6 +119,10 @@ service cloud.firestore {
     }
     // The parts of the app an admin may open, set by the owner (users/{uid}.sections). No list:
     // everything, as before. The owner and the super admin always may.
+    // A login kept in credentials must be a booker's of that company (never an admin's or the owner's).
+    function credentialFor(uid, c) {
+      return get(userPath(uid)).data.role == 'booker' && get(userPath(uid)).data.companyId == c;
+    }
     function sec(s) { return isSuper() || me().role == 'owner' || !('sections' in me()) || s in me().sections; }
     function accAdmin(c, legacy) { return expAdmin(c, legacy) && sec('accounts'); }
     // Supplier payments: admins who handle accounts or stock, with the Purchases module on.
@@ -273,6 +277,13 @@ service cloud.firestore {
       }
       // Handover history (Settings → Users → Handovers): admins only.
       match /handovers/{d} { allow read, write: if isSuper() || (member(c) && isAdminOf(c)); }
+      // Bookers' login details (Users → View login details): only admins who manage people read them.
+      // Written for bookers only: by such an admin, or by the booker themself when they log in.
+      match /credentials/{uid} {
+        allow read: if isSuper() || (member(c) && isAdminOf(c) && sec('team'));
+        allow write: if isSuper() || (member(c) && credentialFor(uid, c)
+                                      && (request.auth.uid == uid || (isAdminOf(c) && sec('team'))));
+      }
       // Goods back from shops: only the office records them (it changes the bill and stock).
       match /returns/{d} { allow read, write: if salesAdmin(c, false); }
       // Delivery trips (van, delivery man, invoices): the office's.
@@ -418,6 +429,11 @@ service cloud.firestore {
       allow write: if expAdmin(legacyC(), true);
     }
     match /handovers/{d} { allow read, write: if isSuper() || (legacyMember() && isAdminOf(legacyC())); }
+    match /credentials/{uid} {
+      allow read: if isSuper() || (legacyMember() && isAdminOf(legacyC()) && sec('team'));
+      allow write: if isSuper() || (legacyMember() && credentialFor(uid, legacyC())
+                                    && (request.auth.uid == uid || (isAdminOf(legacyC()) && sec('team'))));
+    }
     match /returns/{d} { allow read, write: if salesAdmin(legacyC(), true); }
     match /dispatches/{d} { allow read, write: if salesAdmin(legacyC(), true); }
     match /targets/{d} {

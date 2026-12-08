@@ -187,7 +187,8 @@ class _CredentialsDialog extends StatelessWidget {
       content: SizedBox(
         width: 400,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Send these details to ${c.username}. The password is not shown again.',
+          Text('Send these details to ${c.username}. '
+              '${c.role == Role.booker ? 'You can see them again in Users → View login details.' : 'The password is not shown again.'}',
               style: CrmTokens.body(color: CrmTokens.muted)),
           const SizedBox(height: 12),
           row('Username', c.username),

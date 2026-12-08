@@ -2,6 +2,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:an_agency/ui/app_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../crm/crm_ui.dart';
 import '../audit/audit.dart';
@@ -412,9 +414,12 @@ class _UsersScreenState extends State<UsersScreen> {
                               _switchOn(u);
                             case 'delete':
                               _delete(u);
+                            case 'login':
+                              showDialog<void>(context: context, builder: (_) => _LoginDetailsDialog(u));
                           }
                         },
                         itemBuilder: (_) => [
+                          const PopupMenuItem(value: 'login', child: Text('View login details')),
                           if (u.role != Role.admin) const PopupMenuItem(value: 'admin', child: Text('Make admin')),
                           if (u.role != Role.booker) const PopupMenuItem(value: 'booker', child: Text('Make booker')),
                           if (u.role == Role.admin && (Account.user?.role == Role.owner || Account.user?.sections == null))
@@ -479,4 +484,147 @@ class _UsersScreenState extends State<UsersScreen> {
             style: CrmTokens.body(size: 12, color: AppColors.amberDark, w: FontWeight.w600),
           ),
       ]);
+}
+
+/// Users → View login details: a person's username and email, and for a booker the password last
+/// saved (when they were added, or when they last logged in). Showing the password is noted in
+/// the activity log.
+class _LoginDetailsDialog extends StatefulWidget {
+  final AppUser user;
+  const _LoginDetailsDialog(this.user);
+
+  @override
+  State<_LoginDetailsDialog> createState() => _LoginDetailsDialogState();
+}
+
+class _LoginDetailsDialogState extends State<_LoginDetailsDialog> {
+  late final Future<LoginDetails?> _details =
+      widget.user.role == Role.booker ? loadLoginDetails(widget.user) : Future.value(null);
+  bool _shown = false;
+  bool _logged = false;
+
+  AppUser get u => widget.user;
+
+  void _show() {
+    setState(() => _shown = !_shown);
+    if (_shown && !_logged) {
+      _logged = true;
+      logAudit(
+        area: AuditArea.team,
+        action: AuditAction.edit,
+        refId: u.uid,
+        title: 'Login details viewed: ${u.display}',
+        changes: [AuditChange('Password', '', 'Shown')],
+      );
+    }
+  }
+
+  String _message(String username, String email, String password) =>
+      'Your depotOS login${Account.company?.name == null ? '' : ' for ${Account.company!.name}'}:\n'
+      'Username: $username\n'
+      'Email: $email\n'
+      '${password.isEmpty ? '' : 'Password: $password\n'}'
+      'Open the app and sign in with these details.';
+
+  Future<void> _reset() async {
+    try {
+      await sendPasswordReset(u.email);
+      if (mounted) crmSnack(context, 'Password reset email sent to ${u.email}');
+    } catch (e) {
+      debugPrint('Password reset failed: $e');
+      if (mounted) crmSnack(context, "Couldn't send the email. Try again.", error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(String label, Widget value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [
+            SizedBox(width: 90, child: Text(label, style: CrmTokens.body(color: CrmTokens.muted))),
+            Expanded(child: value),
+          ]),
+        );
+    Widget text(String v) => SelectableText(v, style: CrmTokens.body(w: FontWeight.w600));
+
+    return FutureBuilder<LoginDetails?>(
+      future: _details,
+      builder: (context, snap) {
+        final d = snap.data;
+        final loading = snap.connectionState != ConnectionState.done;
+        final username = (d?.username.isNotEmpty ?? false) ? d!.username : u.name;
+        final email = (d?.email.isNotEmpty ?? false) ? d!.email : u.email;
+        final password = d?.password ?? '';
+        final saved = d?.savedAt == null
+            ? ''
+            : 'Saved ${d!.savedWhen == 'login' ? 'when they last logged in' : 'when they were added'}, '
+                '${DateFormat('d MMM yyyy, h:mm a').format(d.savedAt!)}.';
+
+        Widget passwordRow;
+        if (loading) {
+          passwordRow = const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2));
+        } else if (snap.hasError) {
+          passwordRow = Text("Couldn't load it. Check your connection.", style: CrmTokens.body(color: CrmTokens.red));
+        } else if (u.role != Role.booker) {
+          passwordRow = Text('Not kept for admins. Send them a reset email.', style: CrmTokens.body(color: CrmTokens.muted));
+        } else if (password.isEmpty) {
+          passwordRow = Text('Not saved yet: it is saved the next time they log in. Or send a reset email.',
+              style: CrmTokens.body(color: CrmTokens.muted));
+        } else {
+          passwordRow = Row(children: [
+            Expanded(child: _shown ? text(password) : Text('••••••••', style: CrmTokens.body(w: FontWeight.w600))),
+            IconButton(
+              tooltip: _shown ? 'Hide' : 'Show',
+              onPressed: _show,
+              icon: Icon(_shown ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+            ),
+          ]);
+        }
+
+        return AlertDialog(
+          title: Text('Login details: ${u.display}', style: CrmTokens.display(size: 17)),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              row('Username', text(username)),
+              row('Email', text(email)),
+              row('Password', passwordRow),
+              row('Role', text(roleLabel(u.role))),
+              if (saved.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(saved, style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+              ],
+              const SizedBox(height: 6),
+              Text('Showing the password is noted in the activity log.',
+                  style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: _reset, child: const Text('Send reset email')),
+            TextButton.icon(
+              onPressed: loading
+                  ? null
+                  : () async {
+                      if (password.isNotEmpty && !_logged) {
+                        _logged = true;
+                        logAudit(
+                          area: AuditArea.team,
+                          action: AuditAction.edit,
+                          refId: u.uid,
+                          title: 'Login details viewed: ${u.display}',
+                          changes: [AuditChange('Password', '', 'Copied')],
+                        );
+                      }
+                      await Clipboard.setData(ClipboardData(text: _message(username, email, password)));
+                      if (context.mounted) crmSnack(context, 'Copied. Paste it into WhatsApp or SMS.');
+                    },
+              icon: const Icon(Icons.copy, size: 18),
+              label: const Text('Copy details'),
+            ),
+            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+          ],
+        );
+      },
+    );
+  }
 }
