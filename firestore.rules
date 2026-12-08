@@ -350,6 +350,14 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------------------------------------------------------------- password reset requests
+    // Made and decided only by the server (functions/index.js); the booker's admins who manage
+    // people see their company's ones in Users.
+    match /password_requests/{d} {
+      allow read: if isSuper() || (isAdminOf(resource.data.companyId) && sec('team'));
+      allow write: if false;
+    }
+
     // ---------------------------------------------------------------- login sessions
     match /sessions/{uid} {
       // Written at every login, before the app knows the user's company.

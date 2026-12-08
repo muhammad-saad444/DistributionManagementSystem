@@ -9,6 +9,7 @@ import '../crm/crm_ui.dart';
 import '../audit/audit.dart';
 import 'account.dart';
 import 'add_user_dialog.dart';
+import 'forgot_password.dart';
 import 'handover.dart';
 import 'handover_history_screen.dart';
 
@@ -246,6 +247,66 @@ class _UsersScreenState extends State<UsersScreen> {
     }, '${u.display} deleted');
   }
 
+  /// A booker's secondary email: where an approved password reset link goes.
+  Future<void> _editRecoveryEmail(AppUser u) async {
+    final c = TextEditingController(text: u.recoveryEmail);
+    String? error;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, set) => AlertDialog(
+          title: Text('Secondary email for ${u.display}', style: CrmTokens.display(size: 17)),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                  'When ${u.display} forgets their password and asks for help on the login screen, '
+                  'the reset link goes here once you approve it. Use an email they can open.',
+                  style: CrmTokens.body(size: 13, color: CrmTokens.muted)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: c,
+                autofocus: true,
+                keyboardType: TextInputType.emailAddress,
+                decoration: crmInput('Secondary email', icon: Icons.alternate_email),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 6),
+                Text(error!, style: CrmTokens.body(size: 13, color: CrmTokens.red)),
+              ],
+            ]),
+          ),
+          actions: [
+            if (u.recoveryEmail.isNotEmpty)
+              TextButton(onPressed: () => Navigator.pop(d, ''), child: Text('Remove', style: CrmTokens.body(color: CrmTokens.red))),
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                final e = c.text.trim();
+                if (!looksLikeEmail(e)) return set(() => error = 'Enter a valid email');
+                if (e.toLowerCase() == u.email.toLowerCase()) return set(() => error = 'Use a different email from their login');
+                Navigator.pop(d, e);
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    c.dispose();
+    if (result == null) return;
+    await _run(() async {
+      await setRecoveryEmail(u, result);
+      await logAudit(
+        area: AuditArea.team,
+        action: AuditAction.edit,
+        refId: u.uid,
+        title: 'Secondary email ${result.isEmpty ? 'removed' : 'saved'}: ${u.display}',
+        changes: [AuditChange('Secondary email', u.recoveryEmail, result.toLowerCase())],
+      );
+    }, result.isEmpty ? 'Secondary email removed' : 'Secondary email saved for ${u.display}');
+  }
+
   Future<void> _restore(AppUser u) => _run(() async {
         await restoreUser(u);
         await logAudit(
@@ -365,6 +426,7 @@ class _UsersScreenState extends State<UsersScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 40),
           children: [
+            const PasswordRequestsCard(),
             if (left != null)
               Text('Bookers: ${Account.company!.maxBookers - left} of ${Account.company!.maxBookers} on your plan',
                   style: CrmTokens.body(color: left <= 0 ? CrmTokens.red : CrmTokens.muted)),
@@ -416,10 +478,17 @@ class _UsersScreenState extends State<UsersScreen> {
                               _delete(u);
                             case 'login':
                               showDialog<void>(context: context, builder: (_) => _LoginDetailsDialog(u));
+                            case 'recovery':
+                              _editRecoveryEmail(u);
                           }
                         },
                         itemBuilder: (_) => [
                           const PopupMenuItem(value: 'login', child: Text('View login details')),
+                          if (u.role == Role.booker)
+                            PopupMenuItem(
+                              value: 'recovery',
+                              child: Text(u.recoveryEmail.isEmpty ? 'Add secondary email…' : 'Change secondary email…'),
+                            ),
                           if (u.role != Role.admin) const PopupMenuItem(value: 'admin', child: Text('Make admin')),
                           if (u.role != Role.booker) const PopupMenuItem(value: 'booker', child: Text('Make booker')),
                           if (u.role == Role.admin && (Account.user?.role == Role.owner || Account.user?.sections == null))
@@ -476,6 +545,8 @@ class _UsersScreenState extends State<UsersScreen> {
   Widget _who(AppUser u, {bool you = false}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${u.display}${you ? '  (you)' : ''}', style: CrmTokens.body(size: 14, w: FontWeight.w600)),
         Text(u.email, style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+        if (u.recoveryEmail.isNotEmpty)
+          Text('Secondary: ${u.recoveryEmail}', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
         if (u.role == Role.admin && u.sections != null)
           Text(
             u.sections!.isEmpty

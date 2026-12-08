@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'account/account.dart' show rememberTypedPassword;
 import 'account/account_gate.dart';
+import 'account/forgot_password.dart';
 
 // ---------------------------------------------------------------------------
 // Design tokens — keep every color/type choice here so the look stays
@@ -363,7 +364,14 @@ class _LoginForm extends StatelessWidget {
               validator: (v) => (v != null && v.length >= 6) ? null : 'Min 6 characters',
               onSaved: (v) => state.password = v!.trim(),
             ),
-            const SizedBox(height: 28),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => showForgotPasswordDialog(context),
+                child: Text('Forgot password?', style: _Tokens.body(size: 13, w: FontWeight.w600, color: _Tokens.navyDark)),
+              ),
+            ),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               height: 50,

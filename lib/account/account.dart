@@ -68,6 +68,8 @@ class AppUser {
   final String name;
   final String email;
   final String? warehouseId; // bookers: the warehouse their sales come from (null = Main)
+  // Bookers: a second email their admin saved, for password reset links they can't get at their login.
+  final String recoveryEmail;
   // Admins: the parts of the app they may open (see [appSections]); null = all of them.
   final Set<String>? sections;
 
@@ -80,6 +82,7 @@ class AppUser {
     required this.email,
     this.warehouseId,
     this.sections,
+    this.recoveryEmail = '',
   });
 
   factory AppUser.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -93,6 +96,7 @@ class AppUser {
       email: (m['email'] ?? '').toString(),
       warehouseId: m['warehouseId'] as String?,
       sections: sectionsFrom(m['sections']),
+      recoveryEmail: (m['recoveryEmail'] ?? '').toString().trim(),
     );
   }
 
@@ -390,6 +394,13 @@ Set<String>? sectionsFrom(dynamic v) => v is List ? {for (final s in v) s.toStri
 /// who can open everything.
 Future<void> setUserSections(AppUser u, Set<String>? sections) async {
   await _db.collection('users').doc(u.uid).update({'sections': sections == null ? FieldValue.delete() : (sections.toList()..sort())});
+  _companyUsers = null;
+}
+
+/// Saves [u]'s secondary email for password reset links; empty removes it.
+Future<void> setRecoveryEmail(AppUser u, String email) async {
+  final e = email.trim().toLowerCase();
+  await _db.collection('users').doc(u.uid).update({'recoveryEmail': e.isEmpty ? FieldValue.delete() : e});
   _companyUsers = null;
 }
 
