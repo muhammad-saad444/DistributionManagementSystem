@@ -250,6 +250,22 @@ Future<ProductIndex> loadProductIndex({bool fresh = false}) async {
   if (!fresh && _productCache != null && at != null && DateTime.now().difference(at).inMinutes < 5) {
     return _productCache!;
   }
+  // One read at a time: callers arriving while it's on its way share it.
+  if (!fresh && _productLoading != null && _productLoadingCompany == Account.companyId) return _productLoading!;
+  _productLoadingCompany = Account.companyId;
+  final loading = _readProductIndex();
+  _productLoading = loading;
+  try {
+    return await loading;
+  } finally {
+    if (identical(_productLoading, loading)) _productLoading = null;
+  }
+}
+
+Future<ProductIndex>? _productLoading;
+String? _productLoadingCompany;
+
+Future<ProductIndex> _readProductIndex() async {
   final snap = await quickQuery(companyCol('products'));
   final list = snap.docs.map(StockProduct.fromDoc).where((p) => p.name.isNotEmpty).toList()
     ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -513,7 +529,11 @@ Future<InvoiceStock?> addInvoiceStockMoves(
 }) async {
   final started = await ensureStockTracking();
   if (started == null) return null;
-  final products = await loadProductIndex();
+  // The list already on the phone (only ids and pack sizes are used here), unless a line names a
+  // product it doesn't have yet.
+  var products = cachedProductIndex ?? await loadProductIndex();
+  bool known(dynamic it) => it is! Map || '${it['Product Name'] ?? ''}'.trim().isEmpty || products.byName('${it['Product Name']}') != null;
+  if (!(afterItems ?? const []).every(known)) products = await loadProductIndex(fresh: true);
   final byId = {for (final p in products.all) p.id: p};
   final had = _appliedUnits(before, started, products);
   final want = deleting ? <String, num>{} : invoiceUnits(afterItems, products);

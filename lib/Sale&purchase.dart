@@ -6,7 +6,7 @@ import 'invoices/company_profile.dart';
 import 'invoices/invoice_pdf.dart';
 import 'invoices/invoice_tax.dart';
 import 'print_preview.dart';
-import 'report_areas.dart' show bookerAreas;
+import 'booker_shops.dart';
 import 'inventory/inventory_data.dart';
 import 'inventory/schemes.dart';
 import 'inventory/packs.dart';
@@ -169,20 +169,21 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     });
     _fetchNextInvoiceNumber();
     _warmSaveChecks();
-    // Areas and shops from this phone's copy straight away, then the latest from the server.
-    await _loadBookerData(Source.cache);
-    await _loadBookerData(Source.serverAndCache);
+    await _loadBooker();
   }
 
   /// Reads what saving checks (closed books, warehouse, stock, products) ahead of time, all at
-  /// once, so tapping Save doesn't wait for them one by one.
-  Future<void> _warmSaveChecks() async {
+  /// once, so tapping Save doesn't wait for them one by one. [atSave]: when Save is tapped, don't
+  /// wait for a newer product list if the phone already has one (it refreshes in the background).
+  Future<void> _warmSaveChecks({bool atSave = false}) async {
     Future<void> quiet(Future<Object?> f) => f.then((_) {}, onError: (Object _) {});
+    final waitForProducts = !atSave || cachedProductIndex == null;
+    final products = quiet(loadProductIndex());
     await Future.wait([
       quiet(booksClosedUntil()),
       quiet(myWarehouseId()),
       quiet(stockStartedAt()),
-      quiet(loadProductIndex()),
+      if (waitForProducts) products,
     ]);
   }
 
@@ -235,56 +236,48 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     }
   }
 
-  /// The booker's name, areas and shops, from [source] ([Source.cache]: this phone's copy, which
-  /// shows straight away; nothing is shown from it when the phone has none yet).
-  Future<void> _loadBookerData(Source source) async {
+  /// Areas and shops: kept from earlier in this session (at once), else this phone's copy and the
+  /// server at the same time — the phone's copy shows first, the server's replaces it.
+  Future<void> _loadBooker() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       debugPrint("User not logged in — cannot fetch areas and customers.");
       if (mounted) setState(() => isLoadingAreas = isLoadingCustomers = false);
       return;
     }
-    final opts = GetOptions(source: source);
+    final kept = keptBookerShops(user.uid);
+    if (kept != null) {
+      _showBooker(kept);
+      if (kept.fresh) return; // read from the server in the last few minutes
+    }
+    var fromServer = false;
+    final fromPhone = kept != null
+        ? Future<void>.value()
+        : readBookerShops(user.uid, source: Source.cache).then((r) {
+            if (!fromServer && !r.isEmpty) _showBooker(r);
+          }, onError: (Object _) {}); // nothing on this phone yet
     try {
-      // No name in the session yet: areas and shops are still found by this login.
-      try {
-        final sessionSnap = await companyCol('sessions').doc(user.uid).get(opts);
-        final name = (sessionSnap.data()?['username'] ?? '').toString().trim();
-        if (name.isNotEmpty) _username = name;
-      } catch (_) {} // not on this phone yet
-      final username = _username;
-
-      // The booker's shops: by their name, and by their login for shops saved with it (so a
-      // renamed booker still sees their shops).
-      Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> shops(Query<Map<String, dynamic>> q) =>
-          q.get(opts).then((s) => s.docs, onError: (Object e) {
-            if (source != Source.cache) debugPrint("Error fetching salesman customers: $e");
-            return <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-          });
-      final snaps = await Future.wait([
-        if (username.isNotEmpty) shops(companyCol('customers').where('salesman', isEqualTo: username)),
-        shops(companyCol('customers').where('salesmanUid', isEqualTo: user.uid)),
-      ]);
-      final docs = {for (final s in snaps) for (final d in s) d.id: d.data()};
-
-      // Allocated areas, plus the areas of the shops this booker holds (e.g. handed over to them).
-      final fetchedAreas = await bookerAreas(user.uid, username: username, shops: docs.values.toList(), source: source);
-      if (!mounted) return;
-      if (source == Source.cache && docs.isEmpty && fetchedAreas.isEmpty) return; // wait for the server
-      if (fetchedAreas.isEmpty) debugPrint("No areas found for username: $username");
-
-      setState(() {
-        areaList = fetchedAreas;
-        isLoadingAreas = false;
-        if (!areaList.contains(selectedArea)) selectedArea = areaList.isNotEmpty ? areaList.first : null;
-        _shopDocs = docs;
-        _applyShops();
-      });
-      debugPrint("✔ Loaded ${customerList.length} customers ($source) for salesman '$username'");
+      final r = await readBookerShops(user.uid, source: Source.serverAndCache, knownName: kept?.username ?? _username);
+      fromServer = true;
+      _showBooker(r);
+      if (r.areas.isEmpty) debugPrint("No areas found for username: ${r.username}");
     } catch (e) {
       debugPrint("Error fetching areas and customers: $e");
-      if (mounted && source != Source.cache) setState(() => isLoadingAreas = isLoadingCustomers = false);
+      await fromPhone;
+      if (mounted) setState(() => isLoadingAreas = isLoadingCustomers = false);
     }
+  }
+
+  void _showBooker(BookerShops r) {
+    if (!mounted) return;
+    setState(() {
+      if (r.username.isNotEmpty) _username = r.username;
+      areaList = r.areas;
+      isLoadingAreas = false;
+      if (!areaList.contains(selectedArea)) selectedArea = areaList.isNotEmpty ? areaList.first : null;
+      _shopDocs = r.docs;
+      _applyShops();
+    });
   }
 
   /// Shows the chosen area's shops (plus shops saved without an area) from the shops already read.
@@ -469,7 +462,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     }
     // Everything the checks below read, at once (mostly already read when the form opened).
     _prefetchShopKhata();
-    await _warmSaveChecks();
+    await _warmSaveChecks(atSave: true);
     if (!mounted) return false;
     if (!await ensureOpenPeriod(context, _salesDateToTimestamp(_salesDateController.text).toDate())) return false;
 
@@ -567,7 +560,8 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     final ProductIndex products;
     try {
       if (await stockStartedAt() == null) return true;
-      products = await loadProductIndex(); // read when the form opened (and again after each sale)
+      // The list on the phone (read when the form opened, refreshed after each sale): a warning only.
+      products = cachedProductIndex ?? await loadProductIndex();
     } catch (_) {
       return true; // can't check right now; don't block the order
     }

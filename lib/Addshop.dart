@@ -1,4 +1,6 @@
 import 'report_areas.dart' show bookerAreas;
+import 'booker_shops.dart' show forgetBookerShops;
+import 'ui/fast_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:an_agency/ui/app_theme.dart';
 import 'account/account.dart';
@@ -157,9 +159,11 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
     };
 
     try {
-      await companyCol('customers').add(newCustomer);
+      // Stored on the phone at once; on a slow signal don't wait for the server.
+      final reached = await quickWrite(companyCol('customers').add(newCustomer).then((_) {}), what: 'The new shop');
+      forgetBookerShops(); // the invoice form reads the booker's shops again
       if (!mounted) return;
-      _showSnack('Customer added successfully');
+      _showSnack(reached ? 'Customer added successfully' : 'Customer saved on this phone. It will sync when the signal allows.');
 
       _formKey.currentState?.reset();
       setState(() {
