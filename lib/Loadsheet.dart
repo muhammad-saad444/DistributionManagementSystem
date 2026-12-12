@@ -4,6 +4,7 @@ import 'account/account.dart';
 import 'report_areas.dart';
 import 'print_preview.dart';
 import 'loadsheet_pdf.dart';
+import 'ui/fast_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -325,14 +326,19 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
       _todaySheet = sheet;
 
       final uid = FirebaseAuth.instance.currentUser?.uid;
+      var reached = true;
       if (uid != null) {
-        await companyCol('load_sheets')
-            .doc(_loadSheetDocId(uid))
-            .set(sheet.toFirestore(), SetOptions(merge: false));
+        // Stored on the phone at once; on a slow signal don't wait for the server.
+        reached = await quickWrite(
+          companyCol('load_sheets').doc(_loadSheetDocId(uid)).set(sheet.toFirestore(), SetOptions(merge: false)),
+          what: 'The load sheet for ${_todaySalesDate()}',
+        );
       }
 
       setState(() {});
-      _toast("Computed & saved load sheet for ${_todaySalesDate()}");
+      _toast(reached
+          ? "Computed & saved load sheet for ${_todaySalesDate()}"
+          : "Load sheet for ${_todaySalesDate()} saved on this phone. It will sync when the signal allows.");
     } catch (e) {
       _toast("Compute failed: $e", err: true);
     } finally {
@@ -346,7 +352,7 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
       final uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid == null) return;
 
-      final snap = await companyCol('load_sheets').doc(_loadSheetDocId(uid)).get();
+      final snap = await quickDoc(companyCol('load_sheets').doc(_loadSheetDocId(uid)));
 
       if (!snap.exists) {
         _toast("No load sheet saved for ${_todaySalesDate()} yet. Tap Compute.");
@@ -381,9 +387,13 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
 
   Future<String> _getUsernameFromSessionsByEmail(String? email) async {
     if (email == null || email.trim().isEmpty) return "Unknown";
-    final snap = await companyCol('sessions').where("email", isEqualTo: email.trim()).limit(1).get();
-    if (snap.docs.isEmpty) return "Unknown";
-    return (snap.docs.first.data()["username"] ?? "").toString().trim();
+    try {
+      final snap = await quickQuery(companyCol('sessions').where("email", isEqualTo: email.trim()).limit(1));
+      if (snap.docs.isEmpty) return "Unknown";
+      return (snap.docs.first.data()["username"] ?? "").toString().trim();
+    } catch (_) {
+      return "Unknown"; // print without the name rather than not at all
+    }
   }
 
   Future<String> _getAreasForTodayByUser(String userId) => bookerDayAreas(userId, _todaySalesDate());
@@ -395,10 +405,10 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
     if (user == null) throw Exception("Not logged in");
 
     // The load sheet for a day = invoices whose Sales Date is that day (pick tomorrow to load tomorrow's stock).
-    final q = await companyCol('invoices')
+    // The server's list, or this phone's copy (which has every invoice booked on it) on a slow signal.
+    final q = await quickQuery(companyCol('invoices')
         .where("userId", isEqualTo: user.uid)
-        .where("salesDate", isEqualTo: _todaySalesDate())
-        .get();
+        .where("salesDate", isEqualTo: _todaySalesDate()));
 
     final qtyMap = <String, int>{};
     final bnsMap = <String, double>{};
@@ -456,7 +466,7 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
       userEmail: user.email,
       items: rows,
       totals: totals,
-      areas: await _getAreasForTodayByUser(user.uid),
+      areas: await areasOfInvoices(q.docs, user.uid), // from the invoices just read, not read again
     );
   }
 
@@ -464,8 +474,12 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
 
   Future<pw.Document> _buildPdf(_LoadSheet s) async {
     final pdf = pw.Document();
-    final printedUsername = await _getUsernameFromSessionsByEmail(s.userEmail);
-    final printedAreas = s.userId == null ? "-" : await _getAreasForTodayByUser(s.userId!);
+    // The sheet keeps its areas from when it was computed; older saved sheets may not have them.
+    final username = _getUsernameFromSessionsByEmail(s.userEmail); // read alongside the areas
+    final printedAreas = s.areas.trim().isNotEmpty && s.areas != '-'
+        ? s.areas
+        : (s.userId == null ? "-" : await _getAreasForTodayByUser(s.userId!));
+    final printedUsername = await username;
     pdf.addPage(
       pw.MultiPage(
         pageFormat: loadSheetPageFormat,

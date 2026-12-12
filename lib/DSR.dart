@@ -6,6 +6,7 @@ import 'account/account.dart';
 import 'report_areas.dart';
 import 'print_preview.dart';
 import 'dsr_pdf_table.dart';
+import 'ui/fast_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -387,11 +388,16 @@ class _DsrReportsPageState extends State<DsrReportsPage> {
       final rep = await _computeTodayReportFromInvoices();
       _todayReport = rep;
       final user = FirebaseAuth.instance.currentUser;
+      var reached = true;
       if (user != null) {
-        await companyCol('dsr_reports').doc(_dsrDocId(user.uid)).set(rep.toFirestore());
+        // Stored on the phone at once; on a slow signal don't wait for the server.
+        reached = await quickWrite(companyCol('dsr_reports').doc(_dsrDocId(user.uid)).set(rep.toFirestore()),
+            what: 'The DSR for ${_todaySalesDate()}');
       }
       setState(() {});
-      _toast('Computed & saved DSR for ${_todaySalesDate()}');
+      _toast(reached
+          ? 'Computed & saved DSR for ${_todaySalesDate()}'
+          : 'DSR for ${_todaySalesDate()} saved on this phone. It will sync when the signal allows.');
     } catch (e) {
       _toast('Compute failed: $e', err: true);
     } finally {
@@ -404,7 +410,7 @@ class _DsrReportsPageState extends State<DsrReportsPage> {
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) return;
-      final snap = await companyCol('dsr_reports').doc(_dsrDocId(user.uid)).get();
+      final snap = await quickDoc(companyCol('dsr_reports').doc(_dsrDocId(user.uid)));
       if (snap.exists) {
         setState(() => _todayReport = InvoiceDsrReport.fromFirestore(snap.data()!));
         _toast("Loaded saved DSR");
@@ -422,9 +428,10 @@ class _DsrReportsPageState extends State<DsrReportsPage> {
 
     // The DSR for a day = invoices whose Sales Date is that day. An invoice dated tomorrow belongs to
     // tomorrow's DSR, even if it was entered today (pick tomorrow with the calendar button to compute it).
-    final snap = await companyCol('invoices')
+    // The server's list, or this phone's copy (which has every invoice booked on it) on a slow signal.
+    final snap = await quickQuery(companyCol('invoices')
         .where('userId', isEqualTo: user.uid)
-        .where('salesDate', isEqualTo: _todaySalesDate()).get();
+        .where('salesDate', isEqualTo: _todaySalesDate()));
 
     final areaOf = await invoiceAreas(snap.docs);
     final rows = <InvoiceDsrRow>[];
@@ -549,12 +556,13 @@ class _FullWidthScroll extends StatelessWidget {
 /// The printed DSR (landscape, products across). Used for today's report and for saved reports.
 Future<pw.Document> buildDsrPdf(InvoiceDsrReport rep) async {
   final pdf = pw.Document();
-  final printedUsername = await _dsrUsernameByEmail(rep.userEmail);
+  final username = _dsrUsernameByEmail(rep.userEmail); // read alongside the areas below
   var areas = rep.rows.map((r) => r.area).where((a) => a.trim().isNotEmpty).toSet().join(", ");
   if (areas.isEmpty && rep.userId.isNotEmpty) {
     final a = await bookerDayAreas(rep.userId, salesDateOf(rep.dateStr));
     if (a != '-') areas = a;
   }
+  final printedUsername = await username;
 
   final allProducts = <String>{};
   for (var r in rep.rows) allProducts.addAll(r.productQty.keys);
@@ -617,9 +625,13 @@ Future<pw.Document> buildDsrPdf(InvoiceDsrReport rep) async {
 
 Future<String> _dsrUsernameByEmail(String? email) async {
   if (email == null || email.isEmpty) return "Unknown";
-  final snap = await companyCol('sessions').where("email", isEqualTo: email.trim()).limit(1).get();
-  if (snap.docs.isEmpty) return "Unknown";
-  return snap.docs.first.data()["username"] ?? "Unknown";
+  try {
+    final snap = await quickQuery(companyCol('sessions').where("email", isEqualTo: email.trim()).limit(1));
+    if (snap.docs.isEmpty) return "Unknown";
+    return snap.docs.first.data()["username"] ?? "Unknown";
+  } catch (_) {
+    return "Unknown"; // print without the name rather than not at all
+  }
 }
 
 String _dsrFormatInt(double v) => v.toInt().toString();

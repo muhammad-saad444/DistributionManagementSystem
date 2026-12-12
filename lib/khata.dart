@@ -22,6 +22,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'print_preview.dart';
+import 'ui/fast_firestore.dart';
 
 class _Tokens {
   static const navy = AppColors.navy;
@@ -192,6 +193,18 @@ Future<KhataBook> loadKhata(String userId) async {
     // Recoveries the office entered on the Booker Credit Report before those were saved as khata
     // payments. Part of the Khata module: a company with CRM only can't read them, so skip them.
     _orNull(companyCol('customer_recoveries').where('userId', isEqualTo: userId).get()),
+  ]);
+  return buildKhataBook(results[0]!.docs, results[1]!.docs, results[2]?.docs ?? const []);
+}
+
+/// One shop's part of a booker's khata (for the credit check when booking an invoice): only that
+/// shop's invoices and entries, read from the server, or from the phone's copy on a slow signal.
+Future<KhataBook> loadShopKhata(String userId, String shop) async {
+  final name = shop.trim();
+  final results = await Future.wait([
+    quickQuery(companyCol('invoices').where('userId', isEqualTo: userId).where('customer', isEqualTo: name)),
+    quickQuery(companyCol('khata_entries').where('userId', isEqualTo: userId).where('customer', isEqualTo: name)),
+    _orNull(quickQuery(companyCol('customer_recoveries').where('userId', isEqualTo: userId).where('customerName', isEqualTo: name))),
   ]);
   return buildKhataBook(results[0]!.docs, results[1]!.docs, results[2]?.docs ?? const []);
 }

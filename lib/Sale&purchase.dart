@@ -11,7 +11,8 @@ import 'inventory/inventory_data.dart';
 import 'inventory/schemes.dart';
 import 'inventory/packs.dart';
 import 'credit_limits.dart';
-import 'khata.dart' show loadKhata;
+import 'khata.dart' show KhataBook, loadShopKhata;
+import 'ui/fast_firestore.dart';
 import 'orders/orders_data.dart';
 import 'orders/my_orders_page.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -166,8 +167,47 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     }).catchError((Object e) {
       debugPrint('Order approval setting: $e');
     });
-    await _fetchNextInvoiceNumber();
-    await _fetchAreasForCurrentUser();
+    _fetchNextInvoiceNumber();
+    _warmSaveChecks();
+    // Areas and shops from this phone's copy straight away, then the latest from the server.
+    await _loadBookerData(Source.cache);
+    await _loadBookerData(Source.serverAndCache);
+  }
+
+  /// Reads what saving checks (closed books, warehouse, stock, products) ahead of time, all at
+  /// once, so tapping Save doesn't wait for them one by one.
+  Future<void> _warmSaveChecks() async {
+    Future<void> quiet(Future<Object?> f) => f.then((_) {}, onError: (Object _) {});
+    await Future.wait([
+      quiet(booksClosedUntil()),
+      quiet(myWarehouseId()),
+      quiet(stockStartedAt()),
+      quiet(loadProductIndex()),
+    ]);
+  }
+
+  // The booker's name (from their session), their shops and the shops' areas, once read.
+  String _username = '';
+  Map<String, Map<String, dynamic>> _shopDocs = {};
+
+  // The chosen shop's khata for the credit check, read as soon as the shop is picked.
+  Future<KhataBook>? _shopBook;
+  String? _shopBookFor;
+
+  Future<KhataBook> _shopKhata(String uid, String shop) {
+    if (_shopBook == null || _shopBookFor != shop) {
+      _shopBookFor = shop;
+      _shopBook = loadShopKhata(uid, shop);
+      _shopBook!.ignore(); // an error shows when it's used
+    }
+    return _shopBook!;
+  }
+
+  void _prefetchShopKhata() {
+    final shop = (selectedCustomer ?? '').trim();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (shop.isEmpty || uid == null || (_shopCredit[shop] ?? const CreditTerms()).none) return;
+    _shopKhata(uid, shop);
   }
 
   // ⭐ Fetches the last invoice for the user and increments it
@@ -195,68 +235,88 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     }
   }
 
-  Future<void> _fetchCustomersFromFirebase() async {
+  /// The booker's name, areas and shops, from [source] ([Source.cache]: this phone's copy, which
+  /// shows straight away; nothing is shown from it when the phone has none yet).
+  Future<void> _loadBookerData(Source source) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      debugPrint("User not logged in — cannot fetch areas and customers.");
+      if (mounted) setState(() => isLoadingAreas = isLoadingCustomers = false);
+      return;
+    }
+    final opts = GetOptions(source: source);
     try {
-      setState(() => isLoadingCustomers = true);
+      // No name in the session yet: areas and shops are still found by this login.
+      try {
+        final sessionSnap = await companyCol('sessions').doc(user.uid).get(opts);
+        final name = (sessionSnap.data()?['username'] ?? '').toString().trim();
+        if (name.isNotEmpty) _username = name;
+      } catch (_) {} // not on this phone yet
+      final username = _username;
 
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        debugPrint("User not logged in — cannot fetch customers.");
-        setState(() => isLoadingCustomers = false);
-        return;
-      }
-
-      // 1. Get the salesman username from the session collection
-      final sessionSnap = await companyCol('sessions')
-          .doc(user.uid)
-          .get();
-
-      // No name in the session: the shops saved with this login are still found below.
-      final username = (sessionSnap.data()?['username'] ?? '').toString().trim();
-
-      // 2. The booker's shops: by their name, and by their login for shops saved with it (so a
+      // The booker's shops: by their name, and by their login for shops saved with it (so a
       // renamed booker still sees their shops).
+      Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> shops(Query<Map<String, dynamic>> q) =>
+          q.get(opts).then((s) => s.docs, onError: (Object e) {
+            if (source != Source.cache) debugPrint("Error fetching salesman customers: $e");
+            return <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+          });
       final snaps = await Future.wait([
-        if (username.isNotEmpty) companyCol('customers').where('salesman', isEqualTo: username).get(),
-        companyCol('customers').where('salesmanUid', isEqualTo: user.uid).get(),
+        if (username.isNotEmpty) shops(companyCol('customers').where('salesman', isEqualTo: username)),
+        shops(companyCol('customers').where('salesmanUid', isEqualTo: user.uid)),
       ]);
-      final docs = {for (final s in snaps) for (final d in s.docs) d.id: d.data()};
+      final docs = {for (final s in snaps) for (final d in s) d.id: d.data()};
 
-      // 3. Only the chosen area's shops, plus shops saved without an area. With no area chosen
-      // (none assigned yet), all of the booker's shops.
-      final area = (selectedArea ?? '').trim().toLowerCase();
-      final List<String> fetchedCustomerNames = docs.values
-          .where((m) {
-            final a = (m['area'] ?? '').toString().trim().toLowerCase();
-            return area.isEmpty || a.isEmpty || a == area;
-          })
-          .map((m) => (m['name'] ?? '').toString().trim())
-          .where((name) => name.isNotEmpty)
-          .toSet()
-          .toList()
-        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      // Allocated areas, plus the areas of the shops this booker holds (e.g. handed over to them).
+      final fetchedAreas = await bookerAreas(user.uid, username: username, shops: docs.values.toList(), source: source);
+      if (!mounted) return;
+      if (source == Source.cache && docs.isEmpty && fetchedAreas.isEmpty) return; // wait for the server
+      if (fetchedAreas.isEmpty) debugPrint("No areas found for username: $username");
 
       setState(() {
-        customerList = fetchedCustomerNames;
-        _shopTier = {for (final m in docs.values) (m['name'] ?? '').toString().trim(): customerTier(m)};
-        _noTaxShops = {for (final m in docs.values) if (m['salesTax'] == false) (m['name'] ?? '').toString().trim()};
-        _shopCredit = {for (final m in docs.values) (m['name'] ?? '').toString().trim(): CreditTerms.fromCustomer(m)};
-        _shopArea = {
-          for (final m in docs.values)
-            if ((m['area'] ?? '').toString().trim().isNotEmpty)
-              (m['name'] ?? '').toString().trim(): (m['area'] ?? '').toString().trim(),
-        };
-        isLoadingCustomers = false;
-        // Automatically default to the first customer if matches exist, or null
-        selectedCustomer = customerList.isNotEmpty ? customerList.first : null;
-        _withTax = !_noTaxShops.contains(selectedCustomer);
+        areaList = fetchedAreas;
+        isLoadingAreas = false;
+        if (!areaList.contains(selectedArea)) selectedArea = areaList.isNotEmpty ? areaList.first : null;
+        _shopDocs = docs;
+        _applyShops();
       });
-
-      debugPrint("✔ Loaded ${customerList.length} customer nodes successfully from the customers collection for salesman '$username'");
+      debugPrint("✔ Loaded ${customerList.length} customers ($source) for salesman '$username'");
     } catch (e) {
-      debugPrint("❌ Error fetching salesman customers: $e");
-      setState(() => isLoadingCustomers = false);
+      debugPrint("Error fetching areas and customers: $e");
+      if (mounted && source != Source.cache) setState(() => isLoadingAreas = isLoadingCustomers = false);
     }
+  }
+
+  /// Shows the chosen area's shops (plus shops saved without an area) from the shops already read.
+  /// With no area chosen (none assigned yet), all of the booker's shops. Call inside setState.
+  void _applyShops() {
+    final docs = _shopDocs;
+    final area = (selectedArea ?? '').trim().toLowerCase();
+    customerList = docs.values
+        .where((m) {
+          final a = (m['area'] ?? '').toString().trim().toLowerCase();
+          return area.isEmpty || a.isEmpty || a == area;
+        })
+        .map((m) => (m['name'] ?? '').toString().trim())
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    _shopTier = {for (final m in docs.values) (m['name'] ?? '').toString().trim(): customerTier(m)};
+    _noTaxShops = {for (final m in docs.values) if (m['salesTax'] == false) (m['name'] ?? '').toString().trim()};
+    _shopCredit = {for (final m in docs.values) (m['name'] ?? '').toString().trim(): CreditTerms.fromCustomer(m)};
+    _shopArea = {
+      for (final m in docs.values)
+        if ((m['area'] ?? '').toString().trim().isNotEmpty)
+          (m['name'] ?? '').toString().trim(): (m['area'] ?? '').toString().trim(),
+    };
+    isLoadingCustomers = false;
+    // Keep the booker's pick if it's still listed, else the first shop (or none).
+    if (!customerList.contains(selectedCustomer)) {
+      selectedCustomer = customerList.isNotEmpty ? customerList.first : null;
+      _withTax = !_noTaxShops.contains(selectedCustomer);
+    }
+    _prefetchShopKhata();
   }
 
   Future<void> _pickSalesDate() async {
@@ -287,39 +347,6 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       );
     } catch (_) {
       return null;
-    }
-  }
-
-  Future<void> _fetchAreasForCurrentUser() async {
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        debugPrint("User not logged in — cannot fetch areas.");
-        setState(() => isLoadingAreas = false);
-        return;
-      }
-
-      final sessionSnap = await companyCol('sessions')
-          .doc(user.uid)
-          .get();
-      // No name in the session yet: areas are still found by this login.
-      final username = (sessionSnap.data()?['username'] ?? '').toString().trim();
-
-      // Allocated areas, plus the areas of the shops this booker holds (e.g. handed over to them).
-      final fetchedAreas = await bookerAreas(user.uid, username: username);
-      if (!mounted) return;
-      if (fetchedAreas.isEmpty) debugPrint("No areas found for username: $username");
-
-      setState(() {
-        areaList = fetchedAreas;
-        isLoadingAreas = false;
-        if (areaList.isNotEmpty) selectedArea = areaList.first;
-      });
-
-      _fetchCustomersFromFirebase();
-    } catch (e) {
-      debugPrint("Error fetching areas: $e");
-      setState(() => isLoadingAreas = false);
     }
   }
 
@@ -358,12 +385,11 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
   }
 
   Future<String> _getUsernameFromSession() async {
+    if (_username.isNotEmpty) return _username; // read when the form opened
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return '';
     try {
-      final snap = await companyCol('sessions')
-          .doc(uid)
-          .get(const GetOptions(source: Source.server));
+      final snap = await quickDoc(companyCol('sessions').doc(uid));
       final data = snap.data();
       final username = (data?['username'] ?? '').toString().trim();
       if (username.isNotEmpty) return username;
@@ -383,7 +409,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     if (uid == null) return true;
     String? problem;
     try {
-      final book = await loadKhata(uid);
+      final book = await _shopKhata(uid, shop); // only this shop's khata, read when it was picked
       problem = creditProblem(terms, book.shop(shop), _grandTotal.toDouble(), DateTime.now());
     } catch (e) {
       debugPrint('Credit check skipped: $e'); // no khata access: don't block the sale
@@ -441,6 +467,10 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       _showSnack("Please log in to save invoice", error: true);
       return false;
     }
+    // Everything the checks below read, at once (mostly already read when the form opened).
+    _prefetchShopKhata();
+    await _warmSaveChecks();
+    if (!mounted) return false;
     if (!await ensureOpenPeriod(context, _salesDateToTimestamp(_salesDateController.text).toDate())) return false;
 
     final invoiceData = {
@@ -500,8 +530,13 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
         warehouseId: invoiceData['warehouseId'] as String,
       );
       batch.set(ref, {...invoiceData, ...?stock?.fields});
-      await batch.commit();
-      _showSnack("Invoice saved successfully");
+      // Stored on the phone at once; on a slow signal don't wait for the server (see quickWrite).
+      final reached = await quickWrite(
+        batch.commit(),
+        what: 'Invoice #$_invoiceNumber',
+        retry: () => ref.set(invoiceData), // the server refused the stock part: save the invoice alone
+      );
+      _afterSave(reached);
       return true;
     } catch (e) {
       debugPrint("Saving invoice with stock failed, saving it alone: $e");
@@ -509,8 +544,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     try {
       // Stock couldn't be updated (e.g. offline product list): save the invoice anyway; the
       // admin's Stock screen takes its stock out later.
-      await ref.set(invoiceData);
-      _showSnack("Invoice saved successfully");
+      _afterSave(await quickWrite(ref.set(invoiceData), what: 'Invoice #$_invoiceNumber'));
       return true;
     } catch (e) {
       debugPrint("Error saving invoice: $e");
@@ -519,12 +553,21 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     }
   }
 
+  /// After an invoice is saved: says so, and gets the next save's checks ready (this shop's
+  /// khata and the stock have changed).
+  void _afterSave(bool reachedServer) {
+    _showSnack(reachedServer ? "Invoice saved successfully" : "Invoice saved on this phone. It will sync when the signal allows.");
+    _shopBook = null;
+    _shopBookFor = null;
+    _warmSaveChecks();
+  }
+
   /// Warns when a line asks for more than is in stock. Returns false if the booker cancels.
   Future<bool> _confirmStock(List<Map<String, String>> rows, String warehouseId) async {
     final ProductIndex products;
     try {
       if (await stockStartedAt() == null) return true;
-      products = await loadProductIndex(fresh: true);
+      products = await loadProductIndex(); // read when the form opened (and again after each sale)
     } catch (_) {
       return true; // can't check right now; don't block the order
     }
@@ -638,6 +681,11 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
   }
 
   Future<Map<String, dynamic>?> _getProductByExactName(String name) async {
+    try {
+      // From the product list already on the phone: no wait per line.
+      final known = (await loadProductIndex()).dataByName(name);
+      if (known != null) return known;
+    } catch (_) {}
     try {
       final lower = await companyCol('products')
           .where('productName_lower', isEqualTo: name.toLowerCase())
@@ -992,7 +1040,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
                             : _dropdown(areaList, selectedArea, (val) {
                           setState(() {
                             selectedArea = val;
-                            _fetchCustomersFromFirebase();
+                            _applyShops();
                           });
                         })),
                       ),
@@ -1013,6 +1061,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
                                     selectedCustomer = val;
                                     _withTax = !_noTaxShops.contains(val); // the shop's usual billing
                                   });
+                                  _prefetchShopKhata();
                                   _repriceRows();
                                   _recalcSummary();
                                 })),

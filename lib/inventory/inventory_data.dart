@@ -27,6 +27,7 @@ import 'packs.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'price_tiers.dart';
+import '../ui/fast_firestore.dart';
 export 'price_tiers.dart';
 
 final _db = FirebaseFirestore.instance;
@@ -227,9 +228,16 @@ Future<void> assignBookerWarehouse(String uid, String warehouseId) =>
 class ProductIndex {
   final List<StockProduct> all;
   final Map<String, StockProduct> _byName;
-  ProductIndex(this.all) : _byName = {for (final p in all) p.name.toLowerCase(): p};
+  /// Each product's saved fields by lower-case name, for the invoice screen's prices and schemes.
+  final Map<String, Map<String, dynamic>> _data;
+  ProductIndex(this.all, {Map<String, Map<String, dynamic>> data = const {}})
+      : _byName = {for (final p in all) p.name.toLowerCase(): p},
+        _data = data;
 
   StockProduct? byName(String name) => _byName[name.trim().toLowerCase()];
+
+  /// The product's saved fields (prices, size, scheme), or null if it isn't in the list.
+  Map<String, dynamic>? dataByName(String name) => _data[name.trim().toLowerCase()];
 }
 
 ProductIndex? _productCache;
@@ -242,10 +250,15 @@ Future<ProductIndex> loadProductIndex({bool fresh = false}) async {
   if (!fresh && _productCache != null && at != null && DateTime.now().difference(at).inMinutes < 5) {
     return _productCache!;
   }
-  final snap = await companyCol('products').get();
+  final snap = await quickQuery(companyCol('products'));
   final list = snap.docs.map(StockProduct.fromDoc).where((p) => p.name.isNotEmpty).toList()
     ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-  _productCache = ProductIndex(list);
+  final data = <String, Map<String, dynamic>>{};
+  for (final d in snap.docs) {
+    final name = (d.data()['productName'] ?? '').toString().trim().toLowerCase();
+    if (name.isNotEmpty) data.putIfAbsent(name, d.data);
+  }
+  _productCache = ProductIndex(list, data: data);
   _productCacheAt = DateTime.now();
   _productCacheCompany = Account.companyId;
   return _productCache!;

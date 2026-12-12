@@ -3,6 +3,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'account/account.dart';
+import 'ui/fast_firestore.dart';
 
 String _s(dynamic v) => (v ?? '').toString().trim();
 
@@ -21,9 +22,8 @@ Future<Map<String, String>> invoiceAreas(List<QueryDocumentSnapshot<Map<String, 
   try {
     final names = missing.toList();
     for (var i = 0; i < names.length; i += 30) {
-      final snap = await companyCol('customers')
-          .where('name', whereIn: names.sublist(i, i + 30 > names.length ? names.length : i + 30))
-          .get();
+      final snap = await quickQuery(companyCol('customers')
+          .where('name', whereIn: names.sublist(i, i + 30 > names.length ? names.length : i + 30)));
       for (final c in snap.docs) {
         final a = _s(c.data()['area']);
         if (a.isNotEmpty) shopArea[_s(c.data()['name'])] = a;
@@ -42,36 +42,54 @@ Future<Map<String, String>> invoiceAreas(List<QueryDocumentSnapshot<Map<String, 
 /// Falls back to the booker's assigned areas when no invoice or shop has one.
 Future<String> bookerDayAreas(String userId, String salesDate) async {
   if (userId.isEmpty) return '-';
+  try {
+    final snap = await quickQuery(companyCol('invoices')
+        .where('userId', isEqualTo: userId)
+        .where('salesDate', isEqualTo: salesDate));
+    return areasOfInvoices(snap.docs, userId);
+  } catch (_) {
+    return areasOfInvoices(const [], userId);
+  }
+}
+
+/// The areas of a booker's invoices already read (see [bookerDayAreas]), without reading them again.
+Future<String> areasOfInvoices(List<QueryDocumentSnapshot<Map<String, dynamic>>> invoices, String userId) async {
   final found = <String>{};
   try {
-    final snap = await companyCol('invoices')
-        .where('userId', isEqualTo: userId)
-        .where('salesDate', isEqualTo: salesDate)
-        .get();
-    found.addAll((await invoiceAreas(snap.docs)).values.where((a) => a.isNotEmpty));
+    found.addAll((await invoiceAreas(invoices)).values.where((a) => a.isNotEmpty));
   } catch (_) {}
-  if (found.isEmpty) found.addAll(await bookerAssignedAreas(userId));
+  if (found.isEmpty && userId.isNotEmpty) found.addAll(await bookerAssignedAreas(userId));
   return found.isEmpty ? '-' : found.join(', ');
 }
 
 /// The areas a booker works: the ones the admin allocated (user_areas, found by their login or
 /// their name) and then the areas of every shop they hold. A handover moves shops by login, so
 /// their areas come along even when the two bookers' names were saved differently.
-Future<List<String>> bookerAreas(String userId, {String username = ''}) async {
+///
+/// [shops]: the booker's shops when already read, so they aren't read again. [source]: where to
+/// read from ([Source.cache] for the phone's own copy).
+Future<List<String>> bookerAreas(
+  String userId, {
+  String username = '',
+  List<Map<String, dynamic>>? shops,
+  Source source = Source.serverAndCache,
+}) async {
+  final opts = GetOptions(source: source);
   var name = username.trim();
   if (name.isEmpty) {
     try {
-      name = _s((await companyCol('sessions').doc(userId).get()).data()?['username']);
+      name = _s((await companyCol('sessions').doc(userId).get(opts)).data()?['username']);
     } catch (_) {}
   }
   Future<List<Map<String, dynamic>>> rows(Query<Map<String, dynamic>> q) =>
-      q.get().then((s) => [for (final d in s.docs) d.data()]).catchError((Object _) => <Map<String, dynamic>>[]);
+      q.get(opts).then((s) => [for (final d in s.docs) d.data()]).catchError((Object _) => <Map<String, dynamic>>[]);
 
   final results = await Future.wait([
     rows(companyCol('user_areas').where('uid', isEqualTo: userId)),
     if (name.isNotEmpty) rows(companyCol('user_areas').where('username', isEqualTo: name)),
-    rows(companyCol('customers').where('salesmanUid', isEqualTo: userId)),
-    if (name.isNotEmpty) rows(companyCol('customers').where('salesman', isEqualTo: name)),
+    if (shops != null) Future.value(shops),
+    if (shops == null) rows(companyCol('customers').where('salesmanUid', isEqualTo: userId)),
+    if (shops == null && name.isNotEmpty) rows(companyCol('customers').where('salesman', isEqualTo: name)),
   ]);
   final allocatedLists = name.isNotEmpty ? 2 : 1;
 
