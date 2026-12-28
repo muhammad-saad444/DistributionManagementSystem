@@ -139,9 +139,9 @@ class _Pill extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     iconSize: 16,
                     color: Colors.white,
-                    tooltip: 'Close',
                     onPressed: onClose,
-                    icon: const Icon(Icons.close),
+                    // Not a tooltip: this sits above the app's screens, where tooltips can't be drawn.
+                    icon: const Icon(Icons.close, semanticLabel: 'Close'),
                   ),
               ],
             ),

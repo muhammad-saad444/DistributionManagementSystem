@@ -7,6 +7,7 @@ import 'account/saved_account.dart';
 import 'ui/app_splash.dart';
 import 'ui/app_theme.dart';
 import 'ui/fast_firestore.dart';
+import 'ui/update_notice.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,7 +39,7 @@ class MyApp extends StatelessWidget {
       title: 'depotOS',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      builder: (context, child) => SyncStatus(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => UpdateNotice(child: SyncStatus(child: child ?? const SizedBox.shrink())),
       home: FutureBuilder(
         future: _ready,
         builder: (context, snapshot) {
