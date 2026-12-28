@@ -646,7 +646,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// One invoice for printing: the shared layout (lib/invoices/invoice_pdf.dart).
   Future<pw.Page> _invoicePage(Map<String, dynamic> data) async {
     final (profile, buyer) = await invoicePrintDetails(data);
-    return invoicePdfPage(data, profile: profile, buyer: buyer, booker: (data['userEmail'] ?? '').toString(), area: (data['area'] ?? '').toString());
+    return invoicePdfPage(data, profile: profile, buyer: buyer, booker: _bookerOf(data), area: (data['area'] ?? '').toString());
+  }
+
+  /// The booker's name, or their email when the name isn't known.
+  String _bookerOf(Map<String, dynamic> data) {
+    final uid = (data['userId'] ?? '').toString();
+    for (final u in userList) {
+      if (uid.isNotEmpty && u['uid'] == uid && '${u['username'] ?? ''}'.trim().isNotEmpty) return '${u['username']}'.trim();
+    }
+    return (data['userEmail'] ?? '').toString();
   }
 
   void _showEditInvoicePopup(String docId, Map<String, dynamic> data,

@@ -17,21 +17,28 @@ class Buyer {
   final String contact;
   final String ntn;
   final String cnic;
-  const Buyer({this.name = '', this.address = '', this.contact = '', this.ntn = '', this.cnic = ''});
+  final double creditLimit; // Rs; 0 = no limit
+  const Buyer({this.name = '', this.address = '', this.contact = '', this.ntn = '', this.cnic = '', this.creditLimit = 0});
 }
 
 final Map<String, Buyer?> _buyers = {};
+DateTime _buyersSince = DateTime(0);
 
 /// The shop called [name] in the customers list, if it's there.
 Future<Buyer?> loadBuyer(String name) async {
   final key = name.trim().toLowerCase();
   if (key.isEmpty) return null;
+  // Kept for a few minutes (printing many invoices at once), so a new credit limit or phone shows.
+  if (DateTime.now().difference(_buyersSince) > const Duration(minutes: 5)) {
+    _buyers.clear();
+    _buyersSince = DateTime.now();
+  }
   if (_buyers.containsKey(key)) return _buyers[key];
   try {
     final snap = await companyCol('customers').where('name', isEqualTo: name.trim()).limit(1).get();
     final m = snap.docs.isEmpty ? null : snap.docs.first.data();
     String s(String k) => (m?[k] ?? '').toString().trim();
-    _buyers[key] = m == null ? null : Buyer(name: s('name'), address: s('address'), contact: s('contact'), ntn: s('ntn'), cnic: s('cnic'));
+    _buyers[key] = m == null ? null : Buyer(name: s('name'), address: s('address'), contact: s('contact'), ntn: s('ntn'), cnic: s('cnic'), creditLimit: _n(m['creditLimit']));
   } catch (_) {
     _buyers[key] = null; // e.g. no access: print without the shop's details
   }
@@ -48,10 +55,106 @@ String _q(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStrin
 String _pct(double v) => '${_q(v)}%';
 
 const _navy = PdfColor.fromInt(0xFF1F3A5F);
-const _brass = PdfColor.fromInt(0xFFB7862C);
 const _muted = PdfColor.fromInt(0xFF6B7280);
 const _line = PdfColor.fromInt(0xFFE2E5EA);
-const _soft = PdfColor.fromInt(0xFFEDF2F8);
+
+/// "17-10-2026" as "Sat, 17-10-2026"; anything else as it is.
+String dayWithWeekday(String date) {
+  final p = date.trim().split('-').map(int.tryParse).toList();
+  if (p.length != 3 || p.contains(null) || p[2]! < 1000) return date;
+  final d = DateTime(p[2]!, p[1]!, p[0]!);
+  if (d.month != p[1] || d.day != p[0]) return date;
+  return '${DateFormat('EEE').format(d)}, ${date.trim()}';
+}
+
+/// The top of every printed invoice, as A.N Agency's printed bills look: the company in the
+/// middle, then the customer's details on the left and the invoice's on the right.
+pw.Widget invoiceHeader(
+  Map invoice, {
+  required CompanyProfile profile,
+  Buyer? buyer,
+  String booker = '',
+  String area = '',
+  String title = 'SALES INVOICE',
+}) {
+  final plain = pw.Font.times(), bold = pw.Font.timesBold();
+  final center = pw.TextStyle(font: plain, fontSize: 10.5);
+  pw.Widget heading(String t) => pw.Padding(
+        padding: const pw.EdgeInsets.only(bottom: 3),
+        child: pw.Text(t, style: pw.TextStyle(font: pw.Font.timesBoldItalic(), fontSize: 11.5, decoration: pw.TextDecoration.underline)),
+      );
+  pw.Widget row(String k, String v, double labelWidth) => pw.Padding(
+        padding: const pw.EdgeInsets.only(left: 14, bottom: 2),
+        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.SizedBox(width: labelWidth, child: pw.Text('$k:', style: pw.TextStyle(font: plain, fontSize: 11))),
+          pw.Expanded(child: pw.Text(v.trim(), style: pw.TextStyle(font: bold, fontSize: 11))),
+        ]),
+      );
+
+  final address = (buyer?.address ?? '').trim();
+  final where = [
+    if (address.isNotEmpty) address,
+    if (area.trim().isNotEmpty && !address.toLowerCase().contains(area.trim().toLowerCase())) area.trim(),
+  ].join(', ');
+  final limit = buyer?.creditLimit ?? 0;
+  final taxNumbers = [
+    if (profile.ntn.isNotEmpty) 'NTN: ${profile.ntn}',
+    if (profile.strn.isNotEmpty) 'STRN: ${profile.strn}',
+  ].join('   ');
+
+  return pw.Container(
+    decoration: pw.BoxDecoration(border: pw.Border.all(width: .8)),
+    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      pw.Padding(
+        padding: const pw.EdgeInsets.fromLTRB(10, 5, 10, 4),
+        child: pw.Column(children: [
+          pw.Text(title, style: pw.TextStyle(font: plain, fontSize: 10.5, decoration: pw.TextDecoration.underline)),
+          pw.SizedBox(height: 3),
+          pw.FittedBox(
+            fit: pw.BoxFit.scaleDown,
+            // room for the slant of the last letter, which would be cut off
+            child: pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 6),
+              child: pw.Text(profile.name.toUpperCase(),
+                style: pw.TextStyle(font: pw.Font.helveticaBoldOblique(), fontSize: 30, letterSpacing: .5, renderingMode: PdfTextRenderingMode.fillAndStroke)),
+            ),
+          ),
+          pw.SizedBox(height: 3),
+          if (profile.address.isNotEmpty) pw.Text(profile.address, style: center, textAlign: pw.TextAlign.center),
+          if (profile.phone.isNotEmpty) pw.Text('CELL: ${profile.phone}', style: center),
+          if (profile.email.isNotEmpty) pw.Text(profile.email, style: center),
+          if (taxNumbers.isNotEmpty) pw.Text(taxNumbers, style: center),
+        ]),
+      ),
+      pw.Container(height: .8, color: PdfColors.black),
+      pw.Padding(
+        padding: const pw.EdgeInsets.fromLTRB(4, 5, 4, 5),
+        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Expanded(
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              heading('Customer Details:'),
+              row('Customer Name', '${invoice['customer'] ?? ''}'.toUpperCase(), 92),
+              row('Customer Contact', buyer?.contact ?? '', 92),
+              row('Customer Address', where.toUpperCase(), 92),
+              row('Customer CNIC', buyer?.cnic ?? '', 92),
+              row('Customer NTN', buyer?.ntn ?? '', 92),
+            ]),
+          ),
+          pw.SizedBox(width: 10),
+          pw.Expanded(
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              heading('Invoice Details:'),
+              row('Invoice Number', '${invoice['invoiceNumber'] ?? ''}', 86),
+              row('Invoice Date', dayWithWeekday('${invoice['salesDate'] ?? ''}'), 86),
+              row('Booker Name', booker.contains('@') ? booker : booker.toUpperCase(), 86),
+              row('Credit Limit', limit > 0 ? 'Rs ${NumberFormat('#,##0').format(limit)}' : 'N/A', 86),
+            ]),
+          ),
+        ]),
+      ),
+    ]),
+  );
+}
 
 /// One invoice as pages. [booker]: who booked it (name or email).
 pw.MultiPage invoicePdfPage(Map invoice, {required CompanyProfile profile, Buyer? buyer, String booker = '', String area = ''}) {
@@ -63,22 +166,9 @@ pw.MultiPage invoicePdfPage(Map invoice, {required CompanyProfile profile, Buyer
   final discount = goods - net;
   final hasReturns = items.any((it) => _n(it['returnQty']) > 0);
   final mixedRates = tax != null && items.any((it) => lineRate(it, tax.rate) != tax.rate);
-  final title = tax != null ? 'SALES TAX INVOICE' : 'INVOICE';
-  final shopArea = area.isNotEmpty ? area : '${invoice['area'] ?? ''}';
 
   pw.Widget small(String t, {PdfColor color = _muted, pw.FontWeight? weight}) =>
       pw.Text(t, style: pw.TextStyle(fontSize: 8.5, color: color, fontWeight: weight));
-  pw.Widget kv(String k, String v) => v.trim().isEmpty
-      ? pw.SizedBox()
-      : pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 1.5),
-          child: pw.RichText(
-            text: pw.TextSpan(children: [
-              pw.TextSpan(text: '$k  ', style: const pw.TextStyle(fontSize: 8.5, color: _muted)),
-              pw.TextSpan(text: v, style: const pw.TextStyle(fontSize: 9)),
-            ]),
-          ),
-        );
   pw.Widget totalRow(String k, String v, {bool strong = false, PdfColor? color}) => pw.Padding(
         padding: const pw.EdgeInsets.symmetric(vertical: 2),
         child: pw.Row(children: [
@@ -112,54 +202,13 @@ pw.MultiPage invoicePdfPage(Map invoice, {required CompanyProfile profile, Buyer
       small('Page ${c.pageNumber} of ${c.pagesCount}'),
     ]),
     build: (c) => [
-      // ---- header: the company, and the invoice
-      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Expanded(
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text(profile.name, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: _navy)),
-            pw.SizedBox(height: 3),
-            if (profile.address.isNotEmpty) small(profile.address),
-            if (profile.phone.isNotEmpty || profile.email.isNotEmpty)
-              small([profile.phone, profile.email].where((s) => s.isNotEmpty).join('  ·  ')),
-            if (profile.ntn.isNotEmpty || profile.strn.isNotEmpty)
-              small([if (profile.ntn.isNotEmpty) 'NTN ${profile.ntn}', if (profile.strn.isNotEmpty) 'STRN ${profile.strn}'].join('  ·  '),
-                  color: PdfColors.black),
-          ]),
-        ),
-        pw.SizedBox(width: 16),
-        pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          pw.Text(title, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: _brass, letterSpacing: 1)),
-          pw.SizedBox(height: 6),
-          pw.Text('No. ${invoice['invoiceNumber'] ?? '-'}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-          small('Date ${invoice['salesDate'] ?? '-'}', color: PdfColors.black),
-          if (booker.isNotEmpty) small('Booked by $booker'),
-        ]),
-      ]),
-      pw.SizedBox(height: 10),
-      pw.Container(height: 2, color: _navy),
-      pw.SizedBox(height: 10),
-
-      // ---- the shop
-      pw.Container(
-        width: double.infinity,
-        padding: const pw.EdgeInsets.all(9),
-        decoration: pw.BoxDecoration(color: _soft, borderRadius: pw.BorderRadius.circular(4)),
-        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Expanded(
-            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-              small('BILL TO', weight: pw.FontWeight.bold),
-              pw.SizedBox(height: 2),
-              pw.Text('${invoice['customer'] ?? '-'}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-              if ((buyer?.address ?? '').isNotEmpty) small(buyer!.address, color: PdfColors.black),
-            ]),
-          ),
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            kv('Area', shopArea),
-            kv('Contact', buyer?.contact ?? ''),
-            kv('NTN', buyer?.ntn ?? ''),
-            if ((buyer?.ntn ?? '').isEmpty) kv('CNIC', buyer?.cnic ?? ''),
-          ]),
-        ]),
+      invoiceHeader(
+        invoice,
+        profile: profile,
+        buyer: buyer,
+        booker: booker,
+        area: area.isNotEmpty ? area : '${invoice['area'] ?? ''}',
+        title: tax != null ? 'SALES TAX INVOICE' : 'SALES INVOICE',
       ),
       pw.SizedBox(height: 12),
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:an_agency/ui/app_theme.dart';
-import 'account/account.dart';
+import 'crm/crm_data.dart' show currentBookerName;
+import 'invoices/invoice_pdf.dart';
 import 'report_areas.dart';
 import 'print_preview.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -58,42 +59,19 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
   Future<void> _printInvoice() async {
     final pdf = pw.Document();
     final area = await invoiceAreaOf(widget.invoiceData);
+    final (profile, buyer) = await invoicePrintDetails(widget.invoiceData);
+    var booker = '${widget.invoiceData['userEmail'] ?? ''}';
+    try {
+      final name = await currentBookerName(); // this list shows the booker's own invoices
+      if (name.isNotEmpty) booker = name;
+    } catch (_) {} // no signal: print the email
 
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
         build: (context) => [
-          pw.Header(
-            level: 0,
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text(Account.companyName.toUpperCase(), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 24)),
-                pw.Text("INVOICE REPORT", style: pw.TextStyle(fontSize: 18, color: PdfColors.grey700)),
-              ],
-            ),
-          ),
-          pw.SizedBox(height: 20),
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text("Customer: ${widget.invoiceData['customer']}", style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text("Area: $area"),
-                ],
-              ),
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Text("Invoice #: ${widget.invoiceData['invoiceNumber']}"),
-                  pw.Text("Date: ${widget.invoiceData['salesDate']}"),
-                ],
-              ),
-            ],
-          ),
+          invoiceHeader(widget.invoiceData, profile: profile, buyer: buyer, booker: booker, area: area),
           pw.SizedBox(height: 20),
 
           // Items Table
