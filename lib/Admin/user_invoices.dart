@@ -645,7 +645,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   /// One invoice for printing: the shared layout (lib/invoices/invoice_pdf.dart).
   Future<pw.Page> _invoicePage(Map<String, dynamic> data) async {
-    final (profile, buyer) = await invoicePrintDetails(data);
+    final (profile, buyer) = await invoicePrintDetails(data, booker: _bookerOf(data));
     return invoicePdfPage(data, profile: profile, buyer: buyer, booker: _bookerOf(data), area: (data['area'] ?? '').toString());
   }
 

@@ -640,7 +640,8 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       'grandTotal': _grandTotal,
       if (_taxOn) ..._profile.taxFieldsFor(items, _net),
     };
-    final buyer = await loadBuyer(selectedCustomer ?? '');
+    final buyer = await loadBuyer(selectedCustomer ?? '',
+        userId: FirebaseAuth.instance.currentUser?.uid ?? '', booker: username, area: _invoiceArea);
     if (!mounted) return;
     await showPrintPreview(
       context,

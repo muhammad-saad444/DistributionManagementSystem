@@ -59,12 +59,12 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
   Future<void> _printInvoice() async {
     final pdf = pw.Document();
     final area = await invoiceAreaOf(widget.invoiceData);
-    final (profile, buyer) = await invoicePrintDetails(widget.invoiceData);
     var booker = '${widget.invoiceData['userEmail'] ?? ''}';
     try {
       final name = await currentBookerName(); // this list shows the booker's own invoices
       if (name.isNotEmpty) booker = name;
     } catch (_) {} // no signal: print the email
+    final (profile, buyer) = await invoicePrintDetails(widget.invoiceData, booker: booker);
 
     pdf.addPage(
       pw.MultiPage(

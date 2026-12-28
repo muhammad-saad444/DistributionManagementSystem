@@ -36,7 +36,46 @@ void main() {
     expect(dayWithWeekday(''), '');
   });
 
+  group('the shop on the invoice', () {
+    Map<String, dynamic> shop(String uid, String area, {String contact = '0', String cnic = '00000-0000000-0', String salesman = ''}) =>
+        {'name': 'Bismillah ', 'salesmanUid': uid, 'salesman': salesman, 'area': area, 'contact': contact, 'cnic': cnic, 'ntn': 'ooo'};
+
+    test('its phone and CNIC are found', () {
+      final b = pickBuyer([shop('a', 'X', contact: ' 03001234567', cnic: '42101-1234567-1')])!;
+      expect((b.contact, b.cnic, b.ntn), ('03001234567', '42101-1234567-1', ''));
+    });
+
+    test('fillers are not printed', () {
+      for (final f in ['0', 'no', 'ooooooooooo', '00000000000', '']) {
+        expect(pickBuyer([shop('a', 'X', contact: f)])!.contact, '');
+      }
+      expect(pickBuyer([shop('a', 'X')])!.cnic, '');
+    });
+
+    test('of shops with the same name, the booker\'s own and then the area\'s', () {
+      final shops = [
+        shop('a', 'X', contact: '03001111112'),
+        shop('b', 'X', contact: '03002222223'),
+        shop('b', 'Y', contact: '03003333334'),
+        shop('', 'Z', contact: '03004444445', salesman: 'Noor '),
+      ];
+      expect(pickBuyer(shops, userId: 'a', area: 'Y')!.contact, '03001111112');
+      expect(pickBuyer(shops, userId: 'b', area: 'y ')!.contact, '03003333334');
+      expect(pickBuyer(shops, userId: 'c', booker: 'NOOR')!.contact, '03004444445');
+      expect(pickBuyer(shops, userId: 'b')!.contact, '', reason: 'unsure which shop');
+    });
+
+    test('the same shop saved twice, once without a phone', () {
+      expect(pickBuyer([shop('a', 'X'), shop('a', 'X', contact: '03001111112')], userId: 'a')!.contact, '03001111112');
+    });
+
+    test('no such shop', () => expect(pickBuyer([]), isNull));
+  });
+
   test('prints with only a shop name and area', () => prints('plain', invoice, profile));
+
+  test('prints the shop\'s contact and CNIC',
+      () => prints('contact', invoice, profile, buyer: const Buyer(contact: '0300 1234567', cnic: '42101-1234567-1')));
 
   test('prints with nothing filled in', () => prints('empty', {'items': []}, const CompanyProfile(legalName: 'X'), booker: '', area: ''));
 

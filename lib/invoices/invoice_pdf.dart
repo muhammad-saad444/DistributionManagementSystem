@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:intl/intl.dart';
 
 import '../account/account.dart';
+import '../khata.dart' show shopNameSpellings;
 import 'company_profile.dart';
 import 'invoice_tax.dart';
 import '../inventory/packs.dart';
@@ -21,33 +22,74 @@ class Buyer {
   const Buyer({this.name = '', this.address = '', this.contact = '', this.ntn = '', this.cnic = '', this.creditLimit = 0});
 }
 
-final Map<String, Buyer?> _buyers = {};
-DateTime _buyersSince = DateTime(0);
-
-/// The shop called [name] in the customers list, if it's there.
-Future<Buyer?> loadBuyer(String name) async {
-  final key = name.trim().toLowerCase();
-  if (key.isEmpty) return null;
-  // Kept for a few minutes (printing many invoices at once), so a new credit limit or phone shows.
-  if (DateTime.now().difference(_buyersSince) > const Duration(minutes: 5)) {
-    _buyers.clear();
-    _buyersSince = DateTime.now();
-  }
-  if (_buyers.containsKey(key)) return _buyers[key];
-  try {
-    final snap = await companyCol('customers').where('name', isEqualTo: name.trim()).limit(1).get();
-    final m = snap.docs.isEmpty ? null : snap.docs.first.data();
-    String s(String k) => (m?[k] ?? '').toString().trim();
-    _buyers[key] = m == null ? null : Buyer(name: s('name'), address: s('address'), contact: s('contact'), ntn: s('ntn'), cnic: s('cnic'), creditLimit: _n(m['creditLimit']));
-  } catch (_) {
-    _buyers[key] = null; // e.g. no access: print without the shop's details
-  }
-  return _buyers[key];
+/// [v] when it's a real number of at least [digits] digits. The shop form insists on a phone, CNIC
+/// and NTN, so many shops were saved with fillers ("0", "ooo", "no", "00000-0000000-0").
+String _realNumber(dynamic v, int digits) {
+  final t = '${v ?? ''}'.trim();
+  final d = t.replaceAll(RegExp(r'\D'), '');
+  return d.length >= digits && d.split('').toSet().length > 1 ? t : '';
 }
 
-/// Everything an invoice needs printed, read once.
-Future<(CompanyProfile, Buyer?)> invoicePrintDetails(Map invoice) async =>
-    (await loadCompanyProfile(), await loadBuyer('${invoice['customer'] ?? ''}'));
+String _same(dynamic v) => '${v ?? ''}'.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+
+/// The shop an invoice was made for, from [shops] with its name. Several shops can share a name:
+/// the booker's own ([userId] or [booker]) come first, then those in the invoice's [area]. A
+/// detail they still differ on is left out, so one shop's CNIC is never printed for another.
+Buyer? pickBuyer(List<Map<String, dynamic>> shops, {String userId = '', String booker = '', String area = ''}) {
+  if (shops.isEmpty) return null;
+  var left = shops;
+  void prefer(bool Function(Map<String, dynamic>) test) {
+    final some = left.where(test).toList();
+    if (some.isNotEmpty) left = some;
+  }
+
+  prefer((m) => (userId.isNotEmpty && m['salesmanUid'] == userId) || (booker.trim().isNotEmpty && _same(m['salesman']) == _same(booker)));
+  if (area.trim().isNotEmpty) prefer((m) => _same(m['area']) == _same(area));
+
+  String agreed(String Function(Map<String, dynamic>) value) {
+    final found = {for (final m in left) value(m)}..remove('');
+    return found.length == 1 ? found.first : '';
+  }
+
+  return Buyer(
+    name: '${left.first['name'] ?? ''}'.trim(),
+    address: agreed((m) => '${m['address'] ?? ''}'.trim()),
+    contact: agreed((m) => _realNumber(m['contact'], 7)),
+    ntn: agreed((m) => _realNumber(m['ntn'], 5)),
+    cnic: agreed((m) => _realNumber(m['cnic'], 13)),
+    creditLimit: _n(agreed((m) => _n(m['creditLimit']) > 0 ? '${m['creditLimit']}' : '')),
+  );
+}
+
+final Map<String, List<Map<String, dynamic>>> _shops = {}; // by name
+DateTime _shopsSince = DateTime(0);
+
+/// The shop called [name] in the customers list, if it's there (see [pickBuyer]).
+Future<Buyer?> loadBuyer(String name, {String userId = '', String booker = '', String area = ''}) async {
+  final key = name.trim();
+  if (key.isEmpty) return null;
+  // Kept for a few minutes (printing many invoices at once), so a new credit limit or phone shows.
+  if (DateTime.now().difference(_shopsSince) > const Duration(minutes: 5)) {
+    _shops.clear();
+    _shopsSince = DateTime.now();
+  }
+  try {
+    // Most shops were saved with a space after their name.
+    final shops = _shops[key] ??= [
+      for (final d in (await companyCol('customers').where('name', whereIn: shopNameSpellings(key)).get()).docs) d.data(),
+    ];
+    return pickBuyer(shops, userId: userId, booker: booker, area: area);
+  } catch (_) {
+    return null; // e.g. no access: print without the shop's details
+  }
+}
+
+/// Everything an invoice needs printed, read once. [booker]: who booked it, by name.
+Future<(CompanyProfile, Buyer?)> invoicePrintDetails(Map invoice, {String booker = ''}) async => (
+      await loadCompanyProfile(),
+      await loadBuyer('${invoice['customer'] ?? ''}',
+          userId: '${invoice['userId'] ?? ''}', booker: booker, area: '${invoice['area'] ?? ''}'),
+    );
 
 double _n(dynamic v) => (num.tryParse('${v ?? 0}') ?? 0).toDouble();
 final _money = NumberFormat('#,##0.00');

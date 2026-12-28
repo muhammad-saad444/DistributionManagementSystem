@@ -146,8 +146,8 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
 
     final newCustomer = {
       'code': _codeController.text,
-      'name': _nameController.text,
-      'contact': _contactController.text,
+      'name': _nameController.text.trim(), // a stray space hid the shop's details from its invoices
+      'contact': _contactController.text.trim(),
       'cnic': _cnicController.text,
       'ntn': _ntnController.text,
       'address': _addressController.text,

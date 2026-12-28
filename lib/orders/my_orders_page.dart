@@ -90,7 +90,7 @@ class _MySalesOrdersPageState extends State<MySalesOrdersPage> {
         return;
       }
       final area = await invoiceAreaOf(invoice);
-      final (profile, buyer) = await invoicePrintDetails(invoice);
+      final (profile, buyer) = await invoicePrintDetails(invoice, booker: o.bookerName);
       if (!mounted) return;
       final number = '${invoice['invoiceNumber'] ?? o.invoiceNumber}';
       final booker = o.bookerName.isNotEmpty ? o.bookerName : '${invoice['userEmail'] ?? ''}';
