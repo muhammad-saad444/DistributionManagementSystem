@@ -13,6 +13,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../account/account.dart';
 import '../audit/audit.dart';
 import '../inventory/packs.dart';
+import '../khata_revision.dart';
 import '../returns/returns_data.dart';
 
 enum TripStatus { loading, out, settled }
@@ -290,6 +291,7 @@ Future<void> settleTrip(Trip t, List<InvoiceSettlement> results) async {
   }
   batch.update(companyCol('dispatches').doc(t.id), {'status': TripStatus.settled.name, 'settledAt': FieldValue.serverTimestamp()});
   await batch.commit();
+  khataChanged();
   final s = TripSummary.of(results);
   await logAudit(
     area: AuditArea.trip,

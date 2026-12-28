@@ -14,6 +14,7 @@ import 'package:intl/intl.dart';
 
 import '../account/account.dart';
 import '../audit/audit.dart';
+import '../khata_revision.dart';
 
 enum ChequeStatus { inHand, deposited, cleared, bounced, returned }
 
@@ -207,6 +208,7 @@ Future<void> clearCheque(Cheque c, DateTime day) async {
     'khataEntryId': entry.id,
   });
   await batch.commit();
+  khataChanged();
   await _log(c, AuditAction.edit, 'Cleared ${_fmt.format(day)}');
 }
 
@@ -235,6 +237,7 @@ Future<void> bounceCheque(Cheque c, DateTime day, {required String reason, doubl
     });
   }
   await batch.commit();
+  khataChanged();
   await _log(c, AuditAction.edit, 'Bounced ${_fmt.format(day)}${charge > 0 ? ', charge ${charge.round()}' : ''}', reason: reason);
 }
 

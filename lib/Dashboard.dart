@@ -7,7 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'account/account.dart';
-import 'crm/crm_data.dart' show currentBookerName;
+import 'booker_shops.dart';
+import 'khata_revision.dart';
 import 'DSR_menu.dart';
 import 'Load_sheet_menu.dart';
 import 'invoice_menu.dart';
@@ -68,20 +69,35 @@ DateTime? _salesDate(Map<String, dynamic> m) {
   return c is Timestamp ? c.toDate() : null;
 }
 
-/// The signed-in booker's own invoices (in their company) and shops.
-/// [cached]: from what this device saved last time (instant); throws when nothing is saved yet.
-Future<(List<_Order>, int)> _loadMine({bool cached = false}) async {
-  final uid = FirebaseAuth.instance.currentUser?.uid;
-  if (uid == null) return (<_Order>[], 0);
+/// The first day the home screen's figures need: the start of the month, or 7 days back for the
+/// chart. Invoices are found by when they were booked, and one can be dated for a later day, so
+/// it goes back 10 days further.
+DateTime homeFiguresFrom(DateTime now) {
+  final month = DateTime(now.year, now.month);
+  final week = DateTime(now.year, now.month, now.day - 6);
+  final first = week.isBefore(month) ? week : month;
+  return DateTime(first.year, first.month, first.day - 10);
+}
+
+Query<Map<String, dynamic>> _myInvoices(String uid) =>
+    companyCol('invoices').where('userId', isEqualTo: uid).orderBy('createdAt', descending: true);
+
+/// The signed-in booker's recent invoices: all the home screen shows, instead of every invoice
+/// they ever booked (over a thousand for a busy booker, downloaded again on every open).
+/// [cached]: from what this device saved last time; throws when nothing is saved yet.
+Future<List<_Order>> _loadRecent(String uid, {bool cached = false}) async {
   final opts = GetOptions(source: cached ? Source.cache : Source.serverAndCache);
-  final name = cached ? (Account.user?.name ?? '').trim() : await currentBookerName();
-  final results = await Future.wait([
-    companyCol('invoices').where('userId', isEqualTo: uid).get(opts),
-    if (name.isNotEmpty) companyCol('customers').where('salesman', isEqualTo: name).get(opts),
-  ]);
-  if (cached && results[0].docs.isEmpty) throw StateError('nothing saved yet');
+  final from = Timestamp.fromDate(homeFiguresFrom(DateTime.now()));
+  var docs = (await _myInvoices(uid).where('createdAt', isGreaterThanOrEqualTo: from).get(opts)).docs;
+  // A quiet month: still show the last five orders.
+  if (docs.length < 5) docs = (await _myInvoices(uid).limit(5).get(opts)).docs;
+  if (cached && docs.isEmpty) throw StateError('nothing saved yet');
+  return _ordersFrom(docs);
+}
+
+List<_Order> _ordersFrom(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
   final orders = <_Order>[];
-  for (final d in results[0].docs) {
+  for (final d in docs) {
     final m = d.data();
     final date = _salesDate(m);
     if (date == null) continue;
@@ -96,9 +112,11 @@ Future<(List<_Order>, int)> _loadMine({bool cached = false}) async {
         _num(m['grandTotal'] ?? m['total']), units));
   }
   orders.sort((a, b) => b.date.compareTo(a.date));
-  final shops = results.length > 1 ? results[1].docs.length : 0;
-  return (orders, shops);
+  return orders;
 }
+
+// The home screen's figures, kept for the app session: switching tabs shows them at once.
+({String uid, List<_Order> orders, DateTime at, int revision})? _keptRecent;
 
 class DashboardScreen extends StatefulWidget {
   @override
@@ -108,32 +126,62 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
   List<_Order>? _orders;
-  int _shops = 0;
+  int? _shops; // null until known
   Object? _error;
 
   @override
   void initState() {
     super.initState();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final kept = _keptRecent;
+    if (kept != null && kept.uid == uid) {
+      _orders = kept.orders;
+      _shops = keptBookerShops(uid!)?.docs.length;
+      // Read moments ago and nothing booked since: nothing to fetch.
+      if (_shops != null && kept.revision == khataRevision && DateTime.now().difference(kept.at) < const Duration(minutes: 2)) return;
+    }
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _error = null);
-    if (_orders == null) {
-      try {
-        final (orders, shops) = await _loadMine(cached: true);
-        if (mounted && _orders == null) setState(() { _orders = orders; _shops = shops; });
-      } catch (_) {
-        // Nothing saved on this device yet: wait for the server.
-      }
+  /// The booker's shop count, from the list the order screen uses too (so it's ready there).
+  Future<void> _loadShops(String uid) async {
+    void show(BookerShops s) {
+      if (mounted) setState(() => _shops = s.docs.length);
+    }
+
+    final kept = keptBookerShops(uid);
+    if (kept != null) {
+      show(kept);
+      if (kept.fresh) return;
     }
     try {
-      final (orders, shops) = await _loadMine();
-      if (!mounted) return;
-      setState(() {
-        _orders = orders;
-        _shops = shops;
-      });
+      show(await readBookerShops(uid, source: Source.serverAndCache, knownName: kept?.username ?? ''));
+    } catch (e) {
+      debugPrint('Shop count: $e');
+    }
+  }
+
+  Future<void> _load() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid ??
+        (await FirebaseAuth.instance.authStateChanges().first)?.uid;
+    if (!mounted) return;
+    if (uid == null) return setState(() => _orders = []);
+    setState(() => _error = null);
+    final revision = khataRevision;
+    // This phone's copy and the server at the same time; whichever is newer stays.
+    var fromServer = false;
+    if (_orders == null) {
+      _loadRecent(uid, cached: true).then((orders) {
+        if (mounted && !fromServer) setState(() => _orders = orders);
+      }, onError: (Object _) {}); // nothing saved on this device yet
+    }
+    try {
+      final orders = await _loadRecent(uid);
+      fromServer = true;
+      _keptRecent = (uid: uid, orders: orders, at: DateTime.now(), revision: revision);
+      if (mounted) setState(() => _orders = orders);
+      // After the figures, so the longer shop list doesn't hold them up.
+      await _loadShops(uid);
     } catch (e) {
       debugPrint('Booker dashboard failed: $e');
       if (mounted) setState(() => _error = e);
@@ -142,7 +190,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_buildDashboardBody(), _buildMyOrders(), AdminSettingsScreen()];
+    final pages = [_buildDashboardBody(), const _MyOrders(), AdminSettingsScreen()];
     return Scaffold(
       backgroundColor: _Tokens.bg,
       appBar: AppBar(
@@ -347,7 +395,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       },
       {
         'title': 'My shops',
-        'value': '$_shops',
+        'value': _shops == null ? '…' : '$_shops',
         'icon': Icons.storefront_outlined,
         'color': _Tokens.navyDark,
         'bg': _Tokens.navySlateBg,
@@ -639,7 +687,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _orderTile(_Order o) {
+}
+
+/// One order in a list.
+Widget _orderTile(_Order o) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -668,21 +719,103 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  /// Every order the booker has booked, newest first.
-  Widget _buildMyOrders() {
-    return _withOrders((orders) => RefreshIndicator(
-          onRefresh: _load,
-          child: orders.isEmpty
-              ? ListView(children: [const SizedBox(height: 80), _empty('No orders yet. Book one from Book Order.')])
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Text('${orders.length} orders  ·  Rs. ${_rs.format(orders.fold<num>(0, (s, o) => s + o.total))}',
-                        style: _Tokens.body(color: _Tokens.textSecondary)),
-                    const SizedBox(height: 10),
-                    for (final o in orders) _orderTile(o),
-                  ],
-                ),
-        ));
+/// Every order the booker has booked, newest first, 50 at a time.
+class _MyOrders extends StatefulWidget {
+  const _MyOrders();
+
+  @override
+  State<_MyOrders> createState() => _MyOrdersState();
+}
+
+class _MyOrdersState extends State<_MyOrders> {
+  static const _page = 50;
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _docs = [];
+  List<_Order>? _orders;
+  int? _total;
+  bool _more = false, _loading = false, _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load({bool older = false}) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || _loading) return;
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      var q = _myInvoices(uid).limit(_page);
+      if (older && _docs.isNotEmpty) q = q.startAfterDocument(_docs.last);
+      final docs = (await q.get()).docs;
+      if (!mounted) return;
+      setState(() {
+        _docs = older ? [..._docs, ...docs] : docs;
+        _orders = _ordersFrom(_docs);
+        _more = docs.length == _page;
+      });
+      if (!older) {
+        // Just the number, without downloading the orders.
+        companyCol('invoices').where('userId', isEqualTo: uid).count().get().then((c) {
+          if (mounted) setState(() => _total = c.count);
+        }, onError: (Object e) => debugPrint('Order count: $e'));
+      }
+    } catch (e) {
+      debugPrint('My orders: $e');
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orders = _orders;
+    if (orders == null) {
+      return Center(
+        child: _failed
+            ? Column(mainAxisSize: MainAxisSize.min, children: [
+                Text("Couldn't load your orders.", style: _Tokens.body(color: _Tokens.textSecondary)),
+                TextButton(onPressed: _load, child: Text('Try again', style: _Tokens.body(color: _Tokens.navySlate))),
+              ])
+            : const CircularProgressIndicator(color: _Tokens.navySlate),
+      );
+    }
+    final shown = 'Rs. ${_rs.format(orders.fold<num>(0, (s, o) => s + o.total))}';
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        itemCount: orders.length + 2,
+        itemBuilder: (context, i) {
+          if (i == 0) {
+            return Padding(
+              padding: EdgeInsets.only(top: orders.isEmpty ? 64 : 0, bottom: 10),
+              child: Text(
+                orders.isEmpty
+                    ? 'No orders yet. Book one from Book Order.'
+                    : _more
+                        ? 'Latest ${orders.length}${_total == null ? '' : ' of $_total'} orders  ·  $shown'
+                        : '${orders.length} orders  ·  $shown',
+                textAlign: orders.isEmpty ? TextAlign.center : TextAlign.start,
+                style: _Tokens.body(color: _Tokens.textSecondary),
+              ),
+            );
+          }
+          if (i <= orders.length) return _orderTile(orders[i - 1]);
+          if (!_more) return const SizedBox.shrink();
+          return Center(
+            child: TextButton(
+              onPressed: _loading ? null : () => _load(older: true),
+              child: Text(_loading ? 'Loading…' : (_failed ? "Couldn't load. Try again" : 'Show older orders')),
+            ),
+          );
+        },
+      ),
+    );
   }
 }

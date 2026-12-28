@@ -12,6 +12,7 @@ import 'inventory/schemes.dart';
 import 'inventory/packs.dart';
 import 'credit_limits.dart';
 import 'khata.dart' show KhataBook, loadShopKhata;
+import 'khata_revision.dart';
 import 'ui/fast_firestore.dart';
 import 'orders/orders_data.dart';
 import 'orders/my_orders_page.dart';
@@ -354,6 +355,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       _perCarton.clear();
       // Drop any rows added for the previous invoice, then clear the rest.
       while (tableControllers.length > _initialRowCount) {
+        _builtRows.remove(tableControllers.last[0]);
         for (var controller in tableControllers.removeLast()) {
           controller.dispose();
         }
@@ -550,6 +552,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
   /// khata and the stock have changed).
   void _afterSave(bool reachedServer) {
     _showSnack(reachedServer ? "Invoice saved successfully" : "Invoice saved on this phone. It will sync when the signal allows.");
+    khataChanged(); // the Khata and Customers tabs read their figures again
     _shopBook = null;
     _shopBookFor = null;
     _warmSaveChecks();
@@ -891,12 +894,12 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
   static const double _baseHeight = 900.0;
 
   double _scaleW(BuildContext context) {
-    final w = MediaQuery.of(context).size.width;
+    final w = MediaQuery.sizeOf(context).width;
     return (w / _baseWidth).clamp(0.75, 1.2);
   }
 
   double _scaleH(BuildContext context) {
-    final h = MediaQuery.of(context).size.height;
+    final h = MediaQuery.sizeOf(context).height;
     return (h / _baseHeight).clamp(0.75, 1.2);
   }
 
@@ -938,7 +941,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final screen = MediaQuery.of(context).size;
+    final screen = MediaQuery.sizeOf(context); // only its size: not every step of the keyboard opening
     final sw = _scaleW(context);
     final sh = _scaleH(context);
 
@@ -1154,22 +1157,8 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
                                     ))
                                         .toList(),
                                   ),
-                                  ...List.generate(tableControllers.length, (rowIndex) {
-                                    return Row(
-                                      children: List.generate(headers.length, (colIndex) {
-                                        return _tableCell(
-                                          "",
-                                          rowIndex: rowIndex,
-                                          controller: tableControllers[rowIndex][colIndex],
-                                          colIndex: colIndex,
-                                          width: cellWidth,
-                                          height: cellHeight,
-                                          pad: cellPad,
-                                          fontSize: 14 * sw,
-                                        );
-                                      }),
-                                    );
-                                  }),
+                                  for (var i = 0; i < tableControllers.length; i++)
+                                    _tableRow(i, width: cellWidth, height: cellHeight, pad: cellPad, fontSize: 14 * sw),
                                 ],
                               ),
                             ),
@@ -1456,6 +1445,46 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
           borderSide: const BorderSide(color: AppColors.navy, width: 1.4),
         ),
       );
+
+  // The table's rows as last built, by the row's product box, with what each was built from.
+  final Map<TextEditingController, (Object, Widget)> _builtRows = {};
+
+  /// One line of the table. A line is six text boxes, the slowest thing on this screen to build, and
+  /// the form is redrawn on every digit typed and each time something loads. So a line keeps the
+  /// widget it was last built as until something it shows changes. (The boxes follow their own
+  /// controllers; what is read while building has to be in the key.)
+  Widget _tableRow(int row, {required double width, required double height, required EdgeInsets pad, required double fontSize}) {
+    final cells = tableControllers[row];
+    final key = (
+      row,
+      width,
+      height,
+      fontSize,
+      cells[0].text, // the product search box copies it when built
+      _schemeOf(row)?.label,
+      _cartonOf(row),
+      _cartonOf(row) > 1 ? cells[3].text : '', // shown as cartons + pieces
+    );
+    final built = _builtRows[cells[0]];
+    if (built != null && built.$1 == key) return built.$2;
+    final widget = Row(
+      children: [
+        for (var col = 0; col < headers.length; col++)
+          _tableCell(
+            "",
+            rowIndex: row,
+            controller: cells[col],
+            colIndex: col,
+            width: width,
+            height: height,
+            pad: pad,
+            fontSize: fontSize,
+          ),
+      ],
+    );
+    _builtRows[cells[0]] = (key, widget);
+    return widget;
+  }
 
   Widget _tableCell(
       String value, {

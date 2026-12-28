@@ -106,7 +106,7 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (!crmBookIsFresh(widget.userId)) _load();
   }
 
   @override
@@ -115,13 +115,13 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool fresh = false}) async {
     setState(() {
       _refreshing = true;
       _error = null;
     });
     try {
-      final book = await loadCrmBook(userId: widget.userId, bookerName: widget.bookerName);
+      final book = await loadCrmBook(userId: widget.userId, bookerName: widget.bookerName, fresh: fresh);
       if (!mounted) return;
       setState(() {
         _book = book;
@@ -213,7 +213,7 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
         ),
       );
     } else {
-      body = RefreshIndicator(color: CrmTokens.navy, onRefresh: _load, child: _list(book));
+      body = RefreshIndicator(color: CrmTokens.navy, onRefresh: () => _load(fresh: true), child: _list(book));
     }
     return Scaffold(
       backgroundColor: CrmTokens.bg,

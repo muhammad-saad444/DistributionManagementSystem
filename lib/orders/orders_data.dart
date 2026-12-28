@@ -9,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../account/account.dart';
 import '../inventory/inventory_data.dart';
+import '../khata_revision.dart';
 import '../invoices/company_profile.dart';
 
 final _db = FirebaseFirestore.instance;
@@ -400,6 +401,7 @@ Future<String> approveSalesOrder(SalesOrder o, List<Map<String, String>> lines, 
     'decidedAt': FieldValue.serverTimestamp(),
   });
   await batch.commit();
+  khataChanged();
   return number;
 }
 

@@ -26,6 +26,25 @@ class LoadSheetMenuPage extends StatefulWidget {
 class _LoadSheetMenuPageState extends State<LoadSheetMenuPage> {
   String? loggedEmail;
 
+  // The newest first, 50 at a time: a booker can have over a thousand.
+  int _limit = 50;
+  Stream<QuerySnapshot>? _list;
+  Stream<QuerySnapshot> get _stream => _list ??= companyCol('load_sheets')
+      .where("userEmail", isEqualTo: loggedEmail)
+      .orderBy("generatedAt", descending: true)
+      .limit(_limit)
+      .snapshots();
+
+  Widget _showOlder() => Center(
+        child: TextButton(
+          onPressed: () => setState(() {
+            _limit += 50;
+            _list = null;
+          }),
+          child: const Text('Show older'),
+        ),
+      );
+
   @override
   void initState() {
     super.initState();
@@ -60,10 +79,7 @@ class _LoadSheetMenuPageState extends State<LoadSheetMenuPage> {
       backgroundColor: _Tokens.bg,
       appBar: _appBar(),
       body: StreamBuilder<QuerySnapshot>(
-        stream: companyCol('load_sheets')
-            .where("userEmail", isEqualTo: loggedEmail)
-            .orderBy("generatedAt", descending: true)
-            .snapshots(),
+        stream: _stream,
         builder: (context, snap) {
           if (snap.hasError) {
             return _stateMessage(
@@ -87,9 +103,10 @@ class _LoadSheetMenuPageState extends State<LoadSheetMenuPage> {
 
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-            itemCount: docs.length,
+            itemCount: docs.length + (docs.length >= _limit ? 1 : 0),
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (_, i) {
+              if (i == docs.length) return _showOlder();
               final data = docs[i].data() as Map<String, dynamic>;
               final dateStr = data["dateStr"] ?? "---";
               final totals = data["totals"] ?? {};

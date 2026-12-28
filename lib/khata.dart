@@ -23,6 +23,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import 'print_preview.dart';
 import 'ui/fast_firestore.dart';
+import 'khata_revision.dart';
 
 class _Tokens {
   static const navy = AppColors.navy;
@@ -185,8 +186,46 @@ Future<QuerySnapshot<Map<String, dynamic>>?> _orNull(Future<QuerySnapshot<Map<St
   }
 }
 
-/// Loads a booker's whole khata: all their invoices plus their khata entries.
-Future<KhataBook> loadKhata(String userId) async {
+// The signed-in booker's own khata, kept for the app session. It needs every invoice they ever
+// booked (over a thousand for a busy booker), so it isn't downloaded again on every tab switch:
+// only after [_khataFreshFor], after they save something ([khataChanged]), or when they refresh.
+const _khataFreshFor = Duration(minutes: 5);
+({String uid, KhataBook book, DateTime at, int revision})? _keptKhata;
+({String uid, int revision, Future<KhataBook> book})? _khataLoading;
+
+bool _mine(String userId) => userId == FirebaseAuth.instance.currentUser?.uid;
+
+/// The signed-in booker's khata as last read (maybe a little old), to show while it refreshes.
+KhataBook? keptKhata(String userId) => _keptKhata?.uid == userId && _mine(userId) ? _keptKhata!.book : null;
+
+/// Whether [keptKhata] is recent and nothing was saved since.
+bool khataIsFresh(String userId) {
+  final k = _keptKhata;
+  return keptKhata(userId) != null &&
+      k!.revision == khataRevision &&
+      DateTime.now().difference(k.at) < _khataFreshFor;
+}
+
+/// Loads a booker's whole khata: all their invoices plus their khata entries. The signed-in
+/// booker's own comes from [keptKhata] while it's fresh, unless [fresh].
+Future<KhataBook> loadKhata(String userId, {bool fresh = false}) async {
+  if (!_mine(userId)) return _readKhata(userId); // the office always sees the latest
+  if (!fresh && khataIsFresh(userId)) return _keptKhata!.book;
+  final revision = khataRevision;
+  final running = _khataLoading;
+  if (running != null && running.uid == userId && running.revision == revision) return running.book;
+  final book = _readKhata(userId);
+  _khataLoading = (uid: userId, revision: revision, book: book);
+  try {
+    final b = await book;
+    _keptKhata = (uid: userId, book: b, at: DateTime.now(), revision: revision);
+    return b;
+  } finally {
+    if (identical(_khataLoading?.book, book)) _khataLoading = null;
+  }
+}
+
+Future<KhataBook> _readKhata(String userId) async {
   final results = await Future.wait([
     companyCol('invoices').where('userId', isEqualTo: userId).get(),
     companyCol('khata_entries').where('userId', isEqualTo: userId).get(),
@@ -200,13 +239,19 @@ Future<KhataBook> loadKhata(String userId) async {
 /// One shop's part of a booker's khata (for the credit check when booking an invoice): only that
 /// shop's invoices and entries, read from the server, or from the phone's copy on a slow signal.
 Future<KhataBook> loadShopKhata(String userId, String shop) async {
-  final name = shop.trim();
+  final names = shopNameSpellings(shop);
   final results = await Future.wait([
-    quickQuery(companyCol('invoices').where('userId', isEqualTo: userId).where('customer', isEqualTo: name)),
-    quickQuery(companyCol('khata_entries').where('userId', isEqualTo: userId).where('customer', isEqualTo: name)),
-    _orNull(quickQuery(companyCol('customer_recoveries').where('userId', isEqualTo: userId).where('customerName', isEqualTo: name))),
+    quickQuery(companyCol('invoices').where('userId', isEqualTo: userId).where('customer', whereIn: names)),
+    quickQuery(companyCol('khata_entries').where('userId', isEqualTo: userId).where('customer', whereIn: names)),
+    _orNull(quickQuery(companyCol('customer_recoveries').where('userId', isEqualTo: userId).where('customerName', whereIn: names))),
   ]);
   return buildKhataBook(results[0]!.docs, results[1]!.docs, results[2]?.docs ?? const []);
+}
+
+/// A shop's name as invoices have it: many older ones were saved with a space before or after it.
+List<String> shopNameSpellings(String shop) {
+  final n = shop.trim();
+  return [n, '$n ', ' $n', ' $n '];
 }
 
 /// Every booker's khata at once (three reads for the whole company), by booker uid.
@@ -331,7 +376,7 @@ Future<void> addKhataEntry({
 }) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) throw Exception('Not logged in');
-  await companyCol('khata_entries').add({
+  final saving = companyCol('khata_entries').add({
     'userId': user.uid,
     'userEmail': user.email ?? '',
     'customer': customer.trim(),
@@ -342,6 +387,9 @@ Future<void> addKhataEntry({
     'date': Timestamp.fromDate(DateTime(date.year, date.month, date.day)),
     'createdAt': FieldValue.serverTimestamp(),
   });
+  khataChanged();
+  // Stored on the phone at once; on a slow signal don't wait for the server.
+  await quickWrite(saving.then((_) {}), what: 'The khata entry for ${customer.trim()}');
 }
 
 // =============================================================================
@@ -406,9 +454,9 @@ class KhataView extends StatefulWidget {
 }
 
 class _KhataViewState extends State<KhataView> {
-  KhataBook? _book;
+  late KhataBook? _book = keptKhata(widget.userId); // shows at once; _load refreshes it when it's old
   Object? _error;
-  bool _loading = true;
+  late bool _loading = _book == null;
   String _search = '';
 
   @override
@@ -423,13 +471,13 @@ class _KhataViewState extends State<KhataView> {
     if (old.userId != widget.userId) _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool fresh = false}) async {
     setState(() {
       _loading = _book == null;
       _error = null;
     });
     try {
-      final book = await loadKhata(widget.userId);
+      final book = await loadKhata(widget.userId, fresh: fresh);
       if (!mounted) return;
       setState(() {
         _book = book;
@@ -484,7 +532,7 @@ class _KhataViewState extends State<KhataView> {
       children: [
         RefreshIndicator(
           color: _Tokens.navy,
-          onRefresh: _load,
+          onRefresh: () => _load(fresh: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
@@ -649,9 +697,9 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool fresh = false}) async {
     try {
-      final book = await loadKhata(widget.userId);
+      final book = await loadKhata(widget.userId, fresh: fresh);
       final cheques = await loadOpenChequesFor(widget.customer, widget.userId).catchError((Object e) {
         debugPrint('Cheques for the shop: $e');
         return <Cheque>[];
@@ -731,6 +779,7 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
     if (ok != true) return;
     try {
       await companyCol('khata_entries').doc(l.id).delete();
+      khataChanged();
       logAudit(
         area: AuditArea.payment,
         action: AuditAction.delete,
@@ -775,7 +824,7 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
               ? Center(child: TextButton(onPressed: _load, child: Text("Couldn't load. Retry", style: _Tokens.body(color: _Tokens.red))))
               : RefreshIndicator(
                   color: _Tokens.navy,
-                  onRefresh: _load,
+                  onRefresh: () => _load(fresh: true),
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(14),

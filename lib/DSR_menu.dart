@@ -26,6 +26,25 @@ class DsrMenuPage extends StatefulWidget {
 class _DsrMenuPageState extends State<DsrMenuPage> {
   String? loggedEmail;
 
+  // The newest first, 50 at a time: a booker can have over a thousand.
+  int _limit = 50;
+  Stream<QuerySnapshot>? _list;
+  Stream<QuerySnapshot> get _stream => _list ??= companyCol('dsr_reports')
+      .where("userEmail", isEqualTo: loggedEmail)
+      .orderBy("generatedAt", descending: true)
+      .limit(_limit)
+      .snapshots();
+
+  Widget _showOlder() => Center(
+        child: TextButton(
+          onPressed: () => setState(() {
+            _limit += 50;
+            _list = null;
+          }),
+          child: const Text('Show older'),
+        ),
+      );
+
   @override
   void initState() {
     super.initState();
@@ -62,10 +81,7 @@ class _DsrMenuPageState extends State<DsrMenuPage> {
       backgroundColor: _Tokens.bg,
       appBar: _appBar(),
       body: StreamBuilder<QuerySnapshot>(
-        stream: companyCol('dsr_reports')
-            .where("userEmail", isEqualTo: loggedEmail)
-            .orderBy("generatedAt", descending: true)
-            .snapshots(),
+        stream: _stream,
         builder: (context, snap) {
           if (snap.hasError) {
             return _stateMessage(
@@ -89,9 +105,10 @@ class _DsrMenuPageState extends State<DsrMenuPage> {
 
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-            itemCount: docs.length,
+            itemCount: docs.length + (docs.length >= _limit ? 1 : 0),
             separatorBuilder: (context, index) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
+              if (index == docs.length) return _showOlder();
               final data = docs[index].data() as Map<String, dynamic>;
 
               // Logic aligned with your reference model

@@ -27,6 +27,7 @@ import 'packs.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'price_tiers.dart';
+import '../khata_revision.dart';
 import '../ui/fast_firestore.dart';
 export 'price_tiers.dart';
 
@@ -574,6 +575,7 @@ Future<void> updateInvoiceWithStock(String invoiceId, Map<String, dynamic> chang
   );
   batch.update(ref, {...changes, ...?stock?.fields});
   await batch.commit();
+  khataChanged();
 }
 
 /// Deletes an invoice and puts what it took back into stock.
@@ -591,6 +593,7 @@ Future<void> deleteInvoiceWithStock(String invoiceId) async {
   );
   batch.delete(ref);
   await batch.commit();
+  khataChanged();
 }
 
 /// Takes stock for invoices made after tracking started that didn't (e.g. booked on an older

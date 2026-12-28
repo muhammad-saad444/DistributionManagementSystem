@@ -38,6 +38,25 @@ class InvoiceMenuPage extends StatefulWidget {
 class _InvoiceMenuPageState extends State<InvoiceMenuPage> {
   String? loggedEmail;
 
+  // The newest first, 50 at a time: a booker can have over a thousand.
+  int _limit = 50;
+  Stream<QuerySnapshot>? _list;
+  Stream<QuerySnapshot> get _stream => _list ??= companyCol('invoices')
+      .where("userEmail", isEqualTo: loggedEmail)
+      .orderBy("createdAt", descending: true)
+      .limit(_limit)
+      .snapshots();
+
+  Widget _showOlder() => Center(
+        child: TextButton(
+          onPressed: () => setState(() {
+            _limit += 50;
+            _list = null;
+          }),
+          child: const Text('Show older'),
+        ),
+      );
+
   @override
   void initState() {
     super.initState();
@@ -80,10 +99,7 @@ class _InvoiceMenuPageState extends State<InvoiceMenuPage> {
         elevation: 0,
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: companyCol('invoices')
-            .where("userEmail", isEqualTo: loggedEmail)
-            .orderBy("createdAt", descending: true)
-            .snapshots(),
+        stream: _stream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
@@ -117,8 +133,9 @@ class _InvoiceMenuPageState extends State<InvoiceMenuPage> {
 
           return ListView.builder(
             padding: const EdgeInsets.all(16),
-            itemCount: docs.length,
+            itemCount: docs.length + (docs.length >= _limit ? 1 : 0),
             itemBuilder: (context, index) {
+              if (index == docs.length) return _showOlder();
               final data = docs[index].data() as Map<String, dynamic>;
               final String docId = docs[index].id; // <--- CAPTURE DOC ID
 

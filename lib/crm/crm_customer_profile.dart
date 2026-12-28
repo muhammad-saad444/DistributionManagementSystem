@@ -29,10 +29,10 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
 
   CrmCustomer? get _customer => _book.customer(widget.customerId);
 
-  Future<void> _reload() async {
+  Future<void> _reload({bool fresh = false}) async {
     setState(() => _reloading = true);
     try {
-      final book = await loadCrmBook(userId: _book.userId, bookerName: _book.bookerName);
+      final book = await loadCrmBook(userId: _book.userId, bookerName: _book.bookerName, fresh: fresh);
       if (!mounted) return;
       setState(() {
         _book = book;
@@ -106,7 +106,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
 
   Widget _refreshable(List<Widget> children) => RefreshIndicator(
         color: CrmTokens.navy,
-        onRefresh: _reload,
+        onRefresh: () => _reload(fresh: true),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),

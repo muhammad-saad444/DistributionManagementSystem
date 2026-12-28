@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 
 import '../account/account.dart';
 import '../khata.dart';
+import '../khata_revision.dart';
 import '../inventory/price_tiers.dart';
 
 /// A shop with no order and no visit for this many days needs a visit.
@@ -277,6 +278,20 @@ final _bookCache = <String, CrmBook>{};
 
 CrmBook? cachedCrmBook(String userId) => _bookCache[userId];
 
+// When each book was read, and the khata revision then.
+final _bookRead = <String, (DateTime, int)>{};
+
+/// Whether the signed-in booker's own book was read in the last few minutes with nothing saved
+/// since, so opening the tab again needn't download it again.
+bool crmBookIsFresh(String userId) {
+  final read = _bookRead[userId];
+  return userId == FirebaseAuth.instance.currentUser?.uid &&
+      _bookCache[userId] != null &&
+      read != null &&
+      read.$2 == khataRevision &&
+      DateTime.now().difference(read.$1) < const Duration(minutes: 5);
+}
+
 /// Runs one query and logs how long it took, so a slow load can be traced in the debug console.
 Future<T> _timed<T>(String label, Future<T> query) async {
   final watch = Stopwatch()..start();
@@ -288,10 +303,12 @@ Future<T> _timed<T>(String label, Future<T> query) async {
 }
 
 /// Loads a booker's shops with their khata, visits and follow-ups (and caches the result).
-Future<CrmBook> loadCrmBook({required String userId, required String bookerName}) async {
+/// [fresh]: read the khata again too, even if it was read moments ago.
+Future<CrmBook> loadCrmBook({required String userId, required String bookerName, bool fresh = false}) async {
+  final revision = khataRevision;
   final results = await Future.wait<Object>([
     _timed('customers ($bookerName)', companyCol('customers').where('salesman', isEqualTo: bookerName).get()),
-    _timed('invoices + khata ($bookerName)', loadKhata(userId)),
+    _timed('invoices + khata ($bookerName)', loadKhata(userId, fresh: fresh)),
     _timed('visits ($bookerName)', companyCol('crm_visits').where('userId', isEqualTo: userId).get()),
     _timed('follow-ups ($bookerName)', companyCol('crm_followups').where('userId', isEqualTo: userId).get()),
   ]).timeout(crmLoadTimeout);
@@ -327,6 +344,7 @@ Future<CrmBook> loadCrmBook({required String userId, required String bookerName}
 
   final book = CrmBook(userId: userId, bookerName: bookerName, customers: customers, visits: visits, followUps: followUps);
   _bookCache[userId] = book;
+  _bookRead[userId] = (DateTime.now(), revision);
   return book;
 }
 
