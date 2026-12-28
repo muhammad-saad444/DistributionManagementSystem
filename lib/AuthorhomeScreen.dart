@@ -12,7 +12,9 @@ import 'package:flutter/material.dart';
 
 import 'AuthScreen.dart';
 import 'account/account_gate.dart';
+import 'account/account.dart';
 import 'account/saved_account.dart';
+import 'account/screens_loader.dart';
 import 'ui/app_splash.dart';
 
 class AuthOrHome extends StatefulWidget {
@@ -35,6 +37,8 @@ class _AuthOrHomeState extends State<AuthOrHome> {
     SavedAccount.loaded().then((s) {
       if (!mounted) return;
       s?.apply();
+      // Their screens download while the sign-in is confirmed.
+      if (s != null) warmScreens(s.state == AccountState.superAdmin || Account.isAdmin ? ScreenSet.office : ScreenSet.booker);
       setState(() {
         _saved = s;
         _savedRead = true;

@@ -28,6 +28,9 @@ class UpdateNotice extends StatefulWidget {
   final Duration every;
   final Duration later;
 
+  /// Notes the running version this long after opening, out of the way of the first downloads.
+  final Duration firstLook;
+
   const UpdateNotice({
     super.key,
     required this.child,
@@ -36,6 +39,7 @@ class UpdateNotice extends StatefulWidget {
     this.refresh = site.refreshPage,
     this.every = const Duration(minutes: 15),
     this.later = const Duration(hours: 1),
+    this.firstLook = const Duration(seconds: 20),
   });
 
   @override
@@ -47,20 +51,21 @@ class _UpdateNoticeState extends State<UpdateNotice> with WidgetsBindingObserver
   bool _available = false;
   bool _hidden = false;
   bool _looking = false;
-  Timer? _timer, _laterTimer;
+  Timer? _first, _timer, _laterTimer;
 
   @override
   void initState() {
     super.initState();
     if (!widget.enabled) return;
     WidgetsBinding.instance.addObserver(this);
-    _look();
+    _first = Timer(widget.firstLook, _look);
     _timer = Timer.periodic(widget.every, (_) => _look());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _first?.cancel();
     _timer?.cancel();
     _laterTimer?.cancel();
     super.dispose();

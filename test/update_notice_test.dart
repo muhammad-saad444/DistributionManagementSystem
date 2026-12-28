@@ -23,10 +23,12 @@ void main() {
         enabled: enabled,
         version: () async => live,
         refresh: () => refreshed++,
+        firstLook: Duration.zero,
         child: SyncStatus(child: child!),
       ),
       home: const Scaffold(body: TextField()),
     ));
+    await t.pump(const Duration(milliseconds: 1));
     await t.pump();
   }
 

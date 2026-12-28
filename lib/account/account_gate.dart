@@ -4,16 +4,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../Admin/admin_home.dart';
 import '../AuthScreen.dart';
 import '../SessionWatcher.dart';
 import '../crm/crm_ui.dart';
-import '../home.dart';
 import '../ui/app_splash.dart';
 import 'account.dart';
-import 'company_setup_screen.dart';
 import 'saved_account.dart';
-import 'console_screen.dart';
+import 'screens_loader.dart';
 
 class AccountGate extends StatefulWidget {
   final DateTime expiresAt;
@@ -133,7 +130,7 @@ class _AccountGateState extends State<AccountGate> {
     if (state == null) return const AppSplash();
 
     final Widget screen = switch (state) {
-      AccountState.superAdmin => ConsoleScreen(onSignOut: _toLogin),
+      AccountState.superAdmin => consoleScreen(onSignOut: _toLogin),
       AccountState.superAdminSetup => _Message(
           icon: Icons.admin_panel_settings_outlined,
           title: 'One step to become super admin',
@@ -146,11 +143,11 @@ class _AccountGateState extends State<AccountGate> {
           onSignOut: _toLogin,
           selectable: true,
         ),
-      AccountState.ready => Account.isAdmin ? AdminHome() : HomeScreen(),
-      AccountState.legacyBooker => HomeScreen(),
+      AccountState.ready => Account.isAdmin ? adminHome() : bookerHome(),
+      AccountState.legacyBooker => bookerHome(),
       AccountState.needsSetup => _skippedSetup
-          ? AdminHome()
-          : CompanySetupScreen(
+          ? adminHome()
+          : companySetupScreen(
               ownerName: widget.name,
               onDone: _check,
               onSkip: () => setState(() => _skippedSetup = true),

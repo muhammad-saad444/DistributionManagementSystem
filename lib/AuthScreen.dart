@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:an_agency/ui/app_theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,6 +9,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'account/account.dart' show rememberTypedPassword;
 import 'account/account_gate.dart';
 import 'account/forgot_password.dart';
+import 'account/screens_loader.dart';
 
 // ---------------------------------------------------------------------------
 // Design tokens — keep every color/type choice here so the look stays
@@ -48,6 +51,21 @@ class _AuthScreenState extends State<AuthScreen> {
   String username = '';
   String email = '';
   String password = '';
+
+  Timer? _warm;
+
+  @override
+  void initState() {
+    super.initState();
+    // Bookers are most of the people who sign in: their screens download while they type.
+    _warm = Timer(const Duration(seconds: 2), () => warmScreens(ScreenSet.booker));
+  }
+
+  @override
+  void dispose() {
+    _warm?.cancel();
+    super.dispose();
+  }
 
   void _togglePasswordVisibility() {
     setState(() => hidePassword = !hidePassword);

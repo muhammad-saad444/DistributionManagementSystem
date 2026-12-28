@@ -64,7 +64,7 @@
         ]
       },
       {
-        "source": "/main.dart.js",
+        "source": "/main.dart.js*",
         "headers": [
           {
             "key": "Cache-Control",
