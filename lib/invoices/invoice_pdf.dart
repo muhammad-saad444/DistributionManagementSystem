@@ -84,7 +84,7 @@ Future<Buyer?> loadBuyer(String name, {String userId = '', String booker = '', S
 
 /// Everything an invoice needs printed, read once. [booker]: who booked it, by name.
 Future<(CompanyProfile, Buyer?)> invoicePrintDetails(Map invoice, {String booker = ''}) async => (
-      await loadCompanyProfile(),
+      await loadCompanyProfile(printing: true),
       await loadBuyer('${invoice['customer'] ?? ''}',
           userId: '${invoice['userId'] ?? ''}', booker: booker, area: '${invoice['area'] ?? ''}'),
     );

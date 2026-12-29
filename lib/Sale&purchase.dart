@@ -640,6 +640,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       'grandTotal': _grandTotal,
       if (_taxOn) ..._profile.taxFieldsFor(items, _net),
     };
+    final profile = await loadCompanyProfile(printing: true);
     final buyer = await loadBuyer(selectedCustomer ?? '',
         userId: FirebaseAuth.instance.currentUser?.uid ?? '', booker: username, area: _invoiceArea);
     if (!mounted) return;
@@ -648,7 +649,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       title: 'Invoice #$_invoiceNumber',
       buildPdf: () {
         final pdf = pw.Document();
-        pdf.addPage(invoicePdfPage(invoice, profile: _profile, buyer: buyer, booker: username, area: _invoiceArea));
+        pdf.addPage(invoicePdfPage(invoice, profile: profile, buyer: buyer, booker: username, area: _invoiceArea));
         return pdf.save();
       },
       fileName: 'Invoice_$_invoiceNumber.pdf',

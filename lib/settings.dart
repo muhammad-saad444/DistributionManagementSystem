@@ -205,7 +205,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
           if (Account.isAdmin && Account.can('accounts'))
             _settingsRow(
               icon: Icons.business_outlined,
-              label: 'Company details & sales tax',
+              label: 'Distributor details & sales tax',
               primaryText: primaryText,
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompanyProfileScreen())),
             ),

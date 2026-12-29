@@ -157,7 +157,7 @@ class _SalesTaxScreenState extends State<SalesTaxScreen> {
                           'No invoices with sales tax in ${_monthName.format(_month)}',
                           _profile?.taxEnabled == true
                               ? 'Invoices made from now on carry sales tax.'
-                              : 'Switch sales tax on in Settings → Company details & sales tax. Invoices made after that carry it.',
+                              : 'Switch sales tax on in Settings → Distributor details & sales tax. Invoices made after that carry it.',
                         ),
                         if (_profile?.taxEnabled != true)
                           Padding(

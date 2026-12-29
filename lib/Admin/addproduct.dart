@@ -439,7 +439,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   String _money(num v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
   /// Free goods offer: buy X, get Y free; optional dates and kinds of shop.
-  /// The company rate (Settings → Company details & sales tax), exempt, or the product's own.
+  /// The company rate (Settings → Distributor details & sales tax), exempt, or the product's own.
   Widget _taxSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SegmentedButton<String>(
           segments: const [
@@ -467,7 +467,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           switch (_taxMode) {
             'exempt' => 'No sales tax on this product.',
             'custom' => 'Invoices charge this rate on this product instead of the company rate.',
-            _ => 'Uses the rate in Settings → Company details & sales tax (when sales tax is on).',
+            _ => 'Uses the rate in Settings → Distributor details & sales tax (when sales tax is on).',
           },
           style: CrmTokens.body(size: 12, color: CrmTokens.muted),
         ),

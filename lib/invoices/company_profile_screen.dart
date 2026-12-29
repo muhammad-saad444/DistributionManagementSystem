@@ -1,9 +1,10 @@
-// Settings → Company details & sales tax (admins): what every invoice prints at the top and bottom,
+// Distributor Details in the office's menu, and in Settings (admins): what every invoice prints at the top and bottom,
 // and whether invoices carry sales tax, at what rate, and whether prices already include it.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../account/account.dart';
 import '../print_preview.dart';
 import '../ui/app_theme.dart';
 import '../ui/kpi_card.dart';
@@ -11,7 +12,9 @@ import 'company_profile.dart';
 import 'invoice_pdf.dart';
 
 class CompanyProfileScreen extends StatefulWidget {
-  const CompanyProfileScreen({super.key});
+  /// Opened as a page of the side menu: saving stays on the page.
+  final bool inMenu;
+  const CompanyProfileScreen({super.key, this.inMenu = false});
 
   @override
   State<CompanyProfileScreen> createState() => _CompanyProfileScreenState();
@@ -30,12 +33,17 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   bool _taxOn = false;
   bool _inclusive = true;
   bool _loading = true;
+  bool _failed = false; // couldn't read: saving empty boxes would wipe the saved details
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    loadCompanyProfile(fresh: true).then((p) {
+    _load();
+  }
+
+  void _load() {
+    readCompanyProfile().then((p) {
       if (!mounted) return;
       setState(() {
         _name.text = p.legalName;
@@ -50,6 +58,9 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
         _inclusive = p.taxInclusive;
         _loading = false;
       });
+    }).catchError((Object e) {
+      debugPrint('Distributor details: $e');
+      if (mounted) setState(() => _failed = true);
     });
   }
 
@@ -80,8 +91,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     try {
       await saveCompanyProfile(_profile);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved. New invoices use these details.')));
-      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved. Invoices now print these details.')));
+      widget.inMenu ? setState(() => _saving = false) : Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -127,14 +138,28 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Company details & sales tax'),
+        title: const Text('Distributor details'),
         actions: [
           TextButton.icon(onPressed: _loading ? null : _preview, icon: const Icon(Icons.visibility_outlined, size: 18), label: const Text('Preview')),
           const SizedBox(width: 8),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: _failed
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Text("Couldn't load the details. Check the internet connection."),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: () {
+                          setState(() => _failed = false);
+                          _load();
+                        },
+                        child: const Text('Try again'),
+                      ),
+                    ])
+                  : const CircularProgressIndicator(),
+            )
           : Form(
               key: _form,
               child: ListView(
@@ -146,12 +171,13 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         _panel(
                           icon: Icons.business_outlined,
-                          title: 'On every invoice',
-                          note: 'Printed at the top of invoices, for the office and bookers alike.',
+                          title: 'Distributor details',
+                          note: 'Printed at the top of every invoice, for the office and bookers alike. Empty boxes are left out; '
+                              'an empty name prints "${Account.companyName}".',
                           children: [
-                            _field(_name, 'Company name on invoices', hint: 'As registered, e.g. A.N Agency (Pvt) Ltd'),
-                            _field(_address, 'Address', lines: 2),
-                            _pair(_field(_phone, 'Phone', keyboard: TextInputType.phone), _field(_email, 'Email', keyboard: TextInputType.emailAddress)),
+                            _field(_name, 'Distributor name', hint: 'As registered, e.g. A.N Agency (Pvt) Ltd'),
+                            _field(_address, 'Address', lines: 2, hint: 'e.g. Karachi'),
+                            _pair(_field(_phone, 'Cell number', hint: 'e.g. 0300 1234567', keyboard: TextInputType.phone), _field(_email, 'Email', keyboard: TextInputType.emailAddress)),
                             _pair(_field(_ntn, 'NTN'), _field(_strn, 'Sales tax registration (STRN)')),
                             _field(_note, 'Note at the bottom', lines: 3, hint: 'Terms, bank account for payments, "Goods once sold..."'),
                           ],

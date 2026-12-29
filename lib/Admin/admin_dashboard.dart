@@ -29,6 +29,7 @@ import '../accounts/pnl_screen.dart';
 import '../audit/audit_screen.dart';
 import '../cheques/cheques_screen.dart';
 import '../inventory/schemes_screen.dart';
+import '../invoices/company_profile_screen.dart';
 
 // Design tokens
 class _Tokens {
@@ -74,6 +75,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     "Audit log",
     "Cheques",
     "Schemes",
+    "Distributor Details",
   ];
 
   // The module each menu item needs (null = always shown). The super admin chooses each company's modules.
@@ -101,6 +103,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     null, // Audit log and closed books (admins only)
     null, // Cheques from shops (admins only)
     null, // Schemes (trade schemes run on products)
+    null, // Distributor Details
   ];
 
   final List<IconData> menuIcons = [
@@ -127,6 +130,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Icons.fact_check_outlined,
     Icons.money_outlined,
     Icons.local_offer_outlined,
+    Icons.business_outlined,
   ];
 
 
@@ -144,7 +148,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     ('STOCK', [1, 2, 3, 5, 22]),
     ('CUSTOMERS', [12, 4, 6]),
     ('TEAM', [13]),
-    ('', [14]),
+    ('', [23, 14]),
   ];
 
   @override
@@ -359,6 +363,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     'accounts', // Audit log
     'accounts', // Cheques
     'stock', // Schemes
+    null, // Distributor Details (see _visibleMenu)
   ];
 
   List<int> get _visibleMenu => [
@@ -366,7 +371,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           if ((menuModules[i] == null || Account.has(menuModules[i]!)) &&
               // The ACCOUNTS group is a module of its own too.
               (menuSections[i] != 'accounts' || Account.has('accounts')) &&
-              (menuSections[i] == null || Account.can(menuSections[i]!)))
+              (menuSections[i] == null || Account.can(menuSections[i]!)) &&
+              // Same admins as its row in Settings, with or without the accounts module.
+              (menuTitles[i] != 'Distributor Details' || Account.can('accounts')))
             i,
       ];
 
@@ -395,6 +402,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       const AuditLogScreen(),
       const ChequesScreen(),
       const SchemesScreen(),
+      const CompanyProfileScreen(inMenu: true),
     ];
     return pages[_selectedIndex];
   }
