@@ -107,6 +107,9 @@ String dayWithWeekday(String date) {
   return '${DateFormat('EEE').format(d)}, ${date.trim()}';
 }
 
+/// The company's name as the invoice heading. A.N Agency wants its own without the space.
+String headingName(String name) => name.trim().toUpperCase().replaceFirst(RegExp(r'^A\.N\s+AGENCY\b'), 'A.NAGENCY');
+
 /// The top of every printed invoice, as A.N Agency's printed bills look: the company in the
 /// middle, then the customer's details on the left and the invoice's on the right.
 pw.Widget invoiceHeader(
@@ -150,7 +153,7 @@ pw.Widget invoiceHeader(
             // room for the slant of the last letter, which would be cut off
             child: pw.Padding(
               padding: const pw.EdgeInsets.symmetric(horizontal: 6),
-              child: pw.Text(profile.name.toUpperCase(),
+              child: pw.Text(headingName(profile.name),
                 style: pw.TextStyle(font: pw.Font.helveticaBoldOblique(), fontSize: 30, letterSpacing: .5, renderingMode: PdfTextRenderingMode.fillAndStroke)),
             ),
           ),
