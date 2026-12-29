@@ -122,16 +122,16 @@ pw.Widget invoiceHeader(
   String title = 'SALES INVOICE',
 }) {
   final plain = pw.Font.times(), bold = pw.Font.timesBold();
-  final center = pw.TextStyle(font: plain, fontSize: 10.5);
+  final center = pw.TextStyle(font: plain, fontSize: 9);
   pw.Widget heading(String t) => pw.Padding(
-        padding: const pw.EdgeInsets.only(bottom: 3),
-        child: pw.Text(t, style: pw.TextStyle(font: pw.Font.timesBoldItalic(), fontSize: 11.5, decoration: pw.TextDecoration.underline)),
+        padding: const pw.EdgeInsets.only(bottom: 1.5),
+        child: pw.Text(t, style: pw.TextStyle(font: pw.Font.timesBoldItalic(), fontSize: 9.5, decoration: pw.TextDecoration.underline)),
       );
   pw.Widget row(String k, String v, double labelWidth) => pw.Padding(
-        padding: const pw.EdgeInsets.only(left: 14, bottom: 2),
+        padding: const pw.EdgeInsets.only(left: 10, bottom: .5),
         child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.SizedBox(width: labelWidth, child: pw.Text('$k:', style: pw.TextStyle(font: plain, fontSize: 11))),
-          pw.Expanded(child: pw.Text(v.trim(), style: pw.TextStyle(font: bold, fontSize: 11))),
+          pw.SizedBox(width: labelWidth, child: pw.Text('$k:', style: pw.TextStyle(font: plain, fontSize: 9))),
+          pw.Expanded(child: pw.Text(v.trim(), style: pw.TextStyle(font: bold, fontSize: 9))),
         ]),
       );
 
@@ -145,20 +145,20 @@ pw.Widget invoiceHeader(
     decoration: pw.BoxDecoration(border: pw.Border.all(width: .8)),
     child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
       pw.Padding(
-        padding: const pw.EdgeInsets.fromLTRB(10, 5, 10, 4),
+        padding: const pw.EdgeInsets.fromLTRB(10, 3, 10, 2),
         child: pw.Column(children: [
-          pw.Text(title, style: pw.TextStyle(font: plain, fontSize: 10.5, decoration: pw.TextDecoration.underline)),
+          pw.Text(title, style: pw.TextStyle(font: plain, fontSize: 8.5, decoration: pw.TextDecoration.underline)),
           pw.FittedBox(
             fit: pw.BoxFit.scaleDown,
             // sides: room for the slant of the last letter, which would be cut off;
             // top: takes back the empty space above big letters, so the name sits close under the title
             child: pw.Padding(
-              padding: const pw.EdgeInsets.fromLTRB(6, -2.5, 6, 0),
+              padding: const pw.EdgeInsets.fromLTRB(6, -1.5, 6, 0),
               child: pw.Text(profile.name.toUpperCase(),
-                style: pw.TextStyle(font: pw.Font.helveticaBoldOblique(), fontSize: 30, letterSpacing: .5, renderingMode: PdfTextRenderingMode.fillAndStroke)),
+                style: pw.TextStyle(font: pw.Font.helveticaBoldOblique(), fontSize: 22, letterSpacing: .5, renderingMode: PdfTextRenderingMode.fillAndStroke)),
             ),
           ),
-          pw.SizedBox(height: 3),
+          pw.SizedBox(height: 1),
           if (profile.address.isNotEmpty) pw.Text(profile.address, style: center, textAlign: pw.TextAlign.center),
           if (profile.phone.isNotEmpty) pw.Text('CELL: ${profile.phone}', style: center),
           if (profile.email.isNotEmpty) pw.Text(profile.email, style: center),
@@ -167,26 +167,26 @@ pw.Widget invoiceHeader(
       ),
       pw.Container(height: .8, color: PdfColors.black),
       pw.Padding(
-        padding: const pw.EdgeInsets.fromLTRB(4, 5, 4, 5),
+        padding: const pw.EdgeInsets.fromLTRB(4, 3, 4, 3),
         child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Expanded(
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
               heading('Customer Details:'),
-              row('Customer Name', '${invoice['customer'] ?? ''}'.toUpperCase(), 92),
-              row('Customer Contact', buyer?.contact ?? '', 92),
-              row('Customer Address', area.toUpperCase(), 92), // the area only, as the client asked
-              row('Customer CNIC', buyer?.cnic ?? '', 92),
-              row('Customer NTN', buyer?.ntn ?? '', 92),
+              row('Customer Name', '${invoice['customer'] ?? ''}'.toUpperCase(), 76),
+              row('Customer Contact', buyer?.contact ?? '', 76),
+              row('Customer Address', area.toUpperCase(), 76), // the area only, as the client asked
+              row('Customer CNIC', buyer?.cnic ?? '', 76),
+              row('Customer NTN', buyer?.ntn ?? '', 76),
             ]),
           ),
           pw.SizedBox(width: 10),
           pw.Expanded(
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
               heading('Invoice Details:'),
-              row('Invoice Number', '${invoice['invoiceNumber'] ?? ''}', 86),
-              row('Invoice Date', dayWithWeekday('${invoice['salesDate'] ?? ''}'), 86),
-              row('Booker Name', booker.contains('@') ? booker : booker.toUpperCase(), 86),
-              row('Credit Limit', limit > 0 ? 'Rs ${NumberFormat('#,##0').format(limit)}' : 'N/A', 86),
+              row('Invoice Number', '${invoice['invoiceNumber'] ?? ''}', 72),
+              row('Invoice Date', dayWithWeekday('${invoice['salesDate'] ?? ''}'), 72),
+              row('Booker Name', booker.contains('@') ? booker : booker.toUpperCase(), 72),
+              row('Credit Limit', limit > 0 ? 'Rs ${NumberFormat('#,##0').format(limit)}' : 'N/A', 72),
             ]),
           ),
         ]),
@@ -249,7 +249,7 @@ pw.MultiPage invoicePdfPage(Map invoice, {required CompanyProfile profile, Buyer
         area: area.isNotEmpty ? area : '${invoice['area'] ?? ''}',
         title: tax != null ? 'SALES TAX INVOICE' : 'SALES INVOICE',
       ),
-      pw.SizedBox(height: 12),
+      pw.SizedBox(height: 8),
 
       // ---- the goods
       pw.TableHelper.fromTextArray(

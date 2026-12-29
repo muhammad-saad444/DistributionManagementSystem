@@ -72,7 +72,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
         margin: invoiceMargin,
         build: (context) => [
           invoiceHeader(widget.invoiceData, profile: profile, buyer: buyer, booker: booker, area: area),
-          pw.SizedBox(height: 20),
+          pw.SizedBox(height: 8),
 
           // Items Table
           pw.TableHelper.fromTextArray(
