@@ -77,6 +77,18 @@ void main() {
   test('prints the shop\'s contact and CNIC',
       () => prints('contact', invoice, profile, buyer: const Buyer(contact: '0300 1234567', cnic: '42101-1234567-1')));
 
+  test('the customer address is the area only', () async {
+    final buyer = pickBuyer([
+      {'name': 'Mehran', 'area': 'WATERPUMP', 'address': 'university road', 'contact': '03001234567'},
+    ]);
+    final doc = pw.Document(compress: false)
+      ..addPage(invoicePdfPage(invoice, profile: profile, buyer: buyer, booker: 'Noor', area: 'Waterpump'));
+    final text = String.fromCharCodes(await doc.save());
+    expect(text, contains('WATERPUMP'));
+    expect(text, contains('03001234567'));
+    expect(text.toUpperCase(), isNot(contains('UNIVERSITY')));
+  });
+
   test('prints with nothing filled in', () => prints('empty', {'items': []}, const CompanyProfile(legalName: 'X'), booker: '', area: ''));
 
   test('prints long details and a sales tax invoice', () async {
@@ -91,7 +103,7 @@ void main() {
           ntn: '1234567-8',
           strn: '32-77-8761-234-56'),
       buyer: const Buyer(
-          address: 'Shop 4, Main Bazaar near Jama Masjid, Block 8', contact: '0300 1234567', ntn: '7654321-0', cnic: '42101-1234567-1', creditLimit: 50000),
+          contact: '0300 1234567', ntn: '7654321-0', cnic: '42101-1234567-1', creditLimit: 50000),
       booker: 'someone.with.a.long.address@example.com',
     );
   });

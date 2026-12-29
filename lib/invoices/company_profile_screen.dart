@@ -116,7 +116,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
         final doc = pw.Document();
         doc.addPage(invoicePdfPage(invoice,
             profile: p,
-            buyer: const Buyer(address: 'Shop 4, Main Bazaar', contact: '0300 1234567', ntn: '1234567-8'),
+            buyer: const Buyer(contact: '0300 1234567', ntn: '1234567-8'),
             booker: 'Booker name'));
         return doc.save();
       },

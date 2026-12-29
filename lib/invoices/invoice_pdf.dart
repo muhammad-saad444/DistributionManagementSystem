@@ -1,5 +1,5 @@
 // The printed invoice, the same for the office and the booker: the company's details (name,
-// address, NTN, STRN), the shop's (address, contact, NTN or CNIC), the goods, the discount, sales
+// address, NTN, STRN), the shop's (area, contact, NTN or CNIC), the goods, the discount, sales
 // tax when the invoice has it, the amount in words, the company's note and signature lines.
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -14,12 +14,11 @@ import '../inventory/packs.dart';
 /// The shop as the invoice shows it (from the customers list).
 class Buyer {
   final String name;
-  final String address;
   final String contact;
   final String ntn;
   final String cnic;
   final double creditLimit; // Rs; 0 = no limit
-  const Buyer({this.name = '', this.address = '', this.contact = '', this.ntn = '', this.cnic = '', this.creditLimit = 0});
+  const Buyer({this.name = '', this.contact = '', this.ntn = '', this.cnic = '', this.creditLimit = 0});
 }
 
 /// [v] when it's a real number of at least [digits] digits. The shop form insists on a phone, CNIC
@@ -53,7 +52,6 @@ Buyer? pickBuyer(List<Map<String, dynamic>> shops, {String userId = '', String b
 
   return Buyer(
     name: '${left.first['name'] ?? ''}'.trim(),
-    address: agreed((m) => '${m['address'] ?? ''}'.trim()),
     contact: agreed((m) => _realNumber(m['contact'], 7)),
     ntn: agreed((m) => _realNumber(m['ntn'], 5)),
     cnic: agreed((m) => _realNumber(m['cnic'], 13)),
@@ -133,11 +131,6 @@ pw.Widget invoiceHeader(
         ]),
       );
 
-  final address = (buyer?.address ?? '').trim();
-  final where = [
-    if (address.isNotEmpty) address,
-    if (area.trim().isNotEmpty && !address.toLowerCase().contains(area.trim().toLowerCase())) area.trim(),
-  ].join(', ');
   final limit = buyer?.creditLimit ?? 0;
   final taxNumbers = [
     if (profile.ntn.isNotEmpty) 'NTN: ${profile.ntn}',
@@ -177,7 +170,7 @@ pw.Widget invoiceHeader(
               heading('Customer Details:'),
               row('Customer Name', '${invoice['customer'] ?? ''}'.toUpperCase(), 92),
               row('Customer Contact', buyer?.contact ?? '', 92),
-              row('Customer Address', where.toUpperCase(), 92),
+              row('Customer Address', area.toUpperCase(), 92), // the area only, as the client asked
               row('Customer CNIC', buyer?.cnic ?? '', 92),
               row('Customer NTN', buyer?.ntn ?? '', 92),
             ]),
