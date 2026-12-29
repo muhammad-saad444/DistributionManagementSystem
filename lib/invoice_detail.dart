@@ -69,7 +69,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32),
+        margin: invoiceMargin,
         build: (context) => [
           invoiceHeader(widget.invoiceData, profile: profile, buyer: buyer, booker: booker, area: area),
           pw.SizedBox(height: 20),

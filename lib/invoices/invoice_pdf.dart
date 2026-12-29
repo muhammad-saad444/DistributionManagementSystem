@@ -107,6 +107,10 @@ String dayWithWeekday(String date) {
   return '${DateFormat('EEE').format(d)}, ${date.trim()}';
 }
 
+/// The page edges of a printed invoice. The top is as small as home and office printers can
+/// print (5 mm), so little paper is left empty above the header.
+const invoiceMargin = pw.EdgeInsets.fromLTRB(32, 14, 32, 30);
+
 /// The top of every printed invoice, as A.N Agency's printed bills look: the company in the
 /// middle, then the customer's details on the left and the invoice's on the right.
 pw.Widget invoiceHeader(
@@ -231,7 +235,7 @@ pw.MultiPage invoicePdfPage(Map invoice, {required CompanyProfile profile, Buyer
 
   return pw.MultiPage(
     pageFormat: PdfPageFormat.a4,
-    margin: const pw.EdgeInsets.fromLTRB(32, 30, 32, 30),
+    margin: invoiceMargin,
     footer: (c) => pw.Row(children: [
       pw.Expanded(child: small('Computer-generated invoice · depotOS')),
       small('Page ${c.pageNumber} of ${c.pagesCount}'),
