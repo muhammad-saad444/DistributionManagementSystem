@@ -107,9 +107,6 @@ String dayWithWeekday(String date) {
   return '${DateFormat('EEE').format(d)}, ${date.trim()}';
 }
 
-/// The company's name as the invoice heading. A.N Agency wants its own without the space.
-String headingName(String name) => name.trim().toUpperCase().replaceFirst(RegExp(r'^A\.N\s+AGENCY\b'), 'A.NAGENCY');
-
 /// The top of every printed invoice, as A.N Agency's printed bills look: the company in the
 /// middle, then the customer's details on the left and the invoice's on the right.
 pw.Widget invoiceHeader(
@@ -147,13 +144,13 @@ pw.Widget invoiceHeader(
         padding: const pw.EdgeInsets.fromLTRB(10, 5, 10, 4),
         child: pw.Column(children: [
           pw.Text(title, style: pw.TextStyle(font: plain, fontSize: 10.5, decoration: pw.TextDecoration.underline)),
-          pw.SizedBox(height: 3),
           pw.FittedBox(
             fit: pw.BoxFit.scaleDown,
-            // room for the slant of the last letter, which would be cut off
+            // sides: room for the slant of the last letter, which would be cut off;
+            // top: takes back the empty space above big letters, so the name sits close under the title
             child: pw.Padding(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 6),
-              child: pw.Text(headingName(profile.name),
+              padding: const pw.EdgeInsets.fromLTRB(6, -2.5, 6, 0),
+              child: pw.Text(profile.name.toUpperCase(),
                 style: pw.TextStyle(font: pw.Font.helveticaBoldOblique(), fontSize: 30, letterSpacing: .5, renderingMode: PdfTextRenderingMode.fillAndStroke)),
             ),
           ),

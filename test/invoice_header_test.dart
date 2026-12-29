@@ -36,12 +36,6 @@ void main() {
     expect(dayWithWeekday(''), '');
   });
 
-  test('A.N Agency prints without the space, other names keep theirs', () {
-    expect(headingName('A.N Agency'), 'A.NAGENCY');
-    expect(headingName(' A.N  AGENCY '), 'A.NAGENCY');
-    expect(headingName('Saad Brothers Trading'), 'SAAD BROTHERS TRADING');
-  });
-
   group('the shop on the invoice', () {
     Map<String, dynamic> shop(String uid, String area, {String contact = '0', String cnic = '00000-0000000-0', String salesman = ''}) =>
         {'name': 'Bismillah ', 'salesmanUid': uid, 'salesman': salesman, 'area': area, 'contact': contact, 'cnic': cnic, 'ntn': 'ooo'};
