@@ -22,3 +22,14 @@ Future<String?> siteVersion() async {
 }
 
 void refreshPage() => web.window.location.reload();
+
+const String updateReadyText = 'Update available. Save your work, then refresh.';
+const String refreshLabel = 'Refresh';
+
+/// Not known when the page opens; the first look at the website notes it.
+Future<String?> runningVersion() async => null;
+
+/// The website has no app to install.
+Future<String?> newerApp() async => null;
+
+void openLinkOnPhone(String url) {}

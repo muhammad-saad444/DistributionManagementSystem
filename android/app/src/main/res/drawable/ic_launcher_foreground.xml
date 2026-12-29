@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The box from web/favicon.svg, centred in the part of the icon every phone shows -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="354" android:viewportHeight="354">
+    <group android:translateX="-79.5" android:translateY="-36.5">
+        <path android:fillColor="#F4F7FE" android:pathData="M256,125 L337,166 L256,207 L176,166 Z" />
+        <path android:fillColor="#C6D3F5" android:pathData="M176,166 L256,207 L256,302 L176,258 Z" />
+        <path android:fillColor="#A5B8F0" android:pathData="M337,166 L256,207 L256,302 L337,258 Z" />
+    </group>
+</vector>

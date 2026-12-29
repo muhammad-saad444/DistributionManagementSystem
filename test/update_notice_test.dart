@@ -1,14 +1,17 @@
 import 'package:an_agency/ui/fast_firestore.dart';
+import 'package:an_agency/ui/site_version_app.dart';
 import 'package:an_agency/ui/update_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   String? live;
+  String? running, newApp, opened;
   var refreshed = 0;
 
   setUp(() {
     live = '"one-br"';
+    running = newApp = opened = null;
     refreshed = 0;
     savesSyncing.value = 0;
     saveProblem.value = null;
@@ -21,8 +24,13 @@ void main() {
     await t.pumpWidget(MaterialApp(
       builder: (_, child) => UpdateNotice(
         enabled: enabled,
+        running: () async => running,
         version: () async => live,
         refresh: () => refreshed++,
+        readyText: 'Update available',
+        refreshLabel: 'Refresh',
+        newerApp: () async => newApp,
+        openLink: (l) => opened = l,
         firstLook: Duration.zero,
         child: SyncStatus(child: child!),
       ),
@@ -104,7 +112,43 @@ void main() {
     expect(find.text('Refresh'), findsOneWidget);
   });
 
-  testWidgets('the installed app never shows it', (t) async {
+  testWidgets('an update already downloaded at the first look is shown', (t) async {
+    running = 'patch 0';
+    live = 'patch 1';
+    await open(t);
+    expect(strip, findsOneWidget);
+  });
+
+  testWidgets('a new app to install is offered, with its link when there is one', (t) async {
+    newApp = '';
+    await open(t);
+    expect(find.textContaining('Ask your office'), findsOneWidget);
+    expect(find.text('Get it'), findsNothing);
+    newApp = 'https://example.com/app';
+    await wait(t, const Duration(minutes: 15));
+    expect(t.takeException(), isNull);
+    await t.tap(find.text('Get it'));
+    expect(opened, 'https://example.com/app');
+  });
+
+  testWidgets('an automatic update comes before a new app', (t) async {
+    running = 'patch 0';
+    live = 'patch 1';
+    newApp = 'https://example.com/app';
+    await open(t);
+    expect(find.text('Refresh'), findsOneWidget);
+    expect(find.text('Get it'), findsNothing);
+  });
+
+  test('only a higher build number counts as a new app', () {
+    expect(newerAppLink('{"android": 27, "link": "https://x.y/a"}', 26), 'https://x.y/a');
+    expect(newerAppLink('{"android": 27, "link": ""}', 26), '');
+    expect(newerAppLink('{"android": 26, "link": "https://x.y/a"}', 26), isNull);
+    expect(newerAppLink('<html>Sign in to Wi-Fi</html>', 26), isNull);
+    expect(newerAppLink('[]', 26), isNull);
+  });
+
+  testWidgets('it can be turned off', (t) async {
     await open(t, enabled: false);
     live = '"two-br"';
     await wait(t, const Duration(hours: 2));

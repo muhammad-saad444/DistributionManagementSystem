@@ -1,13 +1,14 @@
 // "Update available": a page left open keeps running the version it was opened with, so it looks
 // now and then for a newer one on the website and offers a refresh. It never refreshes by itself,
-// because that would lose a half-filled invoice.
+// because that would lose a half-filled invoice. The Android app does the same with its automatic
+// updates, and also says when a whole new app has to be installed (site_version_app.dart).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'fast_firestore.dart';
-import 'site_version_stub.dart' if (dart.library.js_interop) 'site_version_web.dart' as site;
+import 'site_version_app.dart' if (dart.library.js_interop) 'site_version_web.dart' as site;
 
 /// The same release is marked differently depending on how it was compressed on the way
 /// (`"abc-br"`, `W/"abc-gzip"`); this keeps only the part that names the release.
@@ -17,12 +18,21 @@ String? releaseMark(String? etag) {
   return mark.isEmpty ? null : mark;
 }
 
-/// Shows a strip above [child] once the website has a newer version than the one running.
+/// Shows a strip above [child] once there is a newer version than the one running.
 class UpdateNotice extends StatefulWidget {
   final Widget child;
-  final bool enabled;
+  final bool? enabled;
+
+  /// The version running, where it can be asked for; otherwise the first [version] is taken as it.
+  final Future<String?> Function() running;
   final Future<String?> Function() version;
   final VoidCallback refresh;
+  final String readyText;
+  final String refreshLabel;
+
+  /// Where to get a newer app to install, '' when there is no link, null when there is none.
+  final Future<String?> Function() newerApp;
+  final void Function(String link) openLink;
 
   /// How often to look, and how long "Later" hides the strip.
   final Duration every;
@@ -34,9 +44,14 @@ class UpdateNotice extends StatefulWidget {
   const UpdateNotice({
     super.key,
     required this.child,
-    this.enabled = site.canRefresh,
+    this.enabled,
+    this.running = site.runningVersion,
     this.version = site.siteVersion,
     this.refresh = site.refreshPage,
+    this.readyText = site.updateReadyText,
+    this.refreshLabel = site.refreshLabel,
+    this.newerApp = site.newerApp,
+    this.openLink = site.openLinkOnPhone,
     this.every = const Duration(minutes: 15),
     this.later = const Duration(hours: 1),
     this.firstLook = const Duration(seconds: 20),
@@ -49,6 +64,7 @@ class UpdateNotice extends StatefulWidget {
 class _UpdateNoticeState extends State<UpdateNotice> with WidgetsBindingObserver {
   String? _running; // the version this page was opened with
   bool _available = false;
+  String? _newApp; // see [UpdateNotice.newerApp]
   bool _hidden = false;
   bool _looking = false;
   Timer? _first, _timer, _laterTimer;
@@ -56,7 +72,7 @@ class _UpdateNoticeState extends State<UpdateNotice> with WidgetsBindingObserver
   @override
   void initState() {
     super.initState();
-    if (!widget.enabled) return;
+    if (!(widget.enabled ?? site.canRefresh)) return;
     WidgetsBinding.instance.addObserver(this);
     _first = Timer(widget.firstLook, _look);
     _timer = Timer.periodic(widget.every, (_) => _look());
@@ -80,9 +96,13 @@ class _UpdateNoticeState extends State<UpdateNotice> with WidgetsBindingObserver
   Future<void> _look() async {
     if (_available || _looking) return;
     _looking = true;
+    _running ??= releaseMark(await widget.running());
     final now = releaseMark(await widget.version());
+    final newApp = await widget.newerApp();
     _looking = false;
-    if (!mounted || now == null) return;
+    if (!mounted) return;
+    if (newApp != _newApp && newApp != null) setState(() => _newApp = newApp);
+    if (now == null) return;
     if (_running == null) {
       _running = now;
     } else if (now != _running) {
@@ -98,7 +118,7 @@ class _UpdateNoticeState extends State<UpdateNotice> with WidgetsBindingObserver
 
   @override
   Widget build(BuildContext context) {
-    final show = _available && !_hidden;
+    final show = (_available || _newApp != null) && !_hidden;
     // The same widgets around [child] whether or not the strip shows, so it keeps what's typed.
     return Column(
       children: [
@@ -120,21 +140,31 @@ class _UpdateNoticeState extends State<UpdateNotice> with WidgetsBindingObserver
               children: [
                 const Icon(Icons.system_update_alt, size: 18, color: AppColors.amberDark),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Update available. Save your work, then refresh.',
-                    style: TextStyle(color: AppColors.text, fontSize: 13),
+                    _available
+                        ? widget.readyText
+                        : _newApp!.isEmpty
+                            ? 'A new version of the app is out. Ask your office for it.'
+                            : 'A new version of the app is out. Please install it.',
+                    style: const TextStyle(color: AppColors.text, fontSize: 13),
                   ),
                 ),
                 TextButton(onPressed: _later, child: const Text('Later')),
-                // Saves on their way are let through first.
-                ValueListenableBuilder<int>(
-                  valueListenable: savesSyncing,
-                  builder: (context, n, _) => TextButton(
-                    onPressed: n > 0 ? null : widget.refresh,
-                    child: Text(n > 0 ? 'Syncing…' : 'Refresh', style: const TextStyle(fontWeight: FontWeight.w700)),
+                if (_available)
+                  // Saves on their way are let through first.
+                  ValueListenableBuilder<int>(
+                    valueListenable: savesSyncing,
+                    builder: (context, n, _) => TextButton(
+                      onPressed: n > 0 ? null : widget.refresh,
+                      child: Text(n > 0 ? 'Syncing…' : widget.refreshLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  )
+                else if (_newApp!.isNotEmpty)
+                  TextButton(
+                    onPressed: () => widget.openLink(_newApp!),
+                    child: const Text('Get it', style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
-                ),
               ],
             ),
           ),

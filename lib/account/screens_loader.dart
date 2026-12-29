@@ -11,7 +11,7 @@ import '../Admin/office_screens.dart' deferred as office;
 import '../crm/crm_ui.dart';
 import '../home.dart' deferred as booker;
 import '../ui/app_splash.dart';
-import '../ui/site_version_stub.dart' if (dart.library.js_interop) '../ui/site_version_web.dart' as site;
+import '../ui/site_version_app.dart' if (dart.library.js_interop) '../ui/site_version_web.dart' as site;
 
 enum ScreenSet { booker, office }
 
