@@ -30,6 +30,7 @@ import '../audit/audit_screen.dart';
 import '../cheques/cheques_screen.dart';
 import '../inventory/schemes_screen.dart';
 import '../invoices/company_profile_screen.dart';
+import '../ai/ask_bot.dart';
 import '../ai/ask_live.dart';
 
 // Design tokens
@@ -188,7 +189,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   width: 248,
                   child: _buildSidebarContent(isCollapsed: false, isDrawer: false),
                 ),
-              Expanded(child: _buildBody()),
+              Expanded(
+                child: Stack(children: [
+                  Positioned.fill(child: _buildBody()),
+                  // On the dashboard only: other pages have their own button in this corner.
+                  if (_selectedIndex == 0 && _visibleMenu.contains(menuTitles.indexOf('Ask depotOS')))
+                    Positioned(right: 12, bottom: 10, child: AskBot(onTap: () => _openPage('Ask depotOS'))),
+                ]),
+              ),
             ],
           ),
         );

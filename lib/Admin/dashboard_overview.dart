@@ -143,7 +143,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
               ]),
               if (s != null)
                 Padding(
-                  padding: EdgeInsets.fromLTRB(pad, 14, pad, 30),
+                  padding: EdgeInsets.fromLTRB(pad, 14, pad, 130), // room for the robot in the corner
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     _moneyRow(s, w - pad * 2),
                     if (Account.has('purchases')) ...[
