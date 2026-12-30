@@ -1,0 +1,93 @@
+// "Ask depotOS" in the office's menu, on the company's own records: the same ones the dashboard
+// counts, kept in sync while the page is open. Read-only. Nothing asked here leaves the app; the
+// questions are matched by their words (ask_words.dart) until OpenAI is connected.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../Admin/dashboard_data.dart';
+import '../account/account.dart';
+import '../ui/app_theme.dart';
+import 'ask_data.dart';
+import 'ask_screen.dart';
+import 'ask_words.dart';
+
+/// The names of [docs] (products) still on sale.
+List<String> productsOnSale(Iterable<Map<String, dynamic>> docs) => [
+      for (final m in docs)
+        if (m['active'] != false && (m['productName'] ?? '').toString().trim().isNotEmpty) m['productName'].toString().trim(),
+    ];
+
+AskBusiness businessFrom(BusinessRecords r, List<String> products, DateTime now) => AskBusiness(
+      now: now,
+      invoices: r.invoices,
+      entries: r.entries,
+      shops: [for (final m in r.customers) AskShop((m['name'] ?? '').toString().trim(), area: (m['area'] ?? '').toString().trim())],
+      products: products,
+      bookers: r.bookerNames,
+    );
+
+class AskLiveScreen extends StatefulWidget {
+  const AskLiveScreen({super.key});
+
+  @override
+  State<AskLiveScreen> createState() => _AskLiveScreenState();
+}
+
+class _AskLiveScreenState extends State<AskLiveScreen> {
+  final _subs = <StreamSubscription<Object?>>[];
+  BusinessRecords? _records;
+  List<String>? _products;
+  bool _live = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _subs.add(watchBusiness().listen((r) {
+      if (mounted) setState(() => (_records, _live) = r);
+    }));
+    _subs.add(companyCol('products').snapshots().listen((s) {
+      if (mounted) setState(() => _products = productsOnSale(s.docs.map((d) => d.data())));
+    }, onError: (Object e) {
+      debugPrint('Ask: products not read: $e'); // only the unsold ones are missed
+      if (mounted) setState(() => _products = const []);
+    }));
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  AskBusiness _business() => businessFrom(_records!, _products!, DateTime.now());
+
+  @override
+  Widget build(BuildContext context) {
+    // On a small screen the menu's own bar already shows the title.
+    final titleBar = MediaQuery.sizeOf(context).width >= 900;
+    if (_records == null || _products == null) {
+      return Scaffold(
+        appBar: titleBar ? AppBar(title: const Text('Ask depotOS')) : null,
+        body: const Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 14),
+            Text('Getting your records…', style: TextStyle(color: AppColors.muted)),
+          ]),
+        ),
+      );
+    }
+    return AskScreen(
+      title: 'Ask depotOS',
+      titleBar: titleBar,
+      notice: _live ? null : 'Checking for newer records. Answers may be missing the latest ones.',
+      // Without the khata there are no payments, so every invoice would look unpaid.
+      topics: {...AskTopic.values}..removeAll([if (!Account.has('khata')) AskTopic.dues]),
+      business: _business,
+      understand: (q) async => namesOne(q, _business()) ? null : understandWords(q),
+    );
+  }
+}

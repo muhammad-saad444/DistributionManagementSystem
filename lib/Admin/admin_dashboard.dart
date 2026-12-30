@@ -30,6 +30,7 @@ import '../audit/audit_screen.dart';
 import '../cheques/cheques_screen.dart';
 import '../inventory/schemes_screen.dart';
 import '../invoices/company_profile_screen.dart';
+import '../ai/ask_live.dart';
 
 // Design tokens
 class _Tokens {
@@ -76,6 +77,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     "Cheques",
     "Schemes",
     "Distributor Details",
+    "Ask depotOS",
   ];
 
   // The module each menu item needs (null = always shown). The super admin chooses each company's modules.
@@ -104,6 +106,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     null, // Cheques from shops (admins only)
     null, // Schemes (trade schemes run on products)
     null, // Distributor Details
+    null, // Ask depotOS
   ];
 
   final List<IconData> menuIcons = [
@@ -131,6 +134,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Icons.money_outlined,
     Icons.local_offer_outlined,
     Icons.business_outlined,
+    Icons.auto_awesome_outlined,
   ];
 
 
@@ -142,7 +146,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // The sidebar's sections, by menu index.
   static const _groups = <(String, List<int>)>[
-    ('', [0]),
+    ('', [0, 24]),
     ('SALES', [7, 8, 19, 9, 10, 11]),
     ('ACCOUNTS', [15, 18, 21, 17, 16, 20]),
     ('STOCK', [1, 2, 3, 5, 22]),
@@ -364,6 +368,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     'accounts', // Cheques
     'stock', // Schemes
     null, // Distributor Details (see _visibleMenu)
+    'sales', // Ask depotOS
   ];
 
   List<int> get _visibleMenu => [
@@ -403,6 +408,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       const ChequesScreen(),
       const SchemesScreen(),
       const CompanyProfileScreen(inMenu: true),
+      const AskLiveScreen(),
     ];
     return pages[_selectedIndex];
   }

@@ -154,7 +154,7 @@ AskAnswer _sales(AskQuery q, AskBusiness b) {
   final top = areas.entries.toList()..sort((x, y) => y.value.compareTo(x.value));
   return AskAnswer(
     count == 0 ? 'No sales $name' : '${_rs(sold)} sold $name',
-    detail: '${_count(count, 'invoice')}, ${_rs(recovered)} recovered.$change',
+    detail: '${_count(count, 'invoice')}${b.entries.isEmpty ? '' : ', ${_rs(recovered)} recovered'}.$change',
     rows: [for (final a in top.take(5)) AskRow(a.key, _rs(a.value), share: a.value / top.first.value)],
     basis: 'Invoices dated ${span.label}, after discount${top.isEmpty ? '' : ', by area'}.',
     next: ['How is each booker doing $name?', 'Which shops owe the most?'],
@@ -183,18 +183,26 @@ AskAnswer _dues(AskBusiness b) {
 }
 
 AskAnswer _stopped(AskQuery q, AskBusiness b) {
+  // Shops go by name on invoices. Where two shops share a name, the area tells them apart.
+  String low(String s) => s.trim().toLowerCase();
+  final shops = <String, AskShop>{for (final s in b.shops) if (low(s.name).isNotEmpty) '${low(s.name)}\u0000${low(s.area)}': s}.values.toList();
+  final seen = <String>{}, shared = <String>{};
+  for (final s in shops) {
+    if (!seen.add(low(s.name))) shared.add(low(s.name));
+  }
+  String key(String name, String area) => shared.contains(low(name)) ? '${low(name)}\u0000${low(area)}' : low(name);
   final last = <String, DateTime>{};
   final total = <String, double>{};
   for (final i in b.invoices) {
-    final shop = i.customer.trim();
+    final shop = key(i.customer, i.area);
     if (last[shop] == null || i.date.isAfter(last[shop]!)) last[shop] = i.date;
     total[shop] = (total[shop] ?? 0) + i.amount;
   }
   final today = DateTime.utc(b.now.year, b.now.month, b.now.day);
   final quiet = <(AskShop, int)>[];
   var never = 0;
-  for (final s in b.shops) {
-    final d = last[s.name.trim()];
+  for (final s in shops) {
+    final d = last[key(s.name, s.area)];
     if (d == null) {
       never++;
       continue;
@@ -203,7 +211,7 @@ AskAnswer _stopped(AskQuery q, AskBusiness b) {
     if (days >= q.days) quiet.add((s, days));
   }
   // The shops worth most to win back come first.
-  double worth((AskShop, int) x) => total[x.$1.name.trim()] ?? 0;
+  double worth((AskShop, int) x) => total[key(x.$1.name, x.$1.area)] ?? 0;
   quiet.sort((x, y) => worth(y).compareTo(worth(x)));
   final days = _count(q.days, 'day');
   return AskAnswer(
@@ -274,7 +282,7 @@ AskAnswer _bookers(AskQuery q, AskBusiness b) {
     rows: [
       for (final x in best)
         AskRow(x.name, _rs(x.sales),
-            sub: '${_count(x.invoices, 'invoice')} · ${_rs(x.recovered)} recovered', share: top <= 0 ? 0 : (x.sales / top).clamp(0, 1).toDouble()),
+            sub: '${_count(x.invoices, 'invoice')}${b.entries.isEmpty ? '' : ' · ${_rs(x.recovered)} recovered'}', share: top <= 0 ? 0 : (x.sales / top).clamp(0, 1).toDouble()),
     ],
     basis: 'Invoices and payments dated ${span.label}.',
     next: ['How are sales $name?', 'Which shops owe the most?'],

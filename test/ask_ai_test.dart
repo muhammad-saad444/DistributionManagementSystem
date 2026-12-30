@@ -135,12 +135,60 @@ void main() {
     }
   });
 
-  test('the live app does not include the demo yet', () {
+  test('a question about one area, booker, shop or product is not given the company figure', () {
+    final d = sampleBusiness(now);
+    for (final q in ['sales in Canal Road', 'sales canal this month', 'how much does Rose Mart owe', 'sales of Black Tea 450g', 'Booker Three sales']) {
+      expect(namesOne(q, d), isTrue, reason: q);
+    }
+    for (final q in [...askExamples, 'aaj ki sale kitni hai', 'kis dukan ne 15 din se order nahi kiya']) {
+      expect(namesOne(q, d), isFalse, reason: q);
+    }
+  });
+
+  test('two shops with one name are told apart by area; the same shop saved twice counts once', () {
+    final a = answer(
+        const AskQuery(AskTopic.stopped),
+        AskBusiness(
+          now: now,
+          invoices: [
+            DashInvoice(id: '1', date: DateTime(2026, 12, 30), amount: 10, customer: 'Madina ', userId: 'u', area: 'North'),
+            DashInvoice(id: '2', date: DateTime(2026, 10, 1), amount: 20, customer: 'MADINA', userId: 'u', area: 'south'),
+            DashInvoice(id: '3', date: DateTime(2026, 10, 1), amount: 5, customer: 'Noor', userId: 'u'),
+          ],
+          entries: const [],
+          shops: const [
+            AskShop('Madina', area: 'North'),
+            AskShop('Madina', area: 'South'),
+            AskShop('Noor', area: 'East'),
+            AskShop('Noor', area: 'East'),
+          ],
+          products: const [],
+          bookers: const {},
+        ));
+    expect(a.rows.map((r) => '${r.title} ${r.sub}'), ['Madina South · bought Rs 20 before', 'Noor East · bought Rs 5 before']);
+  });
+
+  test('the live app never includes the made-up data', () {
     final users = Directory('lib').listSync(recursive: true).whereType<File>().where((f) =>
-        !f.path.replaceAll('\\', '/').startsWith('lib/ai/') &&
+        !f.path.endsWith('ask_demo.dart') &&
         f.path.endsWith('.dart') &&
-        RegExp(r'''import .*\bai/(ask|sample)_''').hasMatch(f.readAsStringSync()));
+        RegExp(r'''import .*(sample_business|ask_demo)''').hasMatch(f.readAsStringSync()));
     expect(users.map((f) => f.path), isEmpty);
+  });
+
+  testWidgets('without the khata module, nothing about money owed is offered or answered', (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: AskScreen(
+            business: () => b,
+            understand: (q) async => understandWords(q),
+            title: 'Ask depotOS',
+            topics: {...AskTopic.values}..remove(AskTopic.dues))));
+    expect(find.text('Which shops owe the most?'), findsNothing);
+    await t.enterText(find.byType(TextField), 'who owes the most');
+    await t.testTextInput.receiveAction(TextInputAction.send);
+    await t.pumpAndSettle();
+    expect(find.text("I can't answer that yet"), findsOneWidget);
+    expect(find.text('Which shops owe the most?'), findsNothing);
   });
 
   testWidgets('asking on a phone: waiting, answer, unknown question, failure', (t) async {
@@ -148,7 +196,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     var reply = Completer<AskQuery?>();
-    await t.pumpWidget(MaterialApp(home: AskScreen(business: b, understand: (_) => reply.future, notice: 'Demo')));
+    await t.pumpWidget(MaterialApp(home: AskScreen(business: () => b, understand: (_) => reply.future, notice: 'Demo')));
     expect(find.text('Demo'), findsOneWidget);
 
     await t.tap(find.text('Which shops owe the most?'));

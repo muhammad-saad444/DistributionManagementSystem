@@ -8,14 +8,15 @@ import 'ask_words.dart';
 import 'sample_business.dart';
 
 void main() {
+  final business = sampleBusiness(DateTime.now());
   WidgetsFlutterBinding.ensureInitialized(); // before the theme, which loads its font
   runApp(MaterialApp(
     title: 'Ask depotOS AI (demo)',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light(),
     home: AskScreen(
-      business: sampleBusiness(DateTime.now()),
-      understand: (q) async => understandWords(q),
+      business: () => business,
+      understand: (q) async => namesOne(q, business) ? null : understandWords(q),
       notice: "Demo: made-up shops and sales. OpenAI isn't connected yet.",
     ),
   ));

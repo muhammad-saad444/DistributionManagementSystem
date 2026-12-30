@@ -6,10 +6,21 @@ import '../ui/app_theme.dart';
 import 'ask_data.dart';
 
 class AskScreen extends StatefulWidget {
-  final AskBusiness business;
+  final AskBusiness Function() business; // read when a question is asked, so answers use the latest records
   final Understand understand;
   final String? notice; // shown under the title, e.g. that the data is made up
-  const AskScreen({super.key, required this.business, required this.understand, this.notice});
+  final String title;
+  final bool titleBar; // false where the page already has a title
+  final Set<AskTopic> topics; // what this company may ask about
+  const AskScreen({
+    super.key,
+    required this.business,
+    required this.understand,
+    this.notice,
+    this.title = 'Ask depotOS AI',
+    this.titleBar = true,
+    this.topics = const {...AskTopic.values},
+  });
 
   @override
   State<AskScreen> createState() => _AskScreenState();
@@ -22,13 +33,21 @@ class _Turn {
 }
 
 class _AskScreenState extends State<AskScreen> {
-  static const _notYet = AskAnswer(
+  AskAnswer get _notYet => AskAnswer(
     "I can't answer that yet",
-    detail: 'I can answer questions about sales, shops that owe money, shops that stopped ordering, products and bookers, '
-        'for today, yesterday, this or last week, and this or last month.',
-    next: askExamples,
+    detail: 'I can answer for the whole company, not one shop, area, product or booker: sales, '
+        '${widget.topics.contains(AskTopic.dues) ? 'shops that owe money, ' : ''}shops that stopped ordering, products and bookers. '
+        'Ask about today, yesterday, this or last week, or this or last month.',
+    next: _examples,
   );
   static const _failed = AskAnswer("Couldn't get an answer", detail: 'Check your internet connection, then ask again.');
+
+  /// [questions] this company has the records for.
+  List<String> _allowed(List<String> questions) => [
+        for (final q in questions)
+          if (widget.topics.contains(AskTopic.dues) || !q.contains('owe')) q,
+      ];
+  List<String> get _examples => _allowed(askExamples);
 
   final _text = TextEditingController();
   final _focus = FocusNode();
@@ -56,7 +75,7 @@ class _AskScreenState extends State<AskScreen> {
     AskAnswer result;
     try {
       final query = await widget.understand(q);
-      result = query == null ? _notYet : answer(query, widget.business);
+      result = query == null || !widget.topics.contains(query.topic) ? _notYet : answer(query, widget.business());
     } catch (e) {
       debugPrint('Ask: $e');
       result = _failed;
@@ -78,7 +97,7 @@ class _AskScreenState extends State<AskScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ask depotOS AI')),
+      appBar: widget.titleBar ? AppBar(title: Text(widget.title)) : null,
       body: SafeArea(
         child: Column(children: [
           if (widget.notice != null)
@@ -112,7 +131,7 @@ class _AskScreenState extends State<AskScreen> {
         const SizedBox(height: 6),
         const Text('Ask in English or Roman Urdu.', style: TextStyle(color: AppColors.muted, fontSize: 14)),
         const SizedBox(height: 18),
-        _questions(askExamples),
+        _questions(_examples),
       ]);
 
   Widget _questions(List<String> list) => Wrap(spacing: 8, runSpacing: 8, children: [
@@ -139,7 +158,7 @@ class _AskScreenState extends State<AskScreen> {
             )
           else ...[
             _card(t.answer!),
-            if (latest && t.answer!.next.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _questions(t.answer!.next)),
+            if (latest && t.answer!.next.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _questions(_allowed(t.answer!.next))),
           ],
         ]),
       );

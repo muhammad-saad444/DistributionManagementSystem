@@ -315,10 +315,49 @@ class DashboardLive {
   const DashboardLive(this.stats, {required this.live});
 }
 
-/// The dashboard, kept in sync: the first reading comes from what this device saved last time
+/// The company's records, read and tidied: what the dashboard and "Ask depotOS" both count from.
+class BusinessRecords {
+  final List<DashInvoice> invoices;
+  final List<DashEntry> entries;
+  final Map<String, String> bookerNames;
+  final List<Map<String, dynamic>> customers;
+  final int pendingOrders;
+  final double pendingOrdersValue;
+  const BusinessRecords({
+    required this.invoices,
+    required this.entries,
+    required this.bookerNames,
+    required this.customers,
+    this.pendingOrders = 0,
+    this.pendingOrdersValue = 0,
+  });
+
+  DashboardStats stats() {
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month);
+    return DashboardStats.compute(
+      now: now,
+      invoices: invoices,
+      entries: entries,
+      bookerNames: bookerNames,
+      customers: customers.length,
+      newCustomersThisMonth: customers.where((m) {
+        final c = m['createdAt'];
+        return c is Timestamp && !c.toDate().isBefore(monthStart);
+      }).length,
+      pendingOrders: pendingOrders,
+      pendingOrdersValue: pendingOrdersValue,
+    );
+  }
+}
+
+/// The dashboard, kept in sync (see [watchBusiness]).
+Stream<DashboardLive> watchDashboardStats() => watchBusiness().map((r) => DashboardLive(r.$1.stats(), live: r.$2));
+
+/// The records, kept in sync, and whether all of them came from the server: the first reading comes from what this device saved last time
 /// (instant), then a new one whenever data arrives from the server or anything changes there
 /// (a new invoice, a payment). Parts the company can't read (a module that is off) count as empty.
-Stream<DashboardLive> watchDashboardStats() {
+Stream<(BusinessRecords, bool)> watchBusiness() {
   final queries = <Query<Map<String, dynamic>>>[
     companyCol('invoices'),
     companyCol('khata_entries'),
@@ -332,7 +371,7 @@ Stream<DashboardLive> watchDashboardStats() {
   final subs = <StreamSubscription<Object?>>[];
   var isBooker = (String uid, String email) => true;
   Timer? soon;
-  late final StreamController<DashboardLive> out;
+  late final StreamController<(BusinessRecords, bool)> out;
 
   void emit() {
     // Several lists usually arrive together: work the figures out once for the batch.
@@ -342,11 +381,11 @@ Stream<DashboardLive> watchDashboardStats() {
       // Nothing known about sales yet (or only an empty saved copy): don't show zeros that aren't real.
       if (inv == null && !fromServer[0]) return;
       if (inv != null && inv.metadata.isFromCache && inv.docs.isEmpty) return;
-      if (!out.isClosed) out.add(DashboardLive(_statsFrom(latest, isBooker), live: fromServer.every((x) => x)));
+      if (!out.isClosed) out.add((_recordsFrom(latest, isBooker), fromServer.every((x) => x)));
     });
   }
 
-  out = StreamController<DashboardLive>(
+  out = StreamController<(BusinessRecords, bool)>(
     onListen: () {
       bookerFilter(cached: true).then((f) {
         isBooker = f;
@@ -404,14 +443,13 @@ Future<DashboardStats> loadDashboardStats() async {
   try {
     isBooker = await bookerFilter();
   } catch (_) {}
-  return _statsFrom(results, isBooker);
+  return _recordsFrom(results, isBooker).stats();
 }
 
-/// The dashboard from the six lists: invoices, khata entries, office recoveries, customers,
+/// The records from the six lists: invoices, khata entries, office recoveries, customers,
 /// pending sales orders, sessions (any may be null: not readable).
-DashboardStats _statsFrom(
+BusinessRecords _recordsFrom(
     List<QuerySnapshot<Map<String, dynamic>>?> results, bool Function(String uid, String email) isBooker) {
-  final now = DateTime.now();
   final invoices = <DashInvoice>[];
   for (final d in results[0]?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
     final m = d.data();
@@ -458,13 +496,6 @@ DashboardStats _statsFrom(
     ));
   }
 
-  final monthStart = DateTime(now.year, now.month);
-  final customerDocs = results[3]?.docs ?? const [];
-  final newShops = customerDocs.where((d) {
-    final c = d.data()['createdAt'];
-    return c is Timestamp && !c.toDate().isBefore(monthStart);
-  }).length;
-
   final orders = results[4]?.docs ?? const [];
   double ordersValue = 0;
   for (final o in orders) {
@@ -484,13 +515,11 @@ DashboardStats _statsFrom(
     names[uid] = name.isEmpty ? 'Booker' : name;
   }
 
-  return DashboardStats.compute(
-    now: now,
+  return BusinessRecords(
     invoices: invoices,
     entries: entries,
     bookerNames: names,
-    customers: customerDocs.length,
-    newCustomersThisMonth: newShops,
+    customers: [for (final d in results[3]?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.data()],
     pendingOrders: orders.length,
     pendingOrdersValue: ordersValue,
   );

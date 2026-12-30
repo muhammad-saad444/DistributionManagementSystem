@@ -38,6 +38,24 @@ int _quietDays(String q) {
   };
 }
 
+const _everyday = {'the', 'and', 'market', 'area', 'town', 'road', 'block', 'phase', 'sector', 'city', 'old', 'new', 'main', 'booker', 'admin', 'office', 'shop', 'sale', 'sales', 'order', 'team'};
+
+/// The question names one area, booker, shop or product. There is only a figure for the whole
+/// company, so it must not be given as if it were theirs.
+bool namesOne(String question, AskBusiness b) {
+  List<String> words(String s) => s.toLowerCase().split(RegExp(r'[^\p{L}\p{N}]+', unicode: true)).where((w) => w.isNotEmpty).toList();
+  final q = words(question);
+  final text = ' ${q.join(' ')} ';
+  bool whole(String name) {
+    final n = words(name).join(' ');
+    return n.length >= 3 && !_everyday.contains(n) && text.contains(' $n ');
+  }
+
+  final asked = q.toSet();
+  bool part(String name) => words(name).any((w) => w.length >= 3 && !_everyday.contains(w) && asked.contains(w));
+  return b.bookers.values.any(part) || {for (final s in b.shops) s.area}.any(part) || b.shops.any((s) => whole(s.name)) || b.products.any(whole);
+}
+
 AskQuery? understandWords(String question) {
   final q = question.toLowerCase().replaceAll('’', "'");
   if (_stopped.hasMatch(q)) return AskQuery(AskTopic.stopped, days: _quietDays(q));
