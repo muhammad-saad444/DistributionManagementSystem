@@ -44,7 +44,11 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
   void initState() {
     super.initState();
     _subs.add(watchBusiness().listen((r) {
-      if (mounted) setState(() => (_records, _live) = r);
+      if (!mounted) return;
+      setState(() {
+        _records = r.$1;
+        _live = r.$2;
+      });
     }));
     _subs.add(companyCol('products').snapshots().listen((s) {
       if (mounted) setState(() => _products = productsOnSale(s.docs.map((d) => d.data())));

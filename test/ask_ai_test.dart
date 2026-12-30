@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:an_agency/Admin/dashboard_data.dart';
 import 'package:an_agency/ai/ask_data.dart';
+import 'package:an_agency/ai/ask_live.dart';
 import 'package:an_agency/ai/ask_screen.dart';
 import 'package:an_agency/ai/ask_words.dart';
 import 'package:an_agency/ai/sample_business.dart';
@@ -166,6 +167,25 @@ void main() {
           bookers: const {},
         ));
     expect(a.rows.map((r) => '${r.title} ${r.sub}'), ['Madina South · bought Rs 20 before', 'Noor East · bought Rs 5 before']);
+  });
+
+  test('the company records become what the answers count from', () {
+    final live = businessFrom(
+      BusinessRecords(invoices: b.invoices, entries: b.entries, bookerNames: b.bookers, customers: const [
+        {'name': ' C ', 'area': 'North'},
+        {'name': null},
+      ]),
+      productsOnSale(const [
+        {'productName': 'Tea '},
+        {'productName': 'Salt', 'active': true},
+        {'productName': 'Old', 'active': false},
+        {'productName': ''},
+      ]),
+      now,
+    );
+    expect(live.products, ['Tea', 'Salt']);
+    expect(answer(const AskQuery(AskTopic.stopped), live).rows.single.title, 'C');
+    expect(answer(const AskQuery(AskTopic.dues), live).headline, ask('who owes the most').headline);
   });
 
   test('the live app never includes the made-up data', () {
