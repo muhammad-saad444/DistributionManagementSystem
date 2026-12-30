@@ -60,6 +60,8 @@ msix_config:
 
 flutter:
   uses-material-design: true
+  assets:
+    - shorebird.yaml
 
   # Add your assets here (ensure these folders exist)
 #  assets:
