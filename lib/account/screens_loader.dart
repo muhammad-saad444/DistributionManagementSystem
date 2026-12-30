@@ -8,9 +8,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../Admin/office_screens.dart' deferred as office;
-import '../crm/crm_ui.dart';
 import '../home.dart' deferred as booker;
 import '../ui/app_splash.dart';
+import '../ui/start_up.dart';
 import '../ui/site_version_app.dart' if (dart.library.js_interop) '../ui/site_version_web.dart' as site;
 
 enum ScreenSet { booker, office }
@@ -95,23 +95,11 @@ class _LoadedScreenState extends State<LoadedScreen> {
     if (_ready) return widget.builder();
     if (!_failed) return const AppSplash();
     // No signal, or the website was updated since this page was opened. A refresh fixes both.
-    return Scaffold(
-      backgroundColor: CrmTokens.bg,
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.cloud_off, size: 48, color: CrmTokens.navy),
-            const SizedBox(height: 16),
-            Text("Couldn't finish loading", textAlign: TextAlign.center, style: CrmTokens.display(size: 20)),
-            const SizedBox(height: 10),
-            Text('Check your internet connection, then refresh.',
-                textAlign: TextAlign.center, style: CrmTokens.body(size: 14, color: CrmTokens.muted)),
-            const SizedBox(height: 24),
-            FilledButton(onPressed: widget.refresh, child: const Text('Refresh')),
-          ]),
-        ),
-      ),
+    return ProblemPage(
+      title: "Couldn't finish loading",
+      message: 'Check your internet connection, then refresh.',
+      button: 'Refresh',
+      onPressed: widget.refresh,
     );
   }
 }

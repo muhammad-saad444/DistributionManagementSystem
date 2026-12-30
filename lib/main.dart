@@ -4,9 +4,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'AuthorhomeScreen.dart';
 import 'account/saved_account.dart';
-import 'ui/app_splash.dart';
 import 'ui/app_theme.dart';
 import 'ui/fast_firestore.dart';
+import 'ui/start_up.dart';
 import 'ui/update_notice.dart';
 
 void main() async {
@@ -24,7 +24,7 @@ class MyApp extends StatelessWidget {
   static Future<void> _initializeFirebase() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
-    ).timeout(const Duration(seconds: 15));
+    );
     // Keep what was read on this device (the web doesn't by default), so the next open shows the
     // last data straight away and only fetches what changed.
     FirebaseFirestore.instance.settings = const Settings(
@@ -40,27 +40,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       builder: (context, child) => UpdateNotice(child: SyncStatus(child: child ?? const SizedBox.shrink())),
-      home: FutureBuilder(
-        future: _ready,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Scaffold(
-              body: Center(
-                child: SelectableText(
-                  "Firebase Error: ${snapshot.error}",
-                  style: const TextStyle(color: Colors.red),
-                ),
-              ),
-            );
-          }
-
-          if (snapshot.connectionState == ConnectionState.done) {
-            return const AuthOrHome(); // Ensure this maps correctly to AuthScreen/HomeScreen
-          }
-
-          return const AppSplash();
-        },
-      ),
+      home: StartUp(ready: _ready, child: const AuthOrHome()),
     );
   }
 }
