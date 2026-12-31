@@ -17,7 +17,7 @@ void main() {
     home: AskScreen(
       business: () => business,
       understand: (q) async => namesOne(q, business) ? null : understandWords(q),
-      notice: "Demo: made-up shops and sales. OpenAI isn't connected yet.",
+      notice: "Demo: made-up shops and sales. Claude isn't connected here.",
     ),
   ));
 }

@@ -1,6 +1,6 @@
 // "Ask depotOS" in the office's menu, on the company's own records: the same ones the dashboard
-// counts, kept in sync while the page is open. Read-only. Nothing asked here leaves the app; the
-// questions are matched by their words (ask_words.dart) until OpenAI is connected.
+// counts, kept in sync while the page is open. Read-only. The records never leave the app; only the
+// question goes to Claude (ask_claude.dart), and not when it names a shop, area, booker or product.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../Admin/dashboard_data.dart';
 import '../account/account.dart';
 import '../ui/app_theme.dart';
+import 'ask_claude.dart';
 import 'ask_data.dart';
 import 'ask_screen.dart';
 import 'ask_words.dart';
@@ -91,7 +92,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
       // Without the khata there are no payments, so every invoice would look unpaid.
       topics: {...AskTopic.values}..removeAll([if (!Account.has('khata')) AskTopic.dues]),
       business: _business,
-      understand: (q) async => namesOne(q, _business()) ? null : understandWords(q),
+      understand: (q) async => namesOne(q, _business()) ? null : askClaude(q),
     );
   }
 }

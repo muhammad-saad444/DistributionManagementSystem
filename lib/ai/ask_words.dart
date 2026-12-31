@@ -1,4 +1,4 @@
-// Stands in for the AI until OpenAI is connected: picks the report by the words in the question, in
+// Stands in for Claude when it can't be reached: picks the report by the words in the question, in
 // English or Roman Urdu. Anything it isn't sure of gets null, never an answer to another question.
 import 'ask_data.dart';
 

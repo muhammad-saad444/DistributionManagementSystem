@@ -1,0 +1,15 @@
+{
+  "name": "depotos-ask",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node -e \"fs.copyFileSync('../../firestore.rules','test/app.rules')\" && firebase emulators:exec --config test/firebase.json --only firestore --project demo-ask \"node --test test/server.test.js\"",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

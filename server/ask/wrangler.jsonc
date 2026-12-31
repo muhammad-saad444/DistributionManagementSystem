@@ -1,0 +1,16 @@
+{
+  // The server behind "Ask depotOS". The Anthropic key is NOT here: it is saved in Cloudflare as a
+  // Secret named ANTHROPIC_API_KEY.
+  "name": "depotos-ask",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "PROJECT": "agency-a1546",
+    "SITES": "https://agency-a1546.web.app,https://agency-a1546.firebaseapp.com",
+    "PER_USER": "50", // questions a day
+    "PER_DAY": "500" // questions a day, everyone together
+  },
+  "durable_objects": { "bindings": [{ "name": "LIMITS", "class_name": "Limits" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limits"] }],
+  "observability": { "enabled": true }
+}
