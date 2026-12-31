@@ -2,10 +2,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:an_agency/account/account.dart';
 import 'package:an_agency/ai/ask_claude.dart';
 import 'package:an_agency/ai/ask_data.dart';
-import 'package:an_agency/ai/ask_live.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -66,13 +64,6 @@ void main() {
         [for (final m in RegExp("'(\\w+)'").allMatches(RegExp('$name = \\[(.*?)\\]').firstMatch(js)![1]!)) m[1]!];
     expect(list('TOPICS'), [for (final t in AskTopic.values) t.name, 'none']);
     expect(list('PERIODS'), [for (final p in AskPeriod.values) p.name]);
-  });
-
-  test("only depotOS's own login asks Claude", () {
-    addTearDown(() => Account.isSuperAdmin = false);
-    expect(asksClaude, isFalse);
-    Account.isSuperAdmin = true;
-    expect(asksClaude, isTrue);
   });
 
   test('no Anthropic key in the code', () {

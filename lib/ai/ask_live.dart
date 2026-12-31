@@ -1,8 +1,7 @@
 // "Ask depotOS" in the office's menu, on the company's own records: the same ones the dashboard
-// counts, kept in sync while the page is open. Read-only. The records never leave the app; only the
-// question goes to Claude (ask_claude.dart), and not when it names a shop, area, booker or product.
-// For now only depotOS's own login uses Claude; companies' questions are matched by their words
-// (ask_words.dart) and stay in the app until they have agreed.
+// counts, kept in sync while the page is open. Read-only. For every company: the question goes
+// to Claude (ask_claude.dart), but not when it names a shop, area, booker or product. The records stay
+// in the app, except that suggestions are asked for with figures under codes (ask_advice.dart).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,14 +14,6 @@ import 'ask_claude.dart';
 import 'ask_data.dart';
 import 'ask_screen.dart';
 import 'ask_words.dart';
-
-/// Whether this person's questions go to Claude.
-bool get asksClaude => Account.isSuperAdmin;
-
-/// The companies whose figures (without names) may go to Claude for suggestions. A company is added
-/// once it has agreed.
-const adviceCompanies = {'demo-company'};
-bool get getsAdvice => asksClaude && adviceCompanies.contains(Account.companyId);
 
 /// The names of [docs] (products) still on sale.
 List<String> productsOnSale(Iterable<Map<String, dynamic>> docs) => [
@@ -56,7 +47,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
   @override
   void initState() {
     super.initState();
-    if (asksClaude) readyClaude();
+    readyClaude();
     _subs.add(watchBusiness().listen((r) {
       if (!mounted) return;
       setState(() {
@@ -84,7 +75,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
     if (_missed) setState(() => _missed = false);
     if (namesOne(q, _business())) return null;
     final words = understandWords(q);
-    if (!asksClaude || words?.topic == AskTopic.advice) return words;
+    if (words?.topic == AskTopic.advice) return words;
     return askClaude(q, onMissed: () {
       if (mounted) setState(() => _missed = true);
     });
@@ -106,7 +97,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
     final titleBar = MediaQuery.sizeOf(context).width >= 900;
     if (_records == null || _products == null) {
       return Scaffold(
-        appBar: titleBar ? AppBar(title: const Text('Ask depotOS')) : null,
+        appBar: titleBar ? AppBar(title: const Text('Ask depotOS AI')) : null,
         body: const Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             CircularProgressIndicator(),
@@ -117,7 +108,6 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
       );
     }
     return AskScreen(
-      title: asksClaude ? 'Ask depotOS AI' : 'Ask depotOS',
       titleBar: titleBar,
       notice: _missed
           ? "Claude couldn't be reached. Your question was matched by its words instead."
@@ -128,7 +118,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
       topics: {...AskTopic.values}..removeAll([if (!Account.has('khata')) AskTopic.dues]),
       business: _business,
       understand: _understand,
-      advise: getsAdvice ? _advise : null,
+      advise: _advise,
     );
   }
 }

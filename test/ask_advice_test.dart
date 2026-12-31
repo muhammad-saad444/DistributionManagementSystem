@@ -2,11 +2,9 @@
 import 'dart:convert';
 
 import 'package:an_agency/Admin/dashboard_data.dart';
-import 'package:an_agency/account/account.dart';
 import 'package:an_agency/ai/ask_advice.dart';
 import 'package:an_agency/ai/ask_claude.dart';
 import 'package:an_agency/ai/ask_data.dart';
-import 'package:an_agency/ai/ask_live.dart';
 import 'package:an_agency/ai/ask_screen.dart';
 import 'package:an_agency/ai/ask_words.dart';
 import 'package:an_agency/ai/sample_business.dart';
@@ -115,21 +113,6 @@ void main() {
     await expectLater(ask(502, {}), throwsException);
   });
 
-  test('only for a company that agreed', () {
-    addTearDown(() {
-      Account.isSuperAdmin = false;
-      Account.company = null;
-    });
-    Company c(String id) => Company(id: id, name: id, suspended: false, modules: const {});
-    Account.isSuperAdmin = true;
-    Account.company = c('an-agency');
-    expect(getsAdvice, isFalse);
-    Account.company = c('demo-company');
-    expect(getsAdvice, isTrue);
-    Account.isSuperAdmin = false;
-    expect(getsAdvice, isFalse);
-  });
-
   testWidgets('suggestions on a phone', (t) async {
     t.view.physicalSize = const Size(360, 640);
     t.view.devicePixelRatio = 1;
@@ -137,6 +120,7 @@ void main() {
     Future<void> show(Advise? advise) => t.pumpWidget(MaterialApp(
         key: UniqueKey(), home: AskScreen(business: business, understand: (q) async => understandWords(q), advise: advise)));
     await show((_) async => const AskAnswer('Suggestions for your business', points: [AskPoint('Win back shops', 'They stopped.', 'Visit them.')]));
+    expect(find.textContaining('codes in place of names'), findsOneWidget);
     await t.tap(find.text(askForAdvice));
     await t.pumpAndSettle();
     expect(find.text('1. Win back shops'), findsOneWidget);

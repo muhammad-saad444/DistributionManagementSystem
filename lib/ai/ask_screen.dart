@@ -41,7 +41,8 @@ class _AskScreenState extends State<AskScreen> {
     "I can't answer that yet",
     detail: 'I can answer for the whole company, not one shop, area, product or booker: sales, '
         '${widget.topics.contains(AskTopic.dues) ? 'shops that owe money, ' : ''}shops that stopped ordering, products and bookers. '
-        'Ask about today, yesterday, this or last week, or this or last month.',
+        'Ask about today, yesterday, this or last week, or this or last month.'
+        '${widget.advise == null ? '' : ' I can also suggest how to grow the business.'}',
     next: _examples,
   );
   static const _failed = AskAnswer("Couldn't get an answer", detail: 'Check your internet connection, then ask again.');
@@ -138,6 +139,12 @@ class _AskScreenState extends State<AskScreen> {
         Text('What do you want to know?', style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         const Text('Ask in English or Roman Urdu.', style: TextStyle(color: AppColors.muted, fontSize: 14)),
+        if (widget.advise != null)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text('Questions are read by Claude, an AI. For suggestions it also gets your sales figures, with codes in place of names.',
+                style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4)),
+          ),
         const SizedBox(height: 18),
         _questions(_examples),
       ]);
