@@ -12,7 +12,7 @@ const project = 'demo-ask', port = 8791, claudePort = 8792;
 const store = `http://127.0.0.1:8086`;
 const site = 'https://agency-a1546.web.app';
 const good = { topic: 'sales', period: 'thisMonth', days: 30, slowest: false };
-let server, claude, calls = [], reply, state;
+let server, claude, calls = [], reply, state, log = '';
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = (uid, over = {}) => {
@@ -61,7 +61,6 @@ before(async () => {
   const vars = { PROJECT: project, FIRESTORE: store, ANTHROPIC_URL: `http://127.0.0.1:${claudePort}`, ANTHROPIC_API_KEY: 'test-key', PER_USER: '5', PER_DAY: '40' };
   server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', state, '--show-interactive-dev-session=false',
     ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])], { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' } });
-  let log = '';
   server.stdout.on('data', (d) => (log += d));
   server.stderr.on('data', (d) => (log += d));
   for (let i = 0; ; i++) {
@@ -134,6 +133,9 @@ test("a question with no report gives nothing; answers outside the lists and Cla
   const r = await ask('failing');
   assert.equal(r.status, 502);
   assert.ok(!(await r.text()).includes('key'));
+  await new Promise((done) => setTimeout(done, 500));
+  assert.match(log, /ask failed: Claude 401 .*bad key \[hidden\]/);
+  assert.ok(!/ask failed.*(test-key|kaisi)/.test(log));
 });
 
 test('each person has a daily limit, even when asking all at once', async () => {

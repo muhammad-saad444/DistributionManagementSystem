@@ -42,15 +42,22 @@ export default {
       const limits = env.LIMITS.get(env.LIMITS.idFromName('all'));
       if (!(await limits.take(uid, Number(env.PER_USER), Number(env.PER_DAY)))) return say(429, { error: 'limit' });
       // ANTHROPIC_URL is only set in the tests.
-      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_URL, timeout: 12_000, maxRetries: 1 });
+      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_URL, timeout: 6_000, maxRetries: 1 });
       return say(200, { query: await understand(client, question.trim()) });
     } catch (e) {
-      // Never the question, the sign-in or the key.
-      console.error('ask failed:', e instanceof Anthropic.APIError ? `Claude ${e.status} ${e.name}` : e.message);
+      console.error('ask failed:', why(e, env, question, token));
       return say(502, { error: 'unavailable' });
     }
   },
 };
+
+/** What went wrong, for the log: never the question, the sign-in or the key. */
+function why(e, env, question, token) {
+  if (!env.ANTHROPIC_API_KEY) return 'ANTHROPIC_API_KEY is not set on this server';
+  let text = e instanceof Anthropic.APIError ? `Claude ${e.status} ${e.name}: ${e.message}` : String(e?.message);
+  for (const secret of [env.ANTHROPIC_API_KEY, token, question.trim()]) text = text.replaceAll(secret, '[hidden]');
+  return text.replace(/sk-ant-\S+/g, '[hidden]').slice(0, 400);
+}
 
 /** Counts the day's questions, in one place, so many at once can't slip past the limits. */
 export class Limits extends DurableObject {
