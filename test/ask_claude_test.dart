@@ -22,7 +22,7 @@ void main() {
       return says({'topic': 'products', 'period': 'lastMonth', 'days': 30, 'slowest': true});
     });
     expect((q!.topic, q.period, q.slowest), (AskTopic.products, AskPeriod.lastMonth, true));
-    expect(jsonDecode(sent.body), {'question': 'sab se kam bikne wali cheez, pichla mahina'});
+    expect(jsonDecode(sent.body), {'question': 'sab se kam bikne wali cheez, pichla mahina', 'advice': true});
     expect(sent.headers['Authorization'], 'Bearer token');
   });
 

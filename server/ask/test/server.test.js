@@ -58,7 +58,7 @@ before(async () => {
     res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(message));
   }).listen(claudePort, '127.0.0.1');
   state = mkdtempSync(join(tmpdir(), 'ask-'));
-  const vars = { PROJECT: project, FIRESTORE: store, ANTHROPIC_URL: `http://127.0.0.1:${claudePort}`, ANTHROPIC_API_KEY: 'test-key', PER_USER: '5', PER_DAY: '40' };
+  const vars = { PROJECT: project, FIRESTORE: store, ANTHROPIC_URL: `http://127.0.0.1:${claudePort}`, ANTHROPIC_API_KEY: 'test-key', PER_USER: '5', PER_DAY: '40', PER_USER_ADVICE: '3', PER_DAY_ADVICE: '50' };
   server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', state, '--show-interactive-dev-session=false',
     ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])], { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' } });
   server.stdout.on('data', (d) => (log += d));
@@ -138,6 +138,39 @@ test("a question with no report gives nothing; answers outside the lists and Cla
   assert.ok(!/ask failed.*(test-key|kaisi)/.test(log));
 });
 
+const tip = { title: 'Win back Shop-1', why: 'It bought Rs 5,000.', action: 'Visit Shop-1.' };
+const facts = { last_30_days: { sales: 5000 } };
+const advise = (uid, body = { question: 'business kaise barhaun', facts }, headers = {}) =>
+  fetch(`http://127.0.0.1:${port}/advise`, { method: 'POST', headers: { authorization: `Bearer ${token(uid)}`, 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+
+test('advice: for the same people, from the figures, with its own daily allowance', async () => {
+  await Promise.all(['adv', 'adv2'].map((u) => person(u, 'owner')));
+  reply = () => says({ summary: 'Good.', suggestions: Array(7).fill({ ...tip, extra: 'x' }) });
+  const r = await advise('adv');
+  assert.equal(r.status, 200);
+  const { advice } = await r.json();
+  assert.equal(advice.suggestions.length, 5);
+  assert.deepEqual(advice.suggestions[0], tip);
+  assert.ok(calls[0].body.messages[0].content.includes('{"last_30_days":{"sales":5000}}'));
+  for (const uid of ['booker', 'stockadmin', 'disabled', 'stranger']) assert.equal((await advise(uid)).status, 403, uid);
+  assert.equal((await advise('adv', undefined, { origin: 'https://evil.example' })).status, 403);
+  for (const bad of [undefined, null, [], 'x']) assert.equal((await advise('adv', { question: 'a', facts: bad })).status, 400);
+  assert.equal((await advise('adv', { question: 'a', facts: { x: 'y'.repeat(25_000) } })).status, 413);
+  reply = () => says({ summary: '', suggestions: [] });
+  assert.deepEqual(await (await advise('adv')).json(), { advice: null });
+  reply = () => says({ summary: 'x', suggestions: [{ title: 1 }] });
+  assert.equal((await advise('adv')).status, 502);
+  assert.equal((await advise('adv')).status, 429, 'three a day in this test');
+  assert.equal(calls.length, 3);
+});
+
+test('an app that cannot show advice is told there is no report', async () => {
+  await person('older', 'owner');
+  reply = () => says({ ...good, topic: 'advice' });
+  assert.deepEqual(await (await ask('older')).json(), { query: null });
+  assert.equal((await (await ask('older', { question: 'a', advice: true })).json()).query.topic, 'advice');
+});
+
 test('getting ready is for the same people, asks Claude nothing and uses up no question', async () => {
   const ready = (t) => fetch(`http://127.0.0.1:${port}/ready`, { method: 'POST', headers: { authorization: `Bearer ${t}` } }).then((r) => r.status);
   await person('early', 'owner');
@@ -189,5 +222,5 @@ test('everyone together has a daily limit', async () => {
     }
   }
   assert.equal(ok + limited, 60);
-  assert.equal(ok, 40 - 14); // 4 + 4 + 1 + 5 were asked above
+  assert.equal(ok, 40 - 16); // 4 + 4 + 2 + 1 + 5 were asked above
 });

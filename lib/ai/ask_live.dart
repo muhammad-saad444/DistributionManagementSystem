@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../Admin/dashboard_data.dart';
 import '../account/account.dart';
 import '../ui/app_theme.dart';
+import 'ask_advice.dart';
 import 'ask_claude.dart';
 import 'ask_data.dart';
 import 'ask_screen.dart';
@@ -17,6 +18,11 @@ import 'ask_words.dart';
 
 /// Whether this person's questions go to Claude.
 bool get asksClaude => Account.isSuperAdmin;
+
+/// The companies whose figures (without names) may go to Claude for suggestions. A company is added
+/// once it has agreed.
+const adviceCompanies = {'demo-company'};
+bool get getsAdvice => asksClaude && adviceCompanies.contains(Account.companyId);
 
 /// The names of [docs] (products) still on sale.
 List<String> productsOnSale(Iterable<Map<String, dynamic>> docs) => [
@@ -77,10 +83,19 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
   Future<AskQuery?> _understand(String q) async {
     if (_missed) setState(() => _missed = false);
     if (namesOne(q, _business())) return null;
-    if (!asksClaude) return understandWords(q);
+    final words = understandWords(q);
+    if (!asksClaude || words?.topic == AskTopic.advice) return words;
     return askClaude(q, onMissed: () {
       if (mounted) setState(() => _missed = true);
     });
+  }
+
+  Future<AskAnswer?> _advise(String q) async {
+    final facts = adviceFacts(_business(), dues: Account.has('khata'));
+    if (facts == null) {
+      return const AskAnswer('Too little history for suggestions yet', detail: 'Suggestions need at least 10 invoices to go on.');
+    }
+    return adviseClaude(q, facts);
   }
 
   AskBusiness _business() => businessFrom(_records!, _products!, DateTime.now());
@@ -113,6 +128,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
       topics: {...AskTopic.values}..removeAll([if (!Account.has('khata')) AskTopic.dues]),
       business: _business,
       understand: _understand,
+      advise: getsAdvice ? _advise : null,
     );
   }
 }

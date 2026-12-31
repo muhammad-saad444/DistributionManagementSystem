@@ -2,7 +2,7 @@
 // never given the company's figures, and its own words never reach the user.
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 
-export const TOPICS = ['sales', 'dues', 'stopped', 'products', 'bookers', 'none'];
+export const TOPICS = ['sales', 'dues', 'stopped', 'products', 'bookers', 'advice', 'none'];
 export const PERIODS = ['today', 'yesterday', 'thisWeek', 'lastWeek', 'thisMonth', 'lastMonth'];
 
 const schema = {
@@ -25,9 +25,10 @@ topic:
 - stopped: shops that have not ordered lately
 - products: best or slowest selling products
 - bookers: how the bookers compare with each other
+- advice: asks what to do or how to do better: growing, improving, suggestions, what to focus on, what is going wrong
 - none: anything else
 
-The reports cover the whole company only. Choose none when the question is about one named or particular shop, area, booker or product; when it asks for sales by shop or by area; when it needs days other than those listed under period; when it asks for advice, a forecast, profit, stock or a change to the records; or when you are not sure. A wrong report is worse than none.
+The reports cover the whole company only. Choose none when the question is about one named or particular shop, area, booker or product; when it asks for sales by shop or by area; when it needs days other than those listed under period; when it asks for a forecast, profit, stock or a change to the records; or when you are not sure. A wrong report is worse than none.
 
 period (sales, products, bookers): thisMonth if the question names no days. "kal" is yesterday. For dues and stopped, use thisMonth.
 days (stopped only): how many days without an order; a week is 7, a month 30, and 30 if not said. Otherwise 30.

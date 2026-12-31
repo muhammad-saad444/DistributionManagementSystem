@@ -1,12 +1,13 @@
 // "Ask depotOS AI": what can be asked, and the answers.
 //
 // The AI only turns the user's words into an [AskQuery] (which report, which days). Every figure is
-// then worked out here from the company's own records, so the AI never does the sums and never sees them.
+// then worked out here from the company's own records, so the AI never does the sums and never sees
+// them. Only suggestions for the business are written by the AI (ask_advice.dart).
 import 'package:intl/intl.dart';
 
 import '../Admin/dashboard_data.dart';
 
-enum AskTopic { sales, dues, stopped, products, bookers }
+enum AskTopic { sales, dues, stopped, products, bookers, advice }
 
 enum AskPeriod { today, yesterday, thisWeek, lastWeek, thisMonth, lastMonth }
 
@@ -53,14 +54,28 @@ class AskRow {
   const AskRow(this.title, this.value, {this.sub = '', this.share = 0});
 }
 
+/// One suggestion: what to do, why, and the first step.
+class AskPoint {
+  final String title;
+  final String why;
+  final String action;
+  const AskPoint(this.title, this.why, this.action);
+}
+
+/// Suggestions for the business; null when there is nothing to suggest.
+typedef Advise = Future<AskAnswer?> Function(String question);
+
 class AskAnswer {
   final String headline;
   final String detail;
   final List<AskRow> rows;
+  final List<AskPoint> points;
   final String basis; // what was counted, in the user's words
   final List<String> next; // questions that follow on
-  const AskAnswer(this.headline, {this.detail = '', this.rows = const [], this.basis = '', this.next = const []});
+  const AskAnswer(this.headline, {this.detail = '', this.rows = const [], this.points = const [], this.basis = '', this.next = const []});
 }
+
+const askForAdvice = 'How can I grow my business?';
 
 const askExamples = [
   'How are sales this month?',
@@ -124,6 +139,7 @@ AskAnswer answer(AskQuery q, AskBusiness b) => switch (q.topic) {
       AskTopic.stopped => _stopped(q, b),
       AskTopic.products => _products(q, b),
       AskTopic.bookers => _bookers(q, b),
+      AskTopic.advice => throw ArgumentError('advice is asked for, not worked out'),
     };
 
 AskAnswer _sales(AskQuery q, AskBusiness b) {

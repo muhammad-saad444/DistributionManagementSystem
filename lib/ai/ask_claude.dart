@@ -1,11 +1,13 @@
 // Asks Claude which report answers a question, through depotOS's own server (server/ask). The server
-// holds the Anthropic key; the app never has it. Only the typed question and the sign-in are sent.
+// holds the Anthropic key; the app never has it. Only the typed question and the sign-in are sent,
+// and for business suggestions the figures of ask_advice.dart, without names.
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'ask_advice.dart';
 import 'ask_data.dart';
 import 'ask_words.dart';
 
@@ -23,7 +25,7 @@ Future<AskQuery?> askClaude(String question, {String server = askServer, http.Cl
     if (token == null) throw Exception('not signed in');
     final r = await web
         .post(Uri.parse(server),
-            headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode({'question': question}))
+            headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode({'question': question, 'advice': true}))
         .timeout(const Duration(seconds: 15));
     if (r.statusCode != 200) throw Exception('the server answered ${r.statusCode}');
     final query = (jsonDecode(r.body) as Map<String, dynamic>)['query'];
@@ -32,6 +34,30 @@ Future<AskQuery?> askClaude(String question, {String server = askServer, http.Cl
     debugPrint('Ask: Claude not reached: $e');
     onMissed?.call();
     return understandWords(question);
+  } finally {
+    if (client == null) web.close();
+  }
+}
+
+/// Claude's suggestions on [facts]; null when the question isn't about running the business. Throws
+/// when there is no answer.
+Future<AskAnswer?> adviseClaude(String question, AdviceFacts facts,
+    {String server = askServer, http.Client? client, Future<String?> Function() signIn = _signIn}) async {
+  final web = client ?? http.Client();
+  try {
+    final token = await signIn();
+    if (token == null) throw Exception('not signed in');
+    final r = await web
+        .post(Uri.parse(server).resolve('/advise'),
+            headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+            body: jsonEncode({'question': question, 'facts': facts.facts}))
+        .timeout(const Duration(seconds: 40));
+    if (r.statusCode == 429) {
+      return const AskAnswer("That's all the suggestions for today", detail: 'Ask for more tomorrow. The reports still answer.');
+    }
+    if (r.statusCode != 200) throw Exception('the server answered ${r.statusCode}');
+    final advice = (jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>)['advice'];
+    return advice == null ? null : adviceAnswer(advice as Map<String, dynamic>, facts);
   } finally {
     if (client == null) web.close();
   }

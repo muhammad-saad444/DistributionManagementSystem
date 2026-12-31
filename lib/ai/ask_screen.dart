@@ -9,6 +9,7 @@ import 'ask_words.dart';
 class AskScreen extends StatefulWidget {
   final AskBusiness Function() business; // read when a question is asked, so answers use the latest records
   final Understand understand;
+  final Advise? advise; // null: no suggestions for this company
   final String? notice; // shown under the title, e.g. that the data is made up
   final String title;
   final bool titleBar; // false where the page already has a title
@@ -17,6 +18,7 @@ class AskScreen extends StatefulWidget {
     super.key,
     required this.business,
     required this.understand,
+    this.advise,
     this.notice,
     this.title = 'Ask depotOS AI',
     this.titleBar = true,
@@ -30,6 +32,7 @@ class AskScreen extends StatefulWidget {
 class _Turn {
   final String question;
   AskAnswer? answer; // null while waiting
+  bool advising = false; // suggestions take longer than a report
   _Turn(this.question);
 }
 
@@ -48,7 +51,7 @@ class _AskScreenState extends State<AskScreen> {
         for (final q in questions)
           if (widget.topics.contains(AskTopic.dues) || !q.contains('owe')) q,
       ];
-  List<String> get _examples => _allowed(askExamples);
+  List<String> get _examples => [if (widget.advise != null) askForAdvice, ..._allowed(askExamples)];
 
   final _text = TextEditingController();
   final _focus = FocusNode();
@@ -77,7 +80,10 @@ class _AskScreenState extends State<AskScreen> {
     AskAnswer result;
     try {
       final query = ours ? understandWords(q) : await widget.understand(q);
-      result = query == null || !widget.topics.contains(query.topic) ? _notYet : answer(query, widget.business());
+      if (query?.topic == AskTopic.advice && widget.advise != null && mounted) setState(() => turn.advising = true);
+      result = query?.topic == AskTopic.advice
+          ? await widget.advise?.call(q) ?? _notYet
+          : query == null || !widget.topics.contains(query.topic) ? _notYet : answer(query, widget.business());
     } catch (e) {
       debugPrint('Ask: $e');
       result = _failed;
@@ -154,9 +160,18 @@ class _AskScreenState extends State<AskScreen> {
             ),
           ),
           if (t.answer == null)
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(padding: EdgeInsets.all(8), child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Row(children: [
+                const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                if (t.advising)
+                  const Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(left: 12),
+                      child: Text('Studying your sales history. This takes a few seconds…', style: TextStyle(color: AppColors.muted, fontSize: 14)),
+                    ),
+                  ),
+              ]),
             )
           else ...[
             _card(t.answer!),
@@ -174,9 +189,25 @@ class _AskScreenState extends State<AskScreen> {
           if (a.detail.isNotEmpty)
             Padding(padding: const EdgeInsets.only(top: 6), child: SelectableText(a.detail, style: const TextStyle(fontSize: 14, height: 1.45))),
           if (a.rows.isNotEmpty) const SizedBox(height: 10),
+          for (final (n, p) in a.points.indexed) _point(n + 1, p),
           for (final r in a.rows) _row(r),
           if (a.basis.isNotEmpty)
             Padding(padding: const EdgeInsets.only(top: 12), child: Text(a.basis, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
+        ]),
+      );
+
+  Widget _point(int n, AskPoint p) => Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SelectableText('$n. ${p.title}', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35)),
+          Padding(padding: const EdgeInsets.only(top: 4), child: SelectableText(p.why, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.muted))),
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(color: AppColors.brandSoft, borderRadius: BorderRadius.circular(AppRadius.card)),
+            child: SelectableText(p.action, style: const TextStyle(fontSize: 14, height: 1.45)),
+          ),
         ]),
       );
 

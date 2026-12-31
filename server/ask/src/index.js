@@ -1,7 +1,9 @@
 // The server behind "Ask depotOS". It keeps the Anthropic key away from the app: the app sends a
-// question and the person's sign-in, and gets back which report to show. No figures pass through.
+// question and the person's sign-in, and gets back which report to show. Only a request for business
+// advice carries figures, under codes instead of names (advise.js). Nothing is kept.
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
+import { advise } from './advise.js';
 import { understand } from './understand.js';
 import { whoMayAsk } from './who.js';
 
@@ -24,11 +26,11 @@ export default {
       });
     }
     const page = new URL(request.url).pathname;
-    if (request.method !== 'POST' || (page !== '/ask' && page !== '/ready')) return say(404, { error: 'not-found' });
+    if (request.method !== 'POST' || !['/ask', '/ready', '/advise'].includes(page)) return say(404, { error: 'not-found' });
 
     const token = (request.headers.get('authorization') ?? '').match(/^Bearer (\S{1,4096})$/)?.[1];
     if (!token) return say(401, { error: 'sign-in' });
-    if (Number(request.headers.get('content-length') ?? Infinity) > 4000) return say(413, { error: 'too-long' });
+    if (Number(request.headers.get('content-length') ?? Infinity) > (page === '/advise' ? 24_000 : 4000)) return say(413, { error: 'too-long' });
     // The app calls this as its page opens, so the first question doesn't wait for these checks.
     if (page === '/ready') {
       try {
@@ -40,26 +42,35 @@ export default {
         return say(502, { error: 'unavailable' });
       }
     }
-    let question;
+    let question, facts, canAdvise;
     try {
-      question = (await request.json()).question;
+      ({ question, facts, advice: canAdvise } = await request.json());
     } catch {
       return say(400, { error: 'question' });
     }
     if (typeof question !== 'string' || !question.trim() || question.length > longest) return say(400, { error: 'question' });
+    if (page === '/advise' && (typeof facts !== 'object' || !facts || Array.isArray(facts))) return say(400, { error: 'facts' });
 
     const start = Date.now();
     try {
       const uid = await whoMayAsk(token, env);
       if (!uid) return say(403, { error: 'not-allowed' });
       const checked = Date.now();
-      if (!(await limitsOf(env).take(uid, Number(env.PER_USER), Number(env.PER_DAY)))) return say(429, { error: 'limit' });
+      // Advice takes more of Claude's time, so it has its own, smaller allowance.
+      const [kind, mine, all] = page === '/advise' ? ['advice', env.PER_USER_ADVICE, env.PER_DAY_ADVICE] : ['all', env.PER_USER, env.PER_DAY];
+      if (!(await limitsOf(env, kind).take(uid, Number(mine), Number(all)))) return say(429, { error: 'limit' });
       // ANTHROPIC_URL is only set in the tests.
-      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_URL, timeout: 6_000, maxRetries: 1 });
+      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_URL, ...(page === '/advise' ? { timeout: 30_000, maxRetries: 0 } : { timeout: 6_000, maxRetries: 1 }) });
       const counted = Date.now();
-      const query = await understand(client, question.trim());
-      console.log(`answered in ${Date.now() - start} ms: sign-in ${checked - start}, limit ${counted - checked}, Claude ${Date.now() - counted}`);
-      return say(200, { query });
+      let body;
+      if (page === '/advise') {
+        body = { advice: await advise(client, question.trim(), facts) };
+      } else {
+        const query = await understand(client, question.trim());
+        body = { query: query?.topic === 'advice' && !canAdvise ? null : query }; // an app that can't show it
+      }
+      console.log(`${page} answered in ${Date.now() - start} ms: sign-in ${checked - start}, limit ${counted - checked}, Claude ${Date.now() - counted}`);
+      return say(200, body);
     } catch (e) {
       console.error('ask failed:', why(e, env, question, token));
       return say(502, { error: 'unavailable' });
@@ -67,7 +78,7 @@ export default {
   },
 };
 
-const limitsOf = (env) => env.LIMITS.get(env.LIMITS.idFromName('all'));
+const limitsOf = (env, kind = 'all') => env.LIMITS.get(env.LIMITS.idFromName(kind));
 
 /** What went wrong, for the log: never the question, the sign-in or the key. */
 function why(e, env, question, token) {

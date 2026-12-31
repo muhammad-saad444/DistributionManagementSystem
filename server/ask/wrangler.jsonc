@@ -8,7 +8,9 @@
     "PROJECT": "agency-a1546",
     "SITES": "https://agency-a1546.web.app,https://agency-a1546.firebaseapp.com",
     "PER_USER": "50", // questions a day
-    "PER_DAY": "500" // questions a day, everyone together
+    "PER_DAY": "500", // questions a day, everyone together
+    "PER_USER_ADVICE": "15", // requests for business advice, the same way
+    "PER_DAY_ADVICE": "100"
   },
   "durable_objects": { "bindings": [{ "name": "LIMITS", "class_name": "Limits" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limits"] }],

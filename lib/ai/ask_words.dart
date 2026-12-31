@@ -14,6 +14,9 @@ final _otherDays = RegExp(
     r'\b(years?|saal|quarters?|tomorrow|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|in may|june?|july?|aug(ust)?|sep(tember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b'
     r'|\d+\s*(days?|weeks?|months?|din|haft\w*|mahin\w*)|\b20\d\d\b|\d[/-]\d');
 
+final _advice = RegExp(r"\b(suggest\w*|advi[cs]e|mashwar\w*|mashvar\w*|tips|strateg\w*)\b"
+    r'|\b(how|kaise|kaisay|kese|kesay|kesy|kaisy)\b.*\b(grow|improve|increase|boost|better|barh\w*|behtar|behter)\b');
+
 AskPeriod? _period(String q) {
   final last = RegExp(r'\b(last|previous|pichh?l[aei]|guzishta)\b').hasMatch(q);
   if (RegExp(r'\b(yesterday|kal)\b').hasMatch(q)) return AskPeriod.yesterday;
@@ -58,6 +61,7 @@ bool namesOne(String question, AskBusiness b) {
 
 AskQuery? understandWords(String question) {
   final q = question.toLowerCase().replaceAll('’', "'");
+  if (_advice.hasMatch(q)) return const AskQuery(AskTopic.advice);
   if (_stopped.hasMatch(q)) return AskQuery(AskTopic.stopped, days: _quietDays(q));
   if (_dues.hasMatch(q)) return const AskQuery(AskTopic.dues);
   if (_otherDays.hasMatch(q) || _otherBreakdown.hasMatch(q)) return null;
