@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../ui/app_theme.dart';
 import 'ask_data.dart';
+import 'ask_words.dart';
 
 class AskScreen extends StatefulWidget {
   final AskBusiness Function() business; // read when a question is asked, so answers use the latest records
@@ -62,7 +63,8 @@ class _AskScreenState extends State<AskScreen> {
     super.dispose();
   }
 
-  Future<void> _ask(String question) async {
+  /// [ours]: one of the page's own suggestions, whose report is known without asking anyone.
+  Future<void> _ask(String question, {bool ours = false}) async {
     final q = question.trim();
     if (q.isEmpty || _busy) return;
     final turn = _Turn(q);
@@ -74,7 +76,7 @@ class _AskScreenState extends State<AskScreen> {
     _showLatest();
     AskAnswer result;
     try {
-      final query = await widget.understand(q);
+      final query = ours ? understandWords(q) : await widget.understand(q);
       result = query == null || !widget.topics.contains(query.topic) ? _notYet : answer(query, widget.business());
     } catch (e) {
       debugPrint('Ask: $e');
@@ -135,7 +137,7 @@ class _AskScreenState extends State<AskScreen> {
       ]);
 
   Widget _questions(List<String> list) => Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final q in list) ActionChip(label: Text(q), onPressed: _busy ? null : () => _ask(q)),
+        for (final q in list) ActionChip(label: Text(q), onPressed: _busy ? null : () => _ask(q, ours: true)),
       ]);
 
   Widget _turn(_Turn t, {required bool latest}) => Padding(

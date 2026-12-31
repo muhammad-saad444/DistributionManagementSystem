@@ -50,6 +50,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
   @override
   void initState() {
     super.initState();
+    if (asksClaude) readyClaude();
     _subs.add(watchBusiness().listen((r) {
       if (!mounted) return;
       setState(() {
@@ -104,7 +105,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
       title: asksClaude ? 'Ask depotOS AI' : 'Ask depotOS',
       titleBar: titleBar,
       notice: _missed
-          ? "Claude couldn't be reached. The last question was matched by its words instead."
+          ? "Claude couldn't be reached. Your question was matched by its words instead."
           : _live
               ? null
               : 'Checking for newer records. Answers may be missing the latest ones.',

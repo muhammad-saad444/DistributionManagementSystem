@@ -219,7 +219,13 @@ void main() {
     await t.pumpWidget(MaterialApp(home: AskScreen(business: () => b, understand: (_) => reply.future, notice: 'Demo')));
     expect(find.text('Demo'), findsOneWidget);
 
-    await t.tap(find.text('Which shops owe the most?'));
+    // The page's own suggestions wait for nobody.
+    await t.tap(find.text('How are sales this month?'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('sold this month'), findsOneWidget);
+
+    await t.enterText(find.byType(TextField), 'kis kis ne paise dene hain');
+    await t.testTextInput.receiveAction(TextInputAction.send);
     await t.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     reply.complete(const AskQuery(AskTopic.dues));

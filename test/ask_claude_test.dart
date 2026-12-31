@@ -26,6 +26,18 @@ void main() {
     expect(sent.headers['Authorization'], 'Bearer token');
   });
 
+  test('getting ready sends the sign-in and no question', () async {
+    late http.Request sent;
+    await readyClaude(
+        server: 'https://ask.test/ask',
+        signIn: () async => 'token',
+        client: MockClient((r) async {
+          sent = r;
+          return http.Response('{}', 200);
+        }));
+    expect((sent.url.toString(), sent.headers['Authorization'], sent.body), ('https://ask.test/ready', 'Bearer token', ''));
+  });
+
   test('a question Claude has no report for is not answered by its words', () async {
     expect(await ask('sales advice', (_) async => says(null)), isNull);
   });

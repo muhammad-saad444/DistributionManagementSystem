@@ -138,6 +138,40 @@ test("a question with no report gives nothing; answers outside the lists and Cla
   assert.ok(!/ask failed.*(test-key|kaisi)/.test(log));
 });
 
+test('getting ready is for the same people, asks Claude nothing and uses up no question', async () => {
+  const ready = (t) => fetch(`http://127.0.0.1:${port}/ready`, { method: 'POST', headers: { authorization: `Bearer ${t}` } }).then((r) => r.status);
+  await person('early', 'owner');
+  const early = token('early');
+  for (let i = 0; i < 7; i++) assert.equal(await ready(early), 200);
+  for (const uid of ['booker', 'disabled', 'stranger']) assert.equal(await ready(token(uid)), 403, uid);
+  assert.equal(calls.length, 0);
+  assert.equal((await ask(early)).status, 200);
+});
+
+test('a yes is remembered for that sign-in only, and not for long; a no never is', async () => {
+  const { whoMayAsk } = await import('../src/who.js');
+  let reads = 0, role = 'owner';
+  const get = async (url) => {
+    reads++;
+    if (url.includes('platform_admins')) return new Response('{}', { status: 404 });
+    if (url.includes('companies')) return Response.json({ fields: { status: s('active') } });
+    return Response.json({ fields: { role: s(role), status: s('active'), companyId: s('c') } });
+  };
+  const env = { PROJECT: project }, now = Date.now(), t = token('mem');
+  assert.equal(await whoMayAsk(t, env, get, now), 'mem');
+  assert.equal(reads, 3);
+  assert.equal(await whoMayAsk(t, env, get, now + 4 * 60_000), 'mem');
+  assert.equal(reads, 3);
+  role = 'booker';
+  assert.equal(await whoMayAsk(`${t}x`, env, get, now), null, 'another sign-in is checked itself');
+  assert.equal(await whoMayAsk(t, env, get, now + 6 * 60_000), null, 'checked again');
+  role = 'owner';
+  assert.equal(await whoMayAsk(t, env, get, now + 6 * 60_000), 'mem', 'a no is not remembered');
+  const soon = token('soon', { exp: Math.floor(now / 1000) + 60 });
+  assert.equal(await whoMayAsk(soon, env, get, now), 'soon');
+  assert.equal(await whoMayAsk(soon, env, get, now + 90_000), null, 'the sign-in ran out');
+});
+
 test('each person has a daily limit, even when asking all at once', async () => {
   const all = await Promise.all(Array.from({ length: 12 }, () => ask('race').then((r) => r.status)));
   assert.equal(all.filter((c) => c === 200).length, 5);
@@ -155,5 +189,5 @@ test('everyone together has a daily limit', async () => {
     }
   }
   assert.equal(ok + limited, 60);
-  assert.equal(ok, 40 - 13); // 4 + 4 + 5 were asked above
+  assert.equal(ok, 40 - 14); // 4 + 4 + 1 + 5 were asked above
 });

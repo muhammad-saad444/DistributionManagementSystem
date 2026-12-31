@@ -37,6 +37,20 @@ Future<AskQuery?> askClaude(String question, {String server = askServer, http.Cl
   }
 }
 
+/// Has the server check the sign-in as the page opens, so the first question doesn't wait for it.
+Future<void> readyClaude({String server = askServer, http.Client? client, Future<String?> Function() signIn = _signIn}) async {
+  final web = client ?? http.Client();
+  try {
+    final token = await signIn();
+    if (token == null) return;
+    await web.post(Uri.parse(server).resolve('/ready'), headers: {'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 15));
+  } catch (e) {
+    debugPrint('Ask: not ready early: $e'); // the question itself tries again
+  } finally {
+    if (client == null) web.close();
+  }
+}
+
 /// Throws on a report or period this version of the app doesn't have.
 AskQuery queryFrom(Map<String, dynamic> m) => AskQuery(
       AskTopic.values.byName(m['topic'] as String),
