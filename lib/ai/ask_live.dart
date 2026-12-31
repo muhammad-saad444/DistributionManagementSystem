@@ -1,6 +1,8 @@
 // "Ask depotOS" in the office's menu, on the company's own records: the same ones the dashboard
 // counts, kept in sync while the page is open. Read-only. The records never leave the app; only the
 // question goes to Claude (ask_claude.dart), and not when it names a shop, area, booker or product.
+// For now only depotOS's own login uses Claude; companies' questions are matched by their words
+// (ask_words.dart) and stay in the app until they have agreed.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,6 +14,9 @@ import 'ask_claude.dart';
 import 'ask_data.dart';
 import 'ask_screen.dart';
 import 'ask_words.dart';
+
+/// Whether this person's questions go to Claude.
+bool get asksClaude => Account.isSuperAdmin;
 
 /// The names of [docs] (products) still on sale.
 List<String> productsOnSale(Iterable<Map<String, dynamic>> docs) => [
@@ -40,6 +45,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
   BusinessRecords? _records;
   List<String>? _products;
   bool _live = false;
+  bool _missed = false; // Claude didn't answer the last question
 
   @override
   void initState() {
@@ -67,6 +73,15 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
     super.dispose();
   }
 
+  Future<AskQuery?> _understand(String q) async {
+    if (_missed) setState(() => _missed = false);
+    if (namesOne(q, _business())) return null;
+    if (!asksClaude) return understandWords(q);
+    return askClaude(q, onMissed: () {
+      if (mounted) setState(() => _missed = true);
+    });
+  }
+
   AskBusiness _business() => businessFrom(_records!, _products!, DateTime.now());
 
   @override
@@ -86,13 +101,17 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
       );
     }
     return AskScreen(
-      title: 'Ask depotOS',
+      title: asksClaude ? 'Ask depotOS AI' : 'Ask depotOS',
       titleBar: titleBar,
-      notice: _live ? null : 'Checking for newer records. Answers may be missing the latest ones.',
+      notice: _missed
+          ? "Claude couldn't be reached. The last question was matched by its words instead."
+          : _live
+              ? null
+              : 'Checking for newer records. Answers may be missing the latest ones.',
       // Without the khata there are no payments, so every invoice would look unpaid.
       topics: {...AskTopic.values}..removeAll([if (!Account.has('khata')) AskTopic.dues]),
       business: _business,
-      understand: (q) async => namesOne(q, _business()) ? null : askClaude(q),
+      understand: _understand,
     );
   }
 }

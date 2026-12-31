@@ -9,20 +9,18 @@ import 'package:http/http.dart' as http;
 import 'ask_data.dart';
 import 'ask_words.dart';
 
-/// The server's address, e.g. https://depotos-ask.example.workers.dev/ask. Empty until it is online:
-/// questions are then matched by their words. It isn't a secret.
-const askServer = '';
+/// The server's address. It isn't a secret: the server answers only people allowed to ask.
+const askServer = 'https://depotos-ask.m-saad543210.workers.dev/ask';
 
 Future<String?> _signIn() async => FirebaseAuth.instance.currentUser?.getIdToken();
 
 /// Claude's reading of [question]. If the server can't be reached, or the day's questions are used
-/// up, the words are matched on this device instead, so asking still works.
-Future<AskQuery?> askClaude(String question, {String server = askServer, http.Client? client, Future<String?> Function() signIn = _signIn}) async {
-  if (server.isEmpty) return understandWords(question);
+/// up, the words are matched on this device instead, so asking still works; [onMissed] is told.
+Future<AskQuery?> askClaude(String question, {String server = askServer, http.Client? client, Future<String?> Function() signIn = _signIn, void Function()? onMissed}) async {
   final web = client ?? http.Client();
   try {
     final token = await signIn();
-    if (token == null) return understandWords(question);
+    if (token == null) throw Exception('not signed in');
     final r = await web
         .post(Uri.parse(server),
             headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode({'question': question}))
@@ -32,6 +30,7 @@ Future<AskQuery?> askClaude(String question, {String server = askServer, http.Cl
     return query == null ? null : queryFrom(query as Map<String, dynamic>);
   } catch (e) {
     debugPrint('Ask: Claude not reached: $e');
+    onMissed?.call();
     return understandWords(question);
   } finally {
     if (client == null) web.close();

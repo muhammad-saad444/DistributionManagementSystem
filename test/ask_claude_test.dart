@@ -2,8 +2,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:an_agency/account/account.dart';
 import 'package:an_agency/ai/ask_claude.dart';
 import 'package:an_agency/ai/ask_data.dart';
+import 'package:an_agency/ai/ask_live.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -35,9 +37,15 @@ void main() {
       (_) async => says({'topic': 'weather', 'period': 'today', 'days': 1, 'slowest': false}),
       (_) async => throw http.ClientException('offline'),
     ]) {
-      expect((await ask('Which shops owe the most?', reply))!.topic, AskTopic.dues);
+      var missed = 0;
+      final q = await askClaude('Which shops owe the most?',
+          server: 'https://ask.test/ask', client: MockClient(reply), signIn: () async => 'token', onMissed: () => missed++);
+      expect((q!.topic, missed), (AskTopic.dues, 1));
     }
-    expect((await askClaude('Which shops owe the most?', server: ''))!.topic, AskTopic.dues);
+    // Signed out: nothing is sent.
+    final q = await askClaude('Which shops owe the most?',
+        client: MockClient((_) async => fail('sent without a sign-in')), signIn: () async => null);
+    expect(q!.topic, AskTopic.dues);
   });
 
   test('the server and the app know the same reports and periods', () {
@@ -46,6 +54,13 @@ void main() {
         [for (final m in RegExp("'(\\w+)'").allMatches(RegExp('$name = \\[(.*?)\\]').firstMatch(js)![1]!)) m[1]!];
     expect(list('TOPICS'), [for (final t in AskTopic.values) t.name, 'none']);
     expect(list('PERIODS'), [for (final p in AskPeriod.values) p.name]);
+  });
+
+  test("only depotOS's own login asks Claude", () {
+    addTearDown(() => Account.isSuperAdmin = false);
+    expect(asksClaude, isFalse);
+    Account.isSuperAdmin = true;
+    expect(asksClaude, isTrue);
   });
 
   test('no Anthropic key in the code', () {
