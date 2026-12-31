@@ -33,7 +33,7 @@ class StockSheetError implements Exception {
   String toString() => message;
 }
 
-String _norm(Object? v) => (v ?? '').toString().trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9%]+'), ' ').trim();
+String sheetWords(Object? v) => (v ?? '').toString().trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9%]+'), ' ').trim();
 
 // What a column's heading means. A heading counts when it is one of these, or starts with one.
 const _nameHeads = ['product', 'product name', 'item', 'item name', 'name', 'description', 'sku name', 'article'];
@@ -55,7 +55,7 @@ int _score(String head, List<String> names) {
   return 0;
 }
 
-int? _pick(List<String> heads, List<String> names, {bool Function(String)? unless, Set<int> taken = const {}}) {
+int? pickColumn(List<String> heads, List<String> names, {bool Function(String)? unless, Set<int> taken = const {}}) {
   int? best;
   var bestScore = 0;
   for (var c = 0; c < heads.length; c++) {
@@ -69,7 +69,7 @@ int? _pick(List<String> heads, List<String> names, {bool Function(String)? unles
   return best;
 }
 
-num? _number(Object? v) {
+num? sheetNumber(Object? v) {
   if (v == null) return null;
   if (v is num) return v;
   final s = v.toString().replaceAll(',', '').replaceAll(RegExp(r'rs\.?', caseSensitive: false), '').trim();
@@ -82,17 +82,17 @@ num? _number(Object? v) {
 /// product are added together.
 StockSheet parseStockSheet(List<List<Object?>> rows) {
   for (var h = 0; h < rows.length && h < 20; h++) {
-    final heads = [for (final v in rows[h]) _norm(v)];
-    final name = _pick(heads, _nameHeads);
+    final heads = [for (final v in rows[h]) sheetWords(v)];
+    final name = pickColumn(heads, _nameHeads);
     if (name == null) continue;
-    final qty = _pick(heads, _qtyHeads, unless: (x) => x.split(' ').any(_notQty.contains), taken: {name});
+    final qty = pickColumn(heads, _qtyHeads, unless: (x) => x.split(' ').any(_notQty.contains), taken: {name});
     if (qty == null) continue;
     final taken = {name, qty};
-    final code = _pick(heads, _codeHeads, taken: taken);
+    final code = pickColumn(heads, _codeHeads, taken: taken);
     if (code != null) taken.add(code);
-    final price = _pick(heads, _priceHeads, taken: taken);
+    final price = pickColumn(heads, _priceHeads, taken: taken);
     if (price != null) taken.add(price);
-    final cost = _pick(heads, _costHeads, taken: taken);
+    final cost = pickColumn(heads, _costHeads, taken: taken);
 
     final byName = <String, StockSheetRow>{};
     final problems = <String>[];
@@ -101,8 +101,8 @@ StockSheet parseStockSheet(List<List<Object?>> rows) {
       final r = rows[i];
       final n = (at(r, name) ?? '').toString().trim();
       if (n.isEmpty) continue;
-      if (_norm(n) == 'total' || _norm(n).startsWith('total ')) continue; // a totals row
-      final q = _number(at(r, qty));
+      if (sheetWords(n) == 'total' || sheetWords(n).startsWith('total ')) continue; // a totals row
+      final q = sheetNumber(at(r, qty));
       if (q == null) {
         final raw = (at(r, qty) ?? '').toString().trim();
         problems.add('Row ${i + 1} · $n: ${raw.isEmpty ? 'no quantity' : '"$raw" is not a number'}');
@@ -115,8 +115,8 @@ StockSheet parseStockSheet(List<List<Object?>> rows) {
         name: before?.name ?? n,
         code: (before?.code.isNotEmpty ?? false) ? before!.code : (at(r, code) ?? '').toString().trim(),
         qty: (before?.qty ?? 0) + q,
-        price: before?.price ?? _number(at(r, price)),
-        cost: before?.cost ?? _number(at(r, cost)),
+        price: before?.price ?? sheetNumber(at(r, price)),
+        cost: before?.cost ?? sheetNumber(at(r, cost)),
       );
     }
     return StockSheet(byName.values.toList(), problems);

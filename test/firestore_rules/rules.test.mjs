@@ -471,6 +471,42 @@ describe('delivery trips', () => {
   });
 });
 
+// ------------------------------------------------------------------ opening balances
+describe('opening balances', () => {
+  const A = 'companies/an-agency';
+  beforeEach(async () => {
+    await seed();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const d = ctx.firestore();
+      await setDoc(doc(d, `${A}/khata_entries/open1`), { type: 'opening', amount: 500, userId: A_BOOKER });
+      await setDoc(doc(d, `${A}/khata_entries/pay1`), { type: 'payment', amount: 50, userId: A_BOOKER });
+    });
+  });
+
+  test('the office sets, changes and removes them', async () => {
+    const a = db(A_ADMIN);
+    await assertSucceeds(setDoc(doc(a, `${A}/khata_entries/open2`), { type: 'opening', amount: 10 }));
+    await assertSucceeds(updateDoc(doc(a, `${A}/khata_entries/open1`), { amount: 400 }));
+    await assertSucceeds(deleteDoc(doc(a, `${A}/khata_entries/open1`)));
+  });
+
+  test('a booker cannot, but still records payments and udhaar', async () => {
+    const b = db(A_BOOKER);
+    await assertFails(setDoc(doc(b, `${A}/khata_entries/open3`), { type: 'opening', amount: 0 }));
+    await assertFails(updateDoc(doc(b, `${A}/khata_entries/open1`), { amount: 0 }));
+    await assertFails(updateDoc(doc(b, `${A}/khata_entries/open1`), { type: 'payment' }));
+    await assertFails(updateDoc(doc(b, `${A}/khata_entries/pay1`), { type: 'opening' }));
+    await assertFails(deleteDoc(doc(b, `${A}/khata_entries/open1`)));
+    await assertSucceeds(getDoc(doc(b, `${A}/khata_entries/open1`)));
+    await assertSucceeds(setDoc(doc(b, `${A}/khata_entries/pay2`), { type: 'payment', amount: 5 }));
+    await assertSucceeds(deleteDoc(doc(b, `${A}/khata_entries/pay1`)));
+  });
+
+  test('another company cannot touch them', async () => {
+    await assertFails(setDoc(doc(db(X_OWNER), `${A}/khata_entries/open4`), { type: 'opening', amount: 1 }));
+  });
+});
+
 // ------------------------------------------------------------------ closed books and the audit log
 describe('closed books', () => {
   const A = 'companies/an-agency';

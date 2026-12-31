@@ -1,6 +1,6 @@
 // Company-wide receivables: what every shop owes, with every booker, split by how long it has
-// been unpaid (ageing). Built from each booker's khata, where payments settle the oldest invoice
-// first, so each unpaid rupee keeps the date of the invoice (or udhaar) it belongs to.
+// been unpaid (ageing). Built from each booker's khata (starting from the shop's opening balance,
+// if it has one), where payments settle the oldest invoice first, so each unpaid rupee keeps the date of the invoice (or udhaar) it belongs to.
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../account/account.dart';
@@ -99,6 +99,7 @@ List<ShopReceivable> receivablesFrom(
       String area = '';
       for (final l in shop.lines) {
         if (l.kind == KhataKind.payment) {
+          if (l.opening) continue;
           if (lastPayment == null || l.date.isAfter(lastPayment)) lastPayment = l.date;
           continue;
         }

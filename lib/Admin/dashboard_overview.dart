@@ -432,13 +432,13 @@ class _DashboardOverviewState extends State<DashboardOverview> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
           child: Row(children: [
-            Icon(s.overdueInvoices > 0 ? Icons.warning_amber_rounded : Icons.check_circle_outline,
-                size: 16, color: s.overdueInvoices > 0 ? _T.amber : const Color(0xFF4ADE80)),
+            Icon(s.overdueAmount >= 0.5 ? Icons.warning_amber_rounded : Icons.check_circle_outline,
+                size: 16, color: s.overdueAmount >= 0.5 ? _T.amber : const Color(0xFF4ADE80)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                s.overdueInvoices > 0
-                    ? '${dashRs(s.overdueAmount)} unpaid for over 30 days (${s.overdueInvoices} invoice${s.overdueInvoices == 1 ? '' : 's'})'
+                s.overdueAmount >= 0.5
+                    ? '${dashRs(s.overdueAmount)} unpaid for over 30 days${s.overdueInvoices == 0 ? '' : ' (${s.overdueInvoices} invoice${s.overdueInvoices == 1 ? '' : 's'})'}'
                     : 'Nothing unpaid for over 30 days',
                 style: _T.body(12, color: Colors.white, w: FontWeight.w600),
               ),

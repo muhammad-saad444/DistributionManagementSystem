@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 import '../account/account.dart';
-import '../khata.dart' show KhataKind, KhataLine, settleOldestFirst;
+import '../khata.dart' show KhataKind, KhataLine, compareKhataDays, openingLine, settleOldestFirst, startFromOpening;
 
 final _salesDay = DateFormat('dd-MM-yyyy');
 
@@ -50,7 +50,15 @@ class DashEntry {
   final String customer;
   final String userId;
   final bool payment;
-  const DashEntry({required this.date, required this.amount, required this.customer, required this.userId, this.payment = true});
+  final bool opening; // the shop's opening balance (negative: in advance); nothing older counts
+  const DashEntry({
+    required this.date,
+    required this.amount,
+    required this.customer,
+    required this.userId,
+    this.payment = true,
+    this.opening = false,
+  });
 }
 
 class BookerDay {
@@ -226,7 +234,9 @@ class DashboardStats {
     }
     for (final e in entries) {
       if (e.customer.trim().isEmpty) continue;
-      ledgers.putIfAbsent(key(e.userId, e.customer), () => []).add(KhataLine(
+      ledgers.putIfAbsent(key(e.userId, e.customer), () => []).add(e.opening
+          ? openingLine(id: '', amount: e.amount, date: e.date)
+          : KhataLine(
           id: '',
           kind: e.payment ? KhataKind.payment : KhataKind.udhaar,
           date: e.date,
@@ -240,10 +250,11 @@ class DashboardStats {
     for (final entry in ledgers.entries) {
       final lines = entry.value
         ..sort((a, b) {
-          final c = _d(a.date).compareTo(_d(b.date));
+          final c = compareKhataDays(a, b);
           // On the same day, debts first, so that day's payment settles that day's invoice.
           return c != 0 ? c : (a.isDebt == b.isDebt ? 0 : (a.isDebt ? -1 : 1));
         });
+      startFromOpening(lines);
       settleOldestFirst(lines);
       final balance = lines.fold<double>(0, (s, l) => s + l.signed);
       final uid = entry.key.split('\u0000').first;
@@ -254,12 +265,12 @@ class DashboardStats {
         booker(uid).outstanding += balance;
       }
       int oldest = 0;
-      for (final l in lines.where((l) => l.kind == KhataKind.invoice && !l.isClosed)) {
-        openInv++;
+      for (final l in lines.where((l) => (l.kind == KhataKind.invoice || l.opening) && l.isDebt && !l.isClosed)) {
+        if (!l.opening) openInv++;
         final age = today.difference(_d(l.date)).inDays;
         if (age > oldest) oldest = age;
         if (age > 30) {
-          overdueInv++;
+          if (!l.opening) overdueInv++;
           overdueAmount += l.due;
         }
       }
@@ -477,6 +488,7 @@ BusinessRecords _recordsFrom(
       customer: (m['customer'] ?? '').toString().trim(),
       userId: (m['userId'] ?? '').toString(),
       payment: m['type'] == 'payment',
+      opening: m['type'] == 'opening',
     ));
   }
   for (final d in results[2]?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {

@@ -184,7 +184,7 @@ AskAnswer _dues(AskBusiness b) {
   if (s.topDues.isEmpty) return const AskAnswer('No shop owes anything', basis: 'All invoices, less all payments.', next: next);
   return AskAnswer(
     '${_rs(s.outstanding)} owed by ${_count(s.shopsOwing, 'shop')}',
-    detail: s.overdueInvoices == 0
+    detail: s.overdueAmount < 0.5
         ? 'Nothing is more than 30 days old.'
         : '${_rs(s.overdueAmount)} of it is more than 30 days old.',
     rows: [

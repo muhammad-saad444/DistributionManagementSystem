@@ -70,6 +70,12 @@ service cloud.firestore {
     }
     // Collections whose writes are checked against the closed books (their own rules below).
     function datedColls() { return ['invoices', 'khata_entries']; }
+    // A shop's opening balance restarts what it owes: only the office sets, changes or removes it.
+    function openingOk(c) {
+      return isAdminOf(c)
+          || ((resource == null || resource.data.get('type', '') != 'opening')
+              && (request.resource == null || request.resource.data.get('type', '') != 'opening'));
+    }
     // The audit log: anyone in the company adds to it, as themselves; nobody changes or deletes it.
     function auditCreate(inside) { return inside && request.resource.data.by == request.auth.uid; }
     // Cheques from shops: a booker records their own as in hand and reads their own; the office
@@ -244,7 +250,7 @@ service cloud.firestore {
         allow write: if isSuper() || (member(c) && openPeriod(c, 'salesDateTs'));
       }
       match /khata_entries/{d} {
-        allow write: if isSuper() || (member(c) && moduleAllows(c, 'khata_entries') && openPeriod(c, 'date'));
+        allow write: if isSuper() || (member(c) && moduleAllows(c, 'khata_entries') && openPeriod(c, 'date') && openingOk(c));
       }
       match /audit_log/{d} {
         allow read: if accAdmin(c, false);
@@ -411,7 +417,7 @@ service cloud.firestore {
       allow write: if signedIn() && (beforeSetup() || isSuper() || (legacyMember() && openPeriod(legacyC(), 'salesDateTs')));
     }
     match /khata_entries/{d} {
-      allow write: if signedIn() && (beforeSetup() || isSuper() || (legacyMember() && openPeriod(legacyC(), 'date')));
+      allow write: if signedIn() && (beforeSetup() || isSuper() || (legacyMember() && openPeriod(legacyC(), 'date') && openingOk(legacyC())));
     }
     match /audit_log/{d} {
       allow read: if accAdmin(legacyC(), true);

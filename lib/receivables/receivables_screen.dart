@@ -12,6 +12,7 @@ import '../khata.dart' show KhataShopScreen;
 import '../print_preview.dart';
 import '../ui/app_theme.dart';
 import '../ui/excel_export.dart';
+import 'opening_screen.dart';
 import 'receivables_data.dart';
 
 final _money = NumberFormat('#,##0');
@@ -186,6 +187,18 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
                 constraints: const BoxConstraints(maxWidth: 1180),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _summary(t, rows.length, wide),
+                  const SizedBox(height: 14),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      leading: const Icon(Icons.flag_outlined, color: AppColors.navy),
+                      title: const Text('Opening balances', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                      subtitle: Text('Set what each shop already owed, by hand or from Excel', style: _small()),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _openings,
+                    ),
+                  ),
                   const SizedBox(height: 14),
                   _filters(all, wide),
                   const SizedBox(height: 14),
@@ -479,6 +492,11 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
           ..._amountCells(t),
         ]),
       );
+
+  Future<void> _openings() async {
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const OpeningBalancesScreen()));
+    if (changed == true && mounted) _load();
+  }
 
   void _openShop(ShopReceivable r) {
     Navigator.of(context).push(MaterialPageRoute(

@@ -6,6 +6,10 @@
 //   - entries in `khata_entries`: payments received and manual udhaar (e.g. an old balance).
 // Balance per shop = invoices + manual udhaar - payments.
 //
+// The office can give a shop an opening balance (type 'opening': what it owed at the start of a
+// day). The khata starts from there: everything dated before that day is already inside it, so
+// those lines are kept but no longer counted ([KhataLine.covered]).
+//
 // The booker uses this with editing on (Khata tab); the admin panel uses the same views read-only.
 import 'dart:typed_data';
 import 'package:an_agency/ui/app_theme.dart';
@@ -64,6 +68,8 @@ class KhataLine {
   final String title;
   final String note;
   final bool office; // a recovery the office entered on the Booker Credit Report (not deleted here)
+  final bool opening; // the shop's opening balance, set by the office (a payment: it was in advance)
+  bool covered = false; // dated before the opening balance, so already inside it: not counted
   double balanceAfter = 0;
   // For an invoice or udhaar: how much of it payments have paid off (oldest first), and the date
   // of the payment that cleared it. Set by [settleOldestFirst].
@@ -79,9 +85,10 @@ class KhataLine {
     required this.title,
     this.note = '',
     this.office = false,
+    this.opening = false,
   });
 
-  double get signed => kind == KhataKind.payment ? -amount : amount;
+  double get signed => covered ? 0 : (kind == KhataKind.payment ? -amount : amount);
   bool get isManual => kind != KhataKind.invoice;
   bool get isDebt => kind != KhataKind.payment;
 
@@ -91,6 +98,43 @@ class KhataLine {
   /// Fully paid (within half a rupee). A zero-value invoice is closed from the start.
   bool get isClosed => isDebt && due < 0.5;
   bool get isPartlyPaid => isDebt && !isClosed && settled >= 0.5;
+}
+
+/// The opening balance [amount] (negative: the shop had paid in advance) as a khata line.
+KhataLine openingLine({required String id, required double amount, required DateTime date, DateTime? createdAt, String note = ''}) => KhataLine(
+      id: id,
+      kind: amount < 0 ? KhataKind.payment : KhataKind.udhaar,
+      date: date,
+      createdAt: createdAt ?? date,
+      amount: amount.abs(),
+      title: amount < 0 ? 'Opening balance (advance)' : 'Opening balance',
+      note: note,
+      office: true,
+      opening: true,
+    );
+
+/// Starts a shop's khata from its opening balance, if it has one: the lines dated before that day
+/// are marked [KhataLine.covered]. Lines on the day itself count on top. Call before adding up.
+void startFromOpening(List<KhataLine> lines) {
+  DateTime day(KhataLine l) => DateTime(l.date.year, l.date.month, l.date.day);
+  KhataLine? start;
+  for (final l in lines) {
+    l.covered = false;
+    if (!l.opening) continue;
+    // Two for one shop (saved twice at once): the newest counts.
+    if (start == null || l.createdAt.isAfter(start.createdAt)) start = l;
+  }
+  if (start == null) return;
+  for (final l in lines) {
+    if (!identical(l, start) && (l.opening || day(l).isBefore(day(start)))) l.covered = true;
+  }
+}
+
+/// Oldest first; an opening balance comes before everything else on its day. 0: same day.
+int compareKhataDays(KhataLine a, KhataLine b) {
+  final byDate = DateTime(a.date.year, a.date.month, a.date.day).compareTo(DateTime(b.date.year, b.date.month, b.date.day));
+  if (byDate != 0 || a.opening == b.opening) return byDate;
+  return a.opening ? -1 : 1;
 }
 
 /// Pays off invoices and udhaar oldest first with the shop's payments, so each one can show
@@ -104,6 +148,10 @@ void settleOldestFirst(List<KhataLine> lines) {
     l.closedOn = null;
   }
   for (final l in lines) {
+    if (l.covered) {
+      l.settled = l.isDebt ? l.amount : 0; // nothing left to pay on it: it is in the opening balance
+      continue;
+    }
     if (l.isDebt) {
       if (advance > 0) {
         final take = advance < l.amount ? advance : l.amount;
@@ -137,10 +185,16 @@ class ShopKhata {
   final List<KhataLine> lines; // oldest first, with running balances
   ShopKhata(this.customer, this.lines);
 
+  /// The lines that count: all of them, or those from the opening balance on.
+  List<KhataLine> get counted => [for (final l in lines) if (!l.covered) l];
+
+  /// Older than the opening balance, so already inside it.
+  List<KhataLine> get covered => [for (final l in lines) if (l.covered) l];
+
   double get balance => lines.isEmpty ? 0 : lines.last.balanceAfter;
   DateTime? get lastActivity => lines.isEmpty ? null : lines.last.date;
   int get openInvoices => lines.where((l) => l.kind == KhataKind.invoice && !l.isClosed).length;
-  int get closedInvoices => lines.where((l) => l.kind == KhataKind.invoice && l.isClosed).length;
+  int get closedInvoices => lines.where((l) => l.kind == KhataKind.invoice && l.isClosed && !l.covered).length;
 }
 
 class KhataBook {
@@ -329,6 +383,17 @@ KhataBook buildKhataBook(
     final m = d.data();
     final customer = (m['customer'] ?? '').toString().trim();
     if (customer.isEmpty) continue;
+    if (m['type'] == 'opening') {
+      final created = _asDate(m['createdAt']) ?? DateTime.now();
+      byShop.putIfAbsent(customer, () => []).add(openingLine(
+            id: d.id,
+            amount: (num.tryParse('${m['amount'] ?? 0}') ?? 0).toDouble(),
+            date: _asDate(m['date']) ?? created,
+            createdAt: created,
+            note: (m['note'] ?? '').toString(),
+          ));
+      continue;
+    }
     final isPayment = m['type'] == 'payment';
     final method = (m['method'] ?? '').toString();
     final created = _asDate(m['createdAt']) ?? DateTime.now(); // null while the write is still pending
@@ -346,10 +411,10 @@ KhataBook buildKhataBook(
   final shops = byShop.entries.map((e) {
     final lines = e.value
       ..sort((a, b) {
-        final byDate = DateTime(a.date.year, a.date.month, a.date.day)
-            .compareTo(DateTime(b.date.year, b.date.month, b.date.day));
+        final byDate = compareKhataDays(a, b);
         return byDate != 0 ? byDate : a.createdAt.compareTo(b.createdAt);
       });
+    startFromOpening(lines);
     var running = 0.0;
     for (final l in lines) {
       running += l.signed;
@@ -684,9 +749,9 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
   String _show = 'all'; // all, open, closed
 
   List<KhataLine> _shown(ShopKhata s) => switch (_show) {
-        'open' => s.lines.where((l) => l.isDebt && !l.isClosed).toList(),
-        'closed' => s.lines.where((l) => l.isDebt && l.isClosed).toList(),
-        _ => s.lines,
+        'open' => s.counted.where((l) => l.isDebt && !l.isClosed).toList(),
+        'closed' => s.counted.where((l) => l.isDebt && l.isClosed).toList(),
+        _ => s.counted,
       };
   bool _loading = true;
   Object? _error;
@@ -873,8 +938,8 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
                           child: Wrap(spacing: 8, children: [
                             for (final (key, label) in [
                               ('all', 'All'),
-                              ('open', 'Open (${shop.lines.where((l) => l.isDebt && !l.isClosed).length})'),
-                              ('closed', 'Closed (${shop.lines.where((l) => l.isDebt && l.isClosed).length})'),
+                              ('open', 'Open (${shop.counted.where((l) => l.isDebt && !l.isClosed).length})'),
+                              ('closed', 'Closed (${shop.counted.where((l) => l.isDebt && l.isClosed).length})'),
                             ])
                               ChoiceChip(
                                 label: Text(label, style: _Tokens.body(size: 12, w: FontWeight.w600,
@@ -901,6 +966,18 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
                               style: _Tokens.body(color: _Tokens.muted)),
                         ),
                       ..._shown(shop).reversed.map(_lineTile), // newest first
+                      if (_show == 'all' && shop.covered.isNotEmpty)
+                        Theme(
+                          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                          child: ExpansionTile(
+                            tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+                            title: Text('Before the opening balance (${shop.covered.length})',
+                                style: _Tokens.body(w: FontWeight.w700, color: _Tokens.navy)),
+                            subtitle: Text('Already inside the opening balance, so not counted again.',
+                                style: _Tokens.body(size: 12, color: _Tokens.muted)),
+                            children: [for (final l in shop.covered.reversed) Opacity(opacity: .65, child: _lineTile(l))],
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -910,8 +987,8 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
   Widget _balanceCard(ShopKhata s) {
     final bal = s.balance;
     final owes = bal > 0.5, advance = bal < -0.5;
-    final udhaar = s.lines.where((l) => l.kind != KhataKind.payment).fold(0.0, (a, l) => a + l.amount);
-    final paid = s.lines.where((l) => l.kind == KhataKind.payment).fold(0.0, (a, l) => a + l.amount);
+    final udhaar = s.counted.where((l) => l.kind != KhataKind.payment).fold(0.0, (a, l) => a + l.amount);
+    final paid = s.counted.where((l) => l.kind == KhataKind.payment).fold(0.0, (a, l) => a + l.amount);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -941,7 +1018,9 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
     final isPay = l.kind == KhataKind.payment;
     final icon = l.kind == KhataKind.invoice
         ? Icons.receipt_long_outlined
-        : isPay
+        : l.opening
+            ? Icons.flag_outlined
+            : isPay
             ? Icons.call_received
             : Icons.edit_note;
     return Container(
@@ -965,7 +1044,7 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
         ),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text('${isPay ? '−' : '+'} ${_rs(l.amount)}', style: _Tokens.body(w: FontWeight.w700, color: isPay ? _Tokens.green : _Tokens.red)),
-          Text('Bal ${_rs(l.balanceAfter)}', style: _Tokens.body(size: 11, color: _Tokens.muted)),
+          if (!l.covered) Text('Bal ${_rs(l.balanceAfter)}', style: _Tokens.body(size: 11, color: _Tokens.muted)),
         ]),
         if (!widget.readOnly && l.isManual && !l.office)
           IconButton(
@@ -988,7 +1067,9 @@ class KhataStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = line;
-    final (String text, Color color, Color bg, IconData icon) = l.isClosed
+    final (String text, Color color, Color bg, IconData icon) = l.covered
+        ? ('In the opening balance', _Tokens.muted, _Tokens.bg, Icons.flag_outlined)
+        : l.isClosed
         ? ('Closed${l.closedOn == null ? '' : ' · ${_day.format(l.closedOn!)}'}', _Tokens.green, _Tokens.greenBg, Icons.check_circle)
         : l.isPartlyPaid
             ? ('Partly paid · ${_rs(l.due)} left', AppColors.amberDark, _Tokens.amberBg, Icons.timelapse)
@@ -1269,8 +1350,8 @@ class _KhataEntrySheetState extends State<_KhataEntrySheet> {
 
 Future<Uint8List> _statementPdf(ShopKhata shop, String bookerName) async {
   final doc = pw.Document();
-  final udhaar = shop.lines.where((l) => l.kind != KhataKind.payment).fold(0.0, (a, l) => a + l.amount);
-  final paid = shop.lines.where((l) => l.kind == KhataKind.payment).fold(0.0, (a, l) => a + l.amount);
+  final udhaar = shop.counted.where((l) => l.kind != KhataKind.payment).fold(0.0, (a, l) => a + l.amount);
+  final paid = shop.counted.where((l) => l.kind == KhataKind.payment).fold(0.0, (a, l) => a + l.amount);
   pw.Widget cell(String t, {bool bold = false, pw.TextAlign align = pw.TextAlign.right, PdfColor? color}) => pw.Padding(
         padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
         child: pw.Text(t, textAlign: align, style: pw.TextStyle(fontSize: 9, fontWeight: bold ? pw.FontWeight.bold : null, color: color)),
@@ -1308,7 +1389,7 @@ Future<Uint8List> _statementPdf(ShopKhata shop, String bookerName) async {
             cell('Balance', bold: true),
             cell('Status', bold: true, align: pw.TextAlign.left),
           ]),
-          ...shop.lines.map((l) => pw.TableRow(children: [
+          ...shop.counted.map((l) => pw.TableRow(children: [
                 cell(_day.format(l.date), align: pw.TextAlign.left),
                 cell(l.note.isEmpty ? l.title : '${l.title} · ${l.note}', align: pw.TextAlign.left),
                 cell(l.kind == KhataKind.payment ? '' : m(l.amount)),
