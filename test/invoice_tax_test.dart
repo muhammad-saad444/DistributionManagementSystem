@@ -1,8 +1,8 @@
 // Sales tax on invoices: included in prices or added on top, product rates, discounts, returns,
 // the amount in words and the month's sales tax lines.
-import 'package:an_agency/invoices/invoice_tax.dart';
-import 'package:an_agency/invoices/sales_tax_data.dart';
-import 'package:an_agency/returns/returns_data.dart';
+import 'package:an_agency/features/invoices/data/invoice_tax.dart';
+import 'package:an_agency/features/invoices/data/sales_tax_data.dart';
+import 'package:an_agency/features/returns/data/returns_data.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 

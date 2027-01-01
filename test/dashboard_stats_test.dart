@@ -1,5 +1,5 @@
 // The admin dashboard's figures, from a small made-up day of business.
-import 'package:an_agency/Admin/dashboard_data.dart';
+import 'package:an_agency/features/dashboard/data/dashboard_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

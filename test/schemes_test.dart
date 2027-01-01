@@ -1,7 +1,7 @@
 // Trade schemes kept on their own: which one a line gets, what the line keeps, and how claims use it.
-import 'package:an_agency/inventory/claims_data.dart';
-import 'package:an_agency/inventory/inventory_data.dart';
-import 'package:an_agency/inventory/schemes.dart';
+import 'package:an_agency/features/purchasing/data/claims_data.dart';
+import 'package:an_agency/features/inventory/data/inventory_data.dart';
+import 'package:an_agency/features/schemes/data/schemes.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 

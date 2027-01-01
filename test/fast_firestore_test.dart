@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:an_agency/inventory/inventory_data.dart';
-import 'package:an_agency/ui/fast_firestore.dart';
+import 'package:an_agency/features/inventory/data/inventory_data.dart';
+import 'package:an_agency/core/data/fast_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

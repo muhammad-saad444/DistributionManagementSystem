@@ -1,5 +1,5 @@
 // Invoices close when payments cover them, oldest first.
-import 'package:an_agency/khata.dart';
+import 'package:an_agency/features/khata/screens/khata.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 KhataLine _inv(String id, int day, double amount) => KhataLine(

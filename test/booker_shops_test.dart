@@ -1,4 +1,4 @@
-import 'package:an_agency/booker_shops.dart';
+import 'package:an_agency/features/customers/data/booker_shops.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,5 +1,5 @@
 // Cheques: when they can be deposited, and the figures at the top of the page.
-import 'package:an_agency/cheques/cheques_data.dart';
+import 'package:an_agency/features/cheques/data/cheques_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Cheque _c(String id, double amount, DateTime date, ChequeStatus status, {DateTime? bounced}) => Cheque(

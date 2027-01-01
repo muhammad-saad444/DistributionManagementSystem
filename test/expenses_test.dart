@@ -1,5 +1,5 @@
 // Expense totals by category and by how they were paid.
-import 'package:an_agency/expenses/expenses_data.dart';
+import 'package:an_agency/features/expenses/data/expenses_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

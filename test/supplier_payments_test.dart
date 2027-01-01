@@ -2,8 +2,8 @@
 // cheques, and the debit/credit ledger.
 import 'dart:typed_data';
 
-import 'package:an_agency/inventory/inventory_data.dart';
-import 'package:an_agency/inventory/supplier_payments.dart';
+import 'package:an_agency/features/inventory/data/inventory_data.dart';
+import 'package:an_agency/features/purchasing/data/supplier_payments.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 

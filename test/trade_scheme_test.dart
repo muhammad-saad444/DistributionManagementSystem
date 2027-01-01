@@ -1,5 +1,5 @@
 // Trade schemes: buy X get Y free, by date and kind of shop.
-import 'package:an_agency/inventory/schemes.dart';
+import 'package:an_agency/features/schemes/data/schemes.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 

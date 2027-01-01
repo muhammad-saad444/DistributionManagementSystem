@@ -1,6 +1,6 @@
 // Cartons + pieces: quantities stay in the product's unit and are shown as cartons and pieces.
-import 'package:an_agency/deliveries/deliveries_data.dart';
-import 'package:an_agency/inventory/packs.dart';
+import 'package:an_agency/features/deliveries/data/deliveries_data.dart';
+import 'package:an_agency/features/products/data/packs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,8 +1,8 @@
 // Principal claims: working them out from sales and returns, what is still due, and how a claim
 // the supplier adjusts lowers what we owe them.
-import 'package:an_agency/accounts/cashbook_data.dart';
-import 'package:an_agency/inventory/claims_data.dart';
-import 'package:an_agency/inventory/inventory_data.dart';
+import 'package:an_agency/features/accounts/data/cashbook_data.dart';
+import 'package:an_agency/features/purchasing/data/claims_data.dart';
+import 'package:an_agency/features/inventory/data/inventory_data.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 

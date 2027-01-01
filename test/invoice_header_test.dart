@@ -1,9 +1,9 @@
-// The top of a printed invoice (lib/invoices/invoice_pdf.dart).
+// The top of a printed invoice (lib/features/invoices/data/invoice_pdf.dart).
 import 'dart:io';
 
-import 'package:an_agency/invoices/company_profile.dart';
-import 'package:an_agency/invoices/invoice_pdf.dart';
-import 'package:an_agency/invoices/invoice_tax.dart';
+import 'package:an_agency/features/company/data/company_profile.dart';
+import 'package:an_agency/features/invoices/data/invoice_pdf.dart';
+import 'package:an_agency/features/invoices/data/invoice_tax.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;

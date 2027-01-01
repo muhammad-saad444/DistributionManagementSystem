@@ -1,5 +1,5 @@
 // B2B / B2R / B2C: which price a shop pays, and prices from cost.
-import 'package:an_agency/inventory/price_tiers.dart';
+import 'package:an_agency/features/products/data/price_tiers.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

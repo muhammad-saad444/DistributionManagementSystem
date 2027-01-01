@@ -1,5 +1,5 @@
 // Basic checks that need no Firebase: company ids and the module list.
-import 'package:an_agency/account/account.dart';
+import 'package:an_agency/core/account/account.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

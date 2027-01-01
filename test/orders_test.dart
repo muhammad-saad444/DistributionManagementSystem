@@ -1,5 +1,5 @@
 // Order arithmetic: numbering, totals, what an approved order's invoice looks like, reserved stock.
-import 'package:an_agency/orders/orders_data.dart';
+import 'package:an_agency/features/orders/data/orders_data.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 

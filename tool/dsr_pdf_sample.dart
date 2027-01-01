@@ -1,7 +1,7 @@
-// Renders a worst-case DSR (40 products, 30 invoices) with lib/dsr_pdf_table.dart, to check the layout.
+// Renders a worst-case DSR (40 products, 30 invoices) with lib/features/dsr/data/dsr_pdf_table.dart, to check the layout.
 // Run: dart run tool/dsr_pdf_sample.dart <out.pdf>
 import 'dart:io';
-import 'package:an_agency/dsr_pdf_table.dart';
+import 'package:an_agency/features/dsr/data/dsr_pdf_table.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 void main(List<String> args) async {

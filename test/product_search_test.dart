@@ -1,5 +1,5 @@
 // The search on the Products screen.
-import 'package:an_agency/Admin/product_list_screen.dart';
+import 'package:an_agency/features/products/screens/product_list_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

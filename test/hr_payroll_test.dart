@@ -1,5 +1,5 @@
 // Payroll arithmetic: no Firestore, just the calculations.
-import 'package:an_agency/hr/hr_data.dart';
+import 'package:an_agency/features/hr/data/hr_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Attendance _a(String date, String status, {bool paid = true}) =>

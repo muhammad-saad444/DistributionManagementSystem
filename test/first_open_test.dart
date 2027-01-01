@@ -2,7 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:an_agency/account/screens_loader.dart';
+import 'package:an_agency/app/screens_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,8 +29,8 @@ void main() {
         if (seen.add(f)) queue.add(f);
       }
     }
-    expect(seen, contains('lib/account/screens_loader.dart'));
-    expect(seen.intersection({'lib/home.dart', 'lib/Dashboard.dart', 'lib/Admin/admin_home.dart', 'lib/account/console_screen.dart'}), isEmpty);
+    expect(seen, contains('lib/app/screens_loader.dart'));
+    expect(seen.intersection({'lib/app/booker_home.dart', 'lib/features/dashboard/screens/booker_dashboard.dart', 'lib/app/admin_home.dart', 'lib/features/company/screens/console_screen.dart'}), isEmpty);
   });
 
   test("index.html fetches the version of Firebase's code the app asks for", () {

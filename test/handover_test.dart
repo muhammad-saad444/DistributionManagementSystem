@@ -1,6 +1,6 @@
 // Handing a booker's areas and shops to another booker: lists are merged without repeats.
-import 'package:an_agency/account/account.dart';
-import 'package:an_agency/account/handover.dart';
+import 'package:an_agency/core/account/account.dart';
+import 'package:an_agency/features/users/data/handover.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 

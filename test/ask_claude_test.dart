@@ -2,8 +2,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:an_agency/ai/ask_claude.dart';
-import 'package:an_agency/ai/ask_data.dart';
+import 'package:an_agency/features/ask_ai/data/ask_claude.dart';
+import 'package:an_agency/features/ask_ai/data/ask_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

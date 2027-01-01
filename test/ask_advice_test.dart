@@ -1,13 +1,13 @@
 // Business suggestions: what is sent (figures, never names), and what is shown.
 import 'dart:convert';
 
-import 'package:an_agency/Admin/dashboard_data.dart';
-import 'package:an_agency/ai/ask_advice.dart';
-import 'package:an_agency/ai/ask_claude.dart';
-import 'package:an_agency/ai/ask_data.dart';
-import 'package:an_agency/ai/ask_screen.dart';
-import 'package:an_agency/ai/ask_words.dart';
-import 'package:an_agency/ai/sample_business.dart';
+import 'package:an_agency/features/dashboard/data/dashboard_data.dart';
+import 'package:an_agency/features/ask_ai/data/ask_advice.dart';
+import 'package:an_agency/features/ask_ai/data/ask_claude.dart';
+import 'package:an_agency/features/ask_ai/data/ask_data.dart';
+import 'package:an_agency/features/ask_ai/screens/ask_screen.dart';
+import 'package:an_agency/features/ask_ai/data/ask_words.dart';
+import 'package:an_agency/features/ask_ai/data/sample_business.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

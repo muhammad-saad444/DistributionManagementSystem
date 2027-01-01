@@ -1,8 +1,8 @@
 // Stock from an uploaded sheet: finding the columns, reading rows, and matching them to products.
-import 'package:an_agency/account/account.dart';
-import 'package:an_agency/inventory/inventory_data.dart';
-import 'package:an_agency/inventory/stock_upload_data.dart';
-import 'package:an_agency/ui/excel_export.dart';
+import 'package:an_agency/core/account/account.dart';
+import 'package:an_agency/features/inventory/data/inventory_data.dart';
+import 'package:an_agency/features/inventory/data/stock_upload_data.dart';
+import 'package:an_agency/core/export/excel_export.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 StockProduct _p(String id, String name, {String code = '', num stock = 0, Map<String, num> by = const {}}) => StockProduct(

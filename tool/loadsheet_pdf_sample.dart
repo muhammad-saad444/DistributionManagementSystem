@@ -1,7 +1,7 @@
-// Renders a sample load sheet with lib/loadsheet_pdf.dart, to check the shared layout.
+// Renders a sample load sheet with lib/features/load_sheets/data/load_sheet_pdf.dart, to check the shared layout.
 // Run: dart run tool/loadsheet_pdf_sample.dart <out.pdf>
 import 'dart:io';
-import 'package:an_agency/loadsheet_pdf.dart';
+import 'package:an_agency/features/load_sheets/data/load_sheet_pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 void main(List<String> args) async {

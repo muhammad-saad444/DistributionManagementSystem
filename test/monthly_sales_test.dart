@@ -1,4 +1,4 @@
-import 'package:an_agency/inventory/monthly_sales.dart';
+import 'package:an_agency/features/inventory/data/monthly_sales.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> inv(String id, String date, String shop, List<Map> items) =>

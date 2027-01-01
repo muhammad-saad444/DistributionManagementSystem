@@ -1,5 +1,5 @@
 // Audit log: what changed, and which invoices are locked.
-import 'package:an_agency/audit/audit.dart';
+import 'package:an_agency/features/audit/data/audit.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 

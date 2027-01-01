@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'firebase_options.dart';
-import 'AuthorhomeScreen.dart';
-import 'account/saved_account.dart';
-import 'state/shared_lists.dart';
-import 'ui/app_theme.dart';
-import 'ui/fast_firestore.dart';
-import 'ui/start_up.dart';
-import 'ui/update_notice.dart';
+import 'package:an_agency/firebase_options.dart';
+import 'package:an_agency/app/auth_or_home.dart';
+import 'package:an_agency/core/account/saved_account.dart';
+import 'package:an_agency/core/providers/shared_lists.dart';
+import 'package:an_agency/core/ui/app_theme.dart';
+import 'package:an_agency/core/data/fast_firestore.dart';
+import 'package:an_agency/app/start_up.dart';
+import 'package:an_agency/app/update_notice.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

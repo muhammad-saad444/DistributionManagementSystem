@@ -1,5 +1,5 @@
 // The cash and bank book: where each payment lands, opening and closing balances, transfers.
-import 'package:an_agency/accounts/cashbook_data.dart';
+import 'package:an_agency/features/accounts/data/cashbook_data.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,5 +1,5 @@
 // Editing an invoice's lines in the office: the product fills size and TP at the shop's price.
-import 'package:an_agency/invoices/invoice_lines_editor.dart';
+import 'package:an_agency/features/invoices/screens/invoice_lines_editor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,5 +1,5 @@
 // Targets: progress, pace against the month, and what was achieved.
-import 'package:an_agency/targets/targets_data.dart';
+import 'package:an_agency/features/targets/data/targets_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

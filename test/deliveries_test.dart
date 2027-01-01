@@ -1,6 +1,6 @@
 // Deliveries: the load sheet for a trip and the settlement totals.
-import 'package:an_agency/deliveries/deliveries_data.dart';
-import 'package:an_agency/deliveries/deliveries_screen.dart';
+import 'package:an_agency/features/deliveries/data/deliveries_data.dart';
+import 'package:an_agency/features/deliveries/screens/deliveries_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

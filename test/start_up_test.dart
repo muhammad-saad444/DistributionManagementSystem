@@ -1,8 +1,8 @@
 // Opening the app: the loading screen, the app itself, or a page offering another try.
 import 'dart:async';
 
-import 'package:an_agency/ui/app_splash.dart';
-import 'package:an_agency/ui/start_up.dart';
+import 'package:an_agency/app/app_splash.dart';
+import 'package:an_agency/app/start_up.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

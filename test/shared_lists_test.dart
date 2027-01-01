@@ -2,11 +2,11 @@
 // ignore_for_file: subtype_of_sealed_class, depend_on_referenced_packages
 import 'dart:async';
 
-import 'package:an_agency/Dashboard.dart' show recentInvoices;
-import 'package:an_agency/account/account.dart';
-import 'package:an_agency/inventory/inventory_data.dart';
-import 'package:an_agency/khata.dart' show loadCompanyKhata, loadShopKhata, savedCompanyKhata;
-import 'package:an_agency/state/shared_lists.dart';
+import 'package:an_agency/features/dashboard/screens/booker_dashboard.dart' show recentInvoices;
+import 'package:an_agency/core/account/account.dart';
+import 'package:an_agency/features/inventory/data/inventory_data.dart';
+import 'package:an_agency/features/khata/screens/khata.dart' show loadCompanyKhata, loadShopKhata, savedCompanyKhata;
+import 'package:an_agency/core/providers/shared_lists.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,5 +1,5 @@
 // What each admin may open.
-import 'package:an_agency/account/account.dart';
+import 'package:an_agency/core/account/account.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 AppUser _u(Role role, [Set<String>? sections]) =>

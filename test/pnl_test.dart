@@ -1,7 +1,7 @@
 // Profit & loss: sales − cost of goods = gross profit; − expenses = net profit.
-import 'package:an_agency/accounts/pnl_data.dart';
-import 'package:an_agency/expenses/expenses_data.dart';
-import 'package:an_agency/inventory/inventory_data.dart';
+import 'package:an_agency/features/accounts/data/pnl_data.dart';
+import 'package:an_agency/features/expenses/data/expenses_data.dart';
+import 'package:an_agency/features/inventory/data/inventory_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 StockProduct _p(String name, num cost) => StockProduct(

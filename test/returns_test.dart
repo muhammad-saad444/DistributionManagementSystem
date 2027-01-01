@@ -1,6 +1,6 @@
 // Market returns: refund after the invoice discount, damaged goods kept out of stock.
-import 'package:an_agency/inventory/inventory_data.dart';
-import 'package:an_agency/returns/returns_data.dart';
+import 'package:an_agency/features/inventory/data/inventory_data.dart';
+import 'package:an_agency/features/returns/data/returns_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _invoice({num total = 2000, num grand = 1800}) => {

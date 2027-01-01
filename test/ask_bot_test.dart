@@ -1,5 +1,5 @@
 // The robot on the dashboard: dances and talks, rests, starts again, and can be sent away.
-import 'package:an_agency/ai/ask_bot.dart';
+import 'package:an_agency/features/ask_ai/screens/ask_bot.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

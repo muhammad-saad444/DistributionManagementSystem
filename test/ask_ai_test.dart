@@ -2,12 +2,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:an_agency/Admin/dashboard_data.dart';
-import 'package:an_agency/ai/ask_data.dart';
-import 'package:an_agency/ai/ask_live.dart';
-import 'package:an_agency/ai/ask_screen.dart';
-import 'package:an_agency/ai/ask_words.dart';
-import 'package:an_agency/ai/sample_business.dart';
+import 'package:an_agency/features/dashboard/data/dashboard_data.dart';
+import 'package:an_agency/features/ask_ai/data/ask_data.dart';
+import 'package:an_agency/features/ask_ai/screens/ask_live.dart';
+import 'package:an_agency/features/ask_ai/screens/ask_screen.dart';
+import 'package:an_agency/features/ask_ai/data/ask_words.dart';
+import 'package:an_agency/features/ask_ai/data/sample_business.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

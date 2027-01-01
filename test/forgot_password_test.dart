@@ -1,7 +1,7 @@
 // Login help at a booker's secondary email: what counts as an email, the saved field, and the
 // email the admin sends.
-import 'package:an_agency/account/account.dart';
-import 'package:an_agency/account/forgot_password.dart';
+import 'package:an_agency/core/account/account.dart';
+import 'package:an_agency/features/auth/screens/forgot_password.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

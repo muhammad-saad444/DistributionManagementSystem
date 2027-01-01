@@ -1,6 +1,6 @@
-import 'package:an_agency/ui/fast_firestore.dart';
-import 'package:an_agency/ui/site_version_app.dart';
-import 'package:an_agency/ui/update_notice.dart';
+import 'package:an_agency/core/data/fast_firestore.dart';
+import 'package:an_agency/app/site_version_app.dart';
+import 'package:an_agency/app/update_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
