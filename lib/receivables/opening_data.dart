@@ -133,14 +133,14 @@ List<OpeningShop> openingShops(Map<String, KhataBook> books, Map<String, String>
 Future<OpeningData> loadOpeningShops() async {
   final results = await Future.wait<Object>([
     loadCompanyKhata(),
-    companyCol('sessions').get(),
+    sharedDocs(sessionsList),
     sharedDocs(shopsList),
     loadCompanyUsers(fresh: true).catchError((Object _) => <AppUser>[]), // a booker may have just been added
     sharedDocs(areasList).then((docs) => [for (final d in docs) '${d.data()['name'] ?? ''}'.trim()]).catchError((Object _) => <String>[]),
   ]);
   final users = results[3] as List<AppUser>;
   final names = <String, String>{for (final u in users) u.uid: u.display};
-  for (final d in (results[1] as QuerySnapshot<Map<String, dynamic>>).docs) {
+  for (final d in results[1] as List<SharedDoc>) {
     final m = d.data();
     final n = (m['username'] ?? m['email'] ?? '').toString().trim();
     if (n.isNotEmpty) names[(m['uid'] ?? d.id).toString()] = n; // the name reports and shops go by

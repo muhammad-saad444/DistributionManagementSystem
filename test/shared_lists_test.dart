@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:an_agency/Dashboard.dart' show recentInvoices;
 import 'package:an_agency/account/account.dart';
 import 'package:an_agency/inventory/inventory_data.dart';
-import 'package:an_agency/khata.dart' show loadShopKhata;
+import 'package:an_agency/khata.dart' show loadCompanyKhata, loadShopKhata, savedCompanyKhata;
 import 'package:an_agency/state/shared_lists.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_async/fake_async.dart';
@@ -51,7 +51,11 @@ void main() {
   late List<(String, StreamController<SharedList>)> opened;
   var company = 0;
 
+  late Map<String, bool> store;
+
   setUp(() {
+    store = {};
+    wholeStore = (key, {set}) async => set == null ? store[key] ?? false : store[key] = set;
     opened = [];
     listSource = (key) {
       final c = StreamController<SharedList>();
@@ -150,7 +154,9 @@ void main() {
       t.elapse(const Duration(minutes: 20));
       expect(opened.single.$2.hasListener, isTrue);
       screen.close();
-      t.elapse(const Duration(minutes: 1));
+      t.elapse(const Duration(minutes: 3));
+      expect(opened.single.$2.hasListener, isTrue); // the next page may want it: five minutes from here
+      t.elapse(const Duration(minutes: 3));
       expect(opened.single.$2.hasListener, isFalse);
       expect(docsNow(productsList), isNull);
     });
@@ -259,6 +265,75 @@ void main() {
       expect([for (final d in recentInvoices(all, from)) d.id], ['new3', 'new2', 'new1', 'new0', 'old7']);
       final busy = [...all, invoice('saving', 'Star', 1, '', saving: true)];
       expect([for (final d in recentInvoices(busy, from)) d.id], ['saving', 'new3', 'new2', 'new1', 'new0']);
+    });
+  });
+
+  group('the company\'s invoices', () {
+    SharedDoc inv(String id, String booker, num total, DateTime day) => _Doc(id, {
+          'userId': booker, 'customer': 'Shop', 'total': total, 'grandTotal': total,
+          'salesDate': '${'${day.day}'.padLeft(2, '0')}-${'${day.month}'.padLeft(2, '0')}-${day.year}',
+          'salesDateTs': Timestamp.fromDate(day),
+        });
+    StreamController<SharedList> list(String name) => opened.lastWhere((o) => o.$1 == name).$2;
+
+    test('every booker\'s khata comes from one shared list, worked out once per change', () async {
+      final a = loadCompanyKhata(), b = loadCompanyKhata();
+      await settle();
+      expect(opened.where((o) => o.$1 == 'invoices').length, 1);
+      final one = inv('1', 'ali', 500, DateTime(2026, 12, 5));
+      list('invoices').add(SharedList([one, inv('2', 'umar', 300, DateTime(2026, 12, 6))], checked: true));
+      for (final o in opened.where((o) => o.$1 != 'invoices')) {
+        o.$2.add(const SharedList([], checked: true));
+      }
+      final books = await a;
+      expect((books['ali']!.totalDue, books['umar']!.totalDue), (500, 300));
+      expect(identical(books, await b), isTrue);
+      list('invoices').add(SharedList([one], checked: true));
+      await settle();
+      expect((await loadCompanyKhata()).keys, ['ali']);
+    });
+
+    test('saved figures only when the whole list was saved here before, and never an empty one', () async {
+      expect(await savedCompanyKhata(), isNull); // never read in full on this device
+      expect(opened, isEmpty);
+      for (final n in [invoicesList, khataEntriesList, officeRecoveriesList]) {
+        final k = n.argument! as ListKey;
+        store['whole_list:${k.company}:${k.uid}:${k.name}:${k.booker}:${k.username}'] = true;
+      }
+      final saved = savedCompanyKhata();
+      await settle();
+      for (final o in opened) {
+        o.$2.add(SharedList(o.$1 == 'invoices' ? [inv('1', 'ali', 500, DateTime(2026, 12, 5))] : const [], checked: false));
+      }
+      expect((await saved)!['ali']!.totalDue, 500);
+      expect(docsNow(invoicesList), isNull); // still waiting for the server
+      list('invoices').add(const SharedList([], checked: false)); // the browser lost its copy
+      await settle();
+      expect(await savedCompanyKhata(), isNull);
+    });
+
+    test('remembered as saved in full only once the server confirmed it', () async {
+      final a = sharedDocs(invoicesList);
+      await settle();
+      list('invoices').add(const SharedList([], checked: false));
+      await settle();
+      expect(store, isEmpty);
+      list('invoices').add(const SharedList([], checked: true));
+      await a;
+      expect(store.length, 1);
+    });
+
+    test('a report\'s dates come from the open list, oldest first, without the end day', () async {
+      final a = sharedDocs(invoicesList);
+      await settle();
+      list('invoices').add(SharedList([
+        inv('late', 'ali', 1, DateTime(2026, 12, 20)),
+        inv('first', 'ali', 1, DateTime(2026, 12)),
+        inv('next month', 'ali', 1, DateTime(2027)),
+        inv('before', 'ali', 1, DateTime(2026, 11, 30)),
+      ], checked: true));
+      await a;
+      expect([for (final d in await companyInvoicesBetween(DateTime(2026, 12), DateTime(2027))) d.id], ['first', 'late']);
     });
   });
 

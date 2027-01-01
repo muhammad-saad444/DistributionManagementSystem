@@ -1,7 +1,6 @@
 // Company-wide receivables: what every shop owes, with every booker, split by how long it has
 // been unpaid (ageing). Built from each booker's khata (starting from the shop's opening balance,
 // if it has one), where payments settle the oldest invoice first, so each unpaid rupee keeps the date of the invoice (or udhaar) it belongs to.
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../account/account.dart';
 import '../khata.dart';
@@ -151,27 +150,37 @@ Ageing totalAgeing(Iterable<ShopReceivable> rows) {
   return t;
 }
 
-/// Reads everything the receivables screen needs.
+/// Everything the receivables screen needs, from the company's shared lists.
 Future<List<ShopReceivable>> loadReceivables() async {
+  final users = loadCompanyUsers().catchError((Object _) => <AppUser>[]);
   final results = await Future.wait<Object?>([
     loadCompanyKhata(),
-    companyCol('sessions').get().then<QuerySnapshot<Map<String, dynamic>>?>((s) => s, onError: (_) => null),
+    sharedDocs(sessionsList).catchError((Object _) => <SharedDoc>[]),
     sharedDocs(shopsList).catchError((Object _) => <SharedDoc>[]),
   ]);
-  final books = results[0] as Map<String, KhataBook>;
+  return _receivables(results[0] as Map<String, KhataBook>, results[1] as List<SharedDoc>, results[2] as List<SharedDoc>, await users);
+}
+
+/// [loadReceivables] from what this device saved last time, to show meanwhile; null if it didn't.
+Future<List<ShopReceivable>?> savedReceivables() async {
+  final results = await Future.wait<Object?>([savedCompanyKhata(), savedDocs(sessionsList), savedDocs(shopsList)]);
+  if (results.contains(null)) return null;
+  return _receivables(results[0] as Map<String, KhataBook>, results[1] as List<SharedDoc>, results[2] as List<SharedDoc>, const []);
+}
+
+List<ShopReceivable> _receivables(
+    Map<String, KhataBook> books, List<SharedDoc> sessions, List<SharedDoc> customers, List<AppUser> users) {
   final names = <String, String>{};
-  for (final d in (results[1] as QuerySnapshot<Map<String, dynamic>>?)?.docs ?? const []) {
+  for (final d in sessions) {
     final m = d.data();
     final n = (m['username'] ?? m['email'] ?? '').toString().trim();
     if (n.isNotEmpty) names[(m['uid'] ?? d.id).toString()] = n;
   }
-  try {
-    for (final u in await loadCompanyUsers()) {
-      names.putIfAbsent(u.uid, () => u.display);
-    }
-  } catch (_) {}
+  for (final u in users) {
+    names.putIfAbsent(u.uid, () => u.display);
+  }
   final info = <String, (String, double)>{};
-  for (final d in results[2] as List<SharedDoc>) {
+  for (final d in customers) {
     final m = d.data();
     final name = (m['name'] ?? '').toString().trim();
     if (name.isEmpty) continue;

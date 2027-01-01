@@ -1,5 +1,6 @@
 // Admin: what the market owes the company, across every booker, split by how long it has been
 // unpaid. View by shop, by booker or by area; filter, search, open a shop's khata, print.
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../ui/app_theme.dart';
 import '../ui/excel_export.dart';
 import 'opening_screen.dart';
 import 'receivables_data.dart';
+import '../ui/saved_note.dart';
 
 final _money = NumberFormat('#,##0');
 String _rs(num v) => 'Rs ${_money.format(v.round())}';
@@ -34,6 +36,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
   List<ShopReceivable>? _rows;
   Object? _error;
   bool _loading = false;
+  bool _saved = false; // showing what this device saved last time, until the newest arrives
 
   _View _view = _View.shops;
   String? _booker; // uid, null = all
@@ -52,9 +55,23 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
       _loading = true;
       _error = null;
     });
+    if (_rows == null) {
+      savedReceivables().then((rows) {
+        if (!mounted || rows == null || _rows != null) return;
+        setState(() {
+          _rows = rows;
+          _saved = true;
+        });
+      }, onError: (Object e) => debugPrint('Saved receivables: $e'));
+    }
     try {
       final rows = await loadReceivables();
-      if (mounted) setState(() => _rows = rows);
+      if (mounted) {
+        setState(() {
+          _rows = rows;
+          _saved = false;
+        });
+      }
     } catch (e) {
       debugPrint('Receivables: $e');
       if (mounted) setState(() => _error = e);
@@ -114,7 +131,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
         title: const Text('Receivables'),
         actions: [
           ExcelButton(
-            onPressed: _rows == null || rows.isEmpty
+            onPressed: _rows == null || _saved || rows.isEmpty
                 ? null
                 : () => exportToExcel(
                       context,
@@ -145,7 +162,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
           IconButton(
             tooltip: 'Print',
             icon: const Icon(Icons.print_outlined),
-            onPressed: _rows == null || rows.isEmpty
+            onPressed: _rows == null || _saved || rows.isEmpty
                 ? null
                 : () => showPrintPreview(
                       context,
@@ -157,7 +174,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
           IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),
           const SizedBox(width: 6),
         ],
-        bottom: _loading && _rows != null
+        bottom: _loading && _rows != null && !_saved // the note says it then
             ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2))
             : null,
       ),
@@ -179,13 +196,16 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
       onRefresh: _load,
       child: LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= 760;
-        return ListView(
-          padding: EdgeInsets.fromLTRB(wide ? 24 : 14, 18, wide ? 24 : 14, 32),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1180),
+        final side = math.max(wide ? 24.0 : 14.0, (box.maxWidth - 1180) / 2);
+        final shops = _view == _View.shops && rows.isNotEmpty;
+        return CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side, 18, side, shops ? 0 : 32),
+              sliver: SliverToBoxAdapter(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (_saved) SavedNote(failed: _error != null),
                   _summary(t, rows.length, wide),
                   const SizedBox(height: 14),
                   Card(
@@ -208,13 +228,18 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
                     _message(Icons.filter_alt_off_outlined, 'No shops match', 'Change the filters to see more.')
                   else
                     switch (_view) {
-                      _View.shops => _shopList(rows, wide),
+                      _View.shops => const SizedBox.shrink(), // below, built as it's scrolled to
                       _View.bookers => _groupList(groupReceivables(rows, (r) => r.bookerName), 'Booker', wide),
                       _View.areas => _groupList(groupReceivables(rows, (r) => r.area), 'Area', wide),
                     },
                 ]),
               ),
             ),
+            if (shops)
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(side, 0, side, 32),
+                sliver: _shopList(rows, wide),
+              ),
           ],
         );
       }),
@@ -393,20 +418,39 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
   // Shops
   // ---------------------------------------------------------------------------
 
+  /// The shops, each row built only when it's on screen: a company can have thousands.
   Widget _shopList(List<ShopReceivable> rows, bool wide) {
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: [
-        if (wide) _tableHeader('Shop'),
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0) const Divider(height: 1),
-          wide ? _shopRowWide(rows[i]) : _shopRowNarrow(rows[i]),
-        ],
-        if (wide) ...[const Divider(height: 1), _totalRow(totalAgeing(rows))],
-      ]),
+    final head = wide ? 1 : 0;
+    return DecoratedSliver(
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(AppRadius.card)),
+      sliver: SliverList.builder(
+        itemCount: rows.length + head * 2,
+        itemBuilder: (context, n) {
+          if (wide && n == 0) return _rounded(_tableHeader('Shop'), top: true);
+          final i = n - head;
+          if (i == rows.length) {
+            return _rounded(Column(children: [const Divider(height: 1), _totalRow(totalAgeing(rows))]), top: false);
+          }
+          return Material(
+            type: MaterialType.transparency,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (i > 0) const Divider(height: 1),
+              wide ? _shopRowWide(rows[i]) : _shopRowNarrow(rows[i]),
+            ]),
+          );
+        },
+      ),
     );
   }
+
+  /// Keeps the card's border and round corners in sight around its first or last row.
+  Widget _rounded(Widget child, {required bool top}) => Padding(
+        padding: EdgeInsets.fromLTRB(1, top ? 1 : 0, 1, top ? 0 : 1),
+        child: ClipRRect(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(top ? AppRadius.card - 1 : 0), bottom: Radius.circular(top ? 0 : AppRadius.card - 1)),
+          child: child,
+        ),
+      );
 
   Widget _tableHeader(String first) => Container(
         color: AppColors.bg,

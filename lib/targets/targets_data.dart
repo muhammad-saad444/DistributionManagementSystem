@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 
 import '../account/account.dart';
+import '../state/shared_lists.dart';
 
 final _monthKey = DateFormat('yyyy-MM');
 
@@ -132,9 +133,9 @@ Future<List<BookerMonth>> loadTargetBoard(DateTime month) async {
   final end = DateTime(month.year, month.month + 1);
   final day = DateFormat('yyyy-MM-dd');
   final results = await Future.wait<Object?>([
-    _maps(companyCol('invoices')
-        .where('salesDateTs', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('salesDateTs', isLessThan: Timestamp.fromDate(end))),
+    companyInvoicesBetween(start, end)
+        .then((docs) => [for (final d in docs) d.data()])
+        .catchError((Object _) => <Map<String, dynamic>>[]),
     _maps(companyCol('khata_entries')
         .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
         .where('date', isLessThan: Timestamp.fromDate(end))),

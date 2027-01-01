@@ -29,6 +29,7 @@ import 'print_preview.dart';
 import 'ui/fast_firestore.dart';
 import 'khata_revision.dart';
 import 'state/shared_lists.dart';
+import 'ui/saved_note.dart';
 
 class _Tokens {
   static const navy = AppColors.navy;
@@ -263,13 +264,7 @@ KhataBook? _sharedKhata(String uid) {
     from.add(docs);
   }
   final k = _sharedBook;
-  if (k != null && k.uid == uid && k.from.length == from.length) {
-    var same = true;
-    for (var i = 0; i < from.length; i++) {
-      same = same && identical(k.from[i], from[i]);
-    }
-    if (same) return k.book;
-  }
+  if (k != null && k.uid == uid && _sameLists(k.from, from)) return k.book;
   final book = buildKhataBook(from[0], from[1], from.length > 2 ? from[2] : const []);
   _sharedBook = (uid: uid, from: from, book: book);
   return book;
@@ -299,7 +294,12 @@ bool khataIsFresh(String userId) {
 /// Loads a booker's whole khata: all their invoices plus their khata entries. The signed-in
 /// booker's own comes from [keptKhata] while it's fresh, unless [fresh].
 Future<KhataBook> loadKhata(String userId, {bool fresh = false}) async {
-  if (!_mine(userId)) return _readKhata(userId); // the office always sees the latest
+  if (!_mine(userId)) {
+    // The office always sees the latest: the company's lists while they're open and connected, else a read.
+    final open = [for (final l in _companyKhataLists) docsNow(l, live: true)];
+    if (fresh || open.contains(null)) return _readKhata(userId);
+    return _companyKhata([for (final l in open) l!])[userId] ?? KhataBook(const []);
+  }
   if (!fresh && khataIsFresh(userId)) return keptKhata(userId)!;
   final revision = khataRevision;
   final running = _khataLoading;
@@ -328,6 +328,14 @@ Future<KhataBook> _openKhata(String uid) async {
       }),
   ]);
   return _sharedKhata(uid) ?? buildKhataBook(docs[0], docs[1], docs.length > 2 ? docs[2] : const []);
+}
+
+/// The signed-in booker's khata from what this phone saved last time, to show while the newest is on
+/// its way; null when it was never saved here in full.
+Future<KhataBook?> savedKhata(String uid) async {
+  if (!_mine(uid)) return null;
+  final docs = await savedDocsOfAll(_khataLists(uid));
+  return docs == null ? null : buildKhataBook(docs[0], docs[1], docs.length > 2 ? docs[2] : const []);
 }
 
 Future<KhataBook> _readKhata(String userId) async {
@@ -366,31 +374,57 @@ List<String> shopNameSpellings(String shop) {
   return [n, '$n ', ' $n', ' $n '];
 }
 
-/// Every booker's khata at once (three reads for the whole company), by booker uid.
-Future<Map<String, KhataBook>> loadCompanyKhata() async {
-  final results = await Future.wait([
-    companyCol('invoices').get(),
-    companyCol('khata_entries').get(),
-    _orNull(companyCol('customer_recoveries').get()),
-  ]);
-  String uidOf(QueryDocumentSnapshot<Map<String, dynamic>> d) => (d.data()['userId'] ?? '').toString();
-  final byBooker = <String, List<List<QueryDocumentSnapshot<Map<String, dynamic>>>>>{};
-  void add(int i, QueryDocumentSnapshot<Map<String, dynamic>> d) {
-    final uid = uidOf(d);
-    if (uid.isEmpty) return;
-    byBooker.putIfAbsent(uid, () => [[], [], []])[i].add(d);
-  }
+List<SharedListProvider> get _companyKhataLists => [
+      invoicesList,
+      khataEntriesList,
+      if (Account.has('khata')) officeRecoveriesList, // see [_readKhata]
+    ];
 
-  for (final d in results[0]!.docs) {
-    add(0, d);
+/// Every booker's khata at once, by booker uid, from the company's shared lists.
+Future<Map<String, KhataBook>> loadCompanyKhata() async {
+  final lists = _companyKhataLists;
+  final docs = await Future.wait([
+    sharedDocs(lists[0]),
+    sharedDocs(lists[1]),
+    if (lists.length > 2)
+      sharedDocs(lists[2]).catchError((Object e) {
+        debugPrint('Office recoveries not read: $e');
+        return const <SharedDoc>[];
+      }),
+  ]);
+  return _companyKhata(docs);
+}
+
+/// [loadCompanyKhata] from what this device saved last time, to show meanwhile; null if it didn't.
+Future<Map<String, KhataBook>?> savedCompanyKhata() async {
+  final docs = await savedDocsOfAll(_companyKhataLists);
+  return docs == null ? null : _companyKhata(docs);
+}
+
+({List<List<SharedDoc>> from, Map<String, KhataBook> books})? _companyBooks;
+
+/// Worked out once for each change of the lists: several screens ask for it.
+Map<String, KhataBook> _companyKhata(List<List<SharedDoc>> lists) {
+  final kept = _companyBooks;
+  if (kept != null && _sameLists(kept.from, lists)) return kept.books;
+  final byBooker = <String, List<List<SharedDoc>>>{};
+  for (var i = 0; i < lists.length; i++) {
+    for (final d in lists[i]) {
+      final uid = (d.data()['userId'] ?? '').toString();
+      if (uid.isNotEmpty) byBooker.putIfAbsent(uid, () => [[], [], []])[i].add(d);
+    }
   }
-  for (final d in results[1]!.docs) {
-    add(1, d);
+  final books = {for (final e in byBooker.entries) e.key: buildKhataBook(e.value[0], e.value[1], e.value[2])};
+  _companyBooks = (from: lists, books: books);
+  return books;
+}
+
+bool _sameLists(List<List<SharedDoc>> a, List<List<SharedDoc>> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (!identical(a[i], b[i])) return false;
   }
-  for (final d in results[2]?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
-    add(2, d);
-  }
-  return {for (final e in byBooker.entries) e.key: buildKhataBook(e.value[0], e.value[1], e.value[2])};
+  return true;
 }
 
 /// A booker's khata from their invoices, khata entries and office recoveries.
@@ -580,6 +614,7 @@ class _KhataViewState extends State<KhataView> {
   late KhataBook? _book = keptKhata(widget.userId); // shows at once; _load refreshes it when it's old
   Object? _error;
   late bool _loading = _book == null;
+  bool _saved = false; // showing what the phone saved last time, until the newest arrives
   String _search = '';
 
   @override
@@ -599,11 +634,22 @@ class _KhataViewState extends State<KhataView> {
       _loading = _book == null;
       _error = null;
     });
+    if (_book == null) {
+      savedKhata(widget.userId).then((b) {
+        if (!mounted || b == null || _book != null) return;
+        setState(() {
+          _book = b;
+          _saved = true;
+          _loading = false;
+        });
+      }, onError: (Object e) => debugPrint('Saved khata: $e'));
+    }
     try {
       final book = await loadKhata(widget.userId, fresh: fresh);
       if (!mounted) return;
       setState(() {
         _book = book;
+        _saved = false;
         _loading = false;
       });
     } catch (e) {
@@ -660,6 +706,7 @@ class _KhataViewState extends State<KhataView> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
             children: [
+              if (_saved) SavedNote(failed: _error != null),
               _totalCard(book),
               const SizedBox(height: 12),
               TextField(

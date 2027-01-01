@@ -1,17 +1,16 @@
 // Monthly sales report: what each product sold in a month, best sellers first.
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-import '../account/account.dart';
 import '../invoices/company_profile.dart';
 import '../print_preview.dart';
 import '../ui/app_theme.dart';
 import 'inventory_data.dart';
 import 'monthly_sales.dart';
+import '../state/shared_lists.dart';
 
 class _T {
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w700}) =>
@@ -51,15 +50,15 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
     setState(() => _error = null);
     try {
       final results = await Future.wait<Object>([
-        companyCol('invoices').get(),
+        sharedDocs(invoicesList),
         loadProductIndex(),
       ]);
-      final snap = results[0] as QuerySnapshot<Map<String, dynamic>>;
+      final invoices = results[0] as List<SharedDoc>;
       final products = (results[1] as ProductIndex).all;
       if (!mounted) return;
       setState(() {
         _invoices = [
-          for (final d in snap.docs) {...d.data(), 'id': d.id}
+          for (final d in invoices) {...d.data(), 'id': d.id}
         ];
         _products = products;
         _costByName = {for (final p in products) p.name.toLowerCase(): p.costPrice};

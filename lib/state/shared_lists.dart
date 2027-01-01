@@ -16,6 +16,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../account/account.dart';
 import '../ui/fast_firestore.dart';
@@ -40,7 +41,7 @@ class SharedList {
 typedef ListKey = ({String? company, String? uid, String name, String? booker, String username});
 
 const _idle = 5; // minutes
-final _unused = <ListKey, int>{}; // minutes since each open list was last used
+final _unused = <ListKey, int>{}; // minutes since each open list was last used or on a screen
 
 /// Where a list comes from. Only tests replace it.
 @visibleForTesting
@@ -63,7 +64,6 @@ Stream<SharedList> _fromFirestore(ListKey key) => listStates(_query(key).snapsho
 /// listener keeps its own account of what it has seen: with one between them, the second never heard
 /// that an empty list was ready. (Not an async* function: that would keep the database connection
 /// open after the list is closed.)
-@visibleForTesting
 Stream<SharedList> listStates(Stream<QuerySnapshot<Map<String, dynamic>>> readings) => Stream.multi((out) {
       var docs = const <SharedDoc>[];
       var checked = false;
@@ -84,13 +84,19 @@ Stream<SharedList> listStates(Stream<QuerySnapshot<Map<String, dynamic>>> readin
 
 final _lists = StreamProvider.autoDispose.family<SharedList, ListKey>((ref, key) {
   _unused[key] = 0;
+  var onScreen = true;
   final keep = ref.keepAlive();
   final timer = Timer.periodic(const Duration(minutes: 1), (_) {
-    final n = _unused[key] = (_unused[key] ?? 0) + 1;
-    if (n >= _idle) keep.close(); // a screen still showing it keeps it open
+    final n = _unused[key] = onScreen ? 0 : (_unused[key] ?? 0) + 1;
+    if (n >= _idle) keep.close();
   });
+  ref.onCancel(() => onScreen = false);
+  ref.onResume(() => onScreen = true);
   ref.onDispose(timer.cancel);
-  return listSource(key).handleError((Object e, StackTrace s) {
+  return listSource(key).map((l) {
+    if (l.checked) _rememberWhole(key);
+    return l;
+  }).handleError((Object e, StackTrace s) {
     debugPrint('Shared list ${key.name} not read: $e');
     keep.close(); // tried again when next needed
     Error.throwWithStackTrace(e, s);
@@ -104,6 +110,31 @@ SharedListProvider _list(String name, {String? booker, String username = ''}) =>
 SharedListProvider get shopsList => _list('customers');
 SharedListProvider get productsList => _list('products');
 SharedListProvider get areasList => _list('areas');
+
+// The company's invoices, payments and logins (admin side only). The dashboard, Receivables, Opening
+// balances and the reports share them.
+SharedListProvider get invoicesList => _list('invoices');
+SharedListProvider get khataEntriesList => _list('khata_entries');
+SharedListProvider get officeRecoveriesList => _list('customer_recoveries');
+SharedListProvider get sessionsList => _list('sessions');
+
+/// The company's invoices dated from [from] up to (not including) [to]: from the shared list while
+/// it's open and connected, else only those dates are read.
+Future<List<SharedDoc>> companyInvoicesBetween(DateTime from, DateTime to) async {
+  final open = docsNow(invoicesList, live: true);
+  if (open != null) {
+    final rows = [
+      for (final d in open)
+        if (d.data()['salesDateTs'] case final Timestamp t when !t.toDate().isBefore(from) && t.toDate().isBefore(to)) (t, d),
+    ]..sort((a, b) => a.$1.compareTo(b.$1)); // by date, as the server gives them
+    return [for (final r in rows) r.$2];
+  }
+  return (await companyCol('invoices')
+          .where('salesDateTs', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
+          .where('salesDateTs', isLessThan: Timestamp.fromDate(to))
+          .get())
+      .docs;
+}
 
 /// One booker's records in [name] (invoices, khata_entries, crm_visits…), by their login.
 SharedListProvider bookerList(String name, String uid) => _list(name, booker: uid);
@@ -179,4 +210,53 @@ Future<List<SharedDoc>> sharedDocs(
     sub.close();
   }
   return orElse != null ? orElse() : (await _query(key).get()).docs;
+}
+
+// Which lists this device has had in full. Its saved copy of any other may be only some of the
+// records (a month's invoices read for a report), and balances worked out from those would be wrong.
+final _whole = <ListKey>{};
+
+String _wholeKey(ListKey k) => 'whole_list:${k.company}:${k.uid}:${k.name}:${k.booker}:${k.username}';
+
+/// Remembers which lists were read in full, between openings of the app. Only tests replace it.
+@visibleForTesting
+Future<bool> Function(String key, {bool? set}) wholeStore = (key, {set}) async {
+  final prefs = await SharedPreferences.getInstance();
+  if (set != null) return prefs.setBool(key, set);
+  return prefs.getBool(key) ?? false;
+};
+
+void _rememberWhole(ListKey key) {
+  if (_whole.add(key)) wholeStore(_wholeKey(key), set: true).ignore();
+}
+
+/// This device's saved copy of [list], to show while the newest is on its way ([sharedDocs]). Null
+/// when the whole list was never saved here. What's shown from it must say that it's being updated.
+Future<List<SharedDoc>?> savedDocs(SharedListProvider list) async {
+  final now = docsNow(list);
+  if (now != null) return now;
+  final key = _keyOf(list);
+  try {
+    if (!_whole.contains(key) && !await wholeStore(_wholeKey(key))) return null;
+  } catch (_) {
+    return null;
+  }
+  final ready = Completer<List<SharedDoc>?>();
+  final sub = appState.listen<AsyncValue<SharedList>>(list, fireImmediately: true, (_, v) {
+    if (ready.isCompleted) return;
+    if (v.hasError) return ready.complete(null);
+    if (v.valueOrNull case final l?) ready.complete(l.docs);
+  });
+  try {
+    return await ready.future.timeout(const Duration(seconds: 12), onTimeout: () => null);
+  } finally {
+    sub.close();
+  }
+}
+
+/// [savedDocs] of every list, or null unless all of them were saved. Also null when the first (the
+/// invoices or shops) is empty: a browser may have thrown its copy away, and "nothing owed" would be wrong.
+Future<List<List<SharedDoc>>?> savedDocsOfAll(List<SharedListProvider> lists) async {
+  final all = await Future.wait(lists.map(savedDocs));
+  return all.contains(null) || all.first!.isEmpty ? null : [for (final d in all) d!];
 }

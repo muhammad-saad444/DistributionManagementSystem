@@ -5,10 +5,12 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../account/account.dart';
 import '../khata.dart' show KhataKind, KhataLine, compareKhataDays, openingLine, settleOldestFirst, startFromOpening;
+import '../state/shared_lists.dart';
 
 final _salesDay = DateFormat('dd-MM-yyyy');
 
@@ -369,17 +371,11 @@ Stream<DashboardLive> watchDashboardStats() => watchBusiness().map((r) => Dashbo
 /// (instant), then a new one whenever data arrives from the server or anything changes there
 /// (a new invoice, a payment). Parts the company can't read (a module that is off) count as empty.
 Stream<(BusinessRecords, bool)> watchBusiness() {
-  final queries = <Query<Map<String, dynamic>>>[
-    companyCol('invoices'),
-    companyCol('khata_entries'),
-    companyCol('customer_recoveries'),
-    companyCol('customers'),
-    companyCol('sales_orders').where('status', isEqualTo: 'pending'),
-    companyCol('sessions'),
-  ];
-  final latest = List<QuerySnapshot<Map<String, dynamic>>?>.filled(queries.length, null);
-  final fromServer = List<bool>.filled(queries.length, false);
-  final subs = <StreamSubscription<Object?>>[];
+  // The shared lists, so the other pages have them ready too; null is the pending orders, only needed here.
+  final lists = <SharedListProvider?>[invoicesList, khataEntriesList, officeRecoveriesList, shopsList, null, sessionsList];
+  final latest = List<SharedList?>.filled(lists.length, null);
+  final fromServer = List<bool>.filled(lists.length, false);
+  final closers = <void Function()>[];
   var isBooker = (String uid, String email) => true;
   Timer? soon;
   late final StreamController<(BusinessRecords, bool)> out;
@@ -391,9 +387,21 @@ Stream<(BusinessRecords, bool)> watchBusiness() {
       final inv = latest[0];
       // Nothing known about sales yet (or only an empty saved copy): don't show zeros that aren't real.
       if (inv == null && !fromServer[0]) return;
-      if (inv != null && inv.metadata.isFromCache && inv.docs.isEmpty) return;
-      if (!out.isClosed) out.add((_recordsFrom(latest, isBooker), fromServer.every((x) => x)));
+      if (inv != null && !inv.checked && inv.docs.isEmpty) return;
+      if (!out.isClosed) out.add((_recordsFrom([for (final l in latest) l?.docs], isBooker), fromServer.every((x) => x)));
     });
+  }
+
+  void got(int i, SharedList l) {
+    latest[i] = l;
+    fromServer[i] = l.live;
+    emit();
+  }
+
+  void failed(int i, Object e) {
+    debugPrint('Dashboard: list $i not read: $e');
+    fromServer[i] = true; // not readable (module off): counts as empty
+    emit();
   }
 
   out = StreamController<(BusinessRecords, bool)>(
@@ -406,63 +414,37 @@ Stream<(BusinessRecords, bool)> watchBusiness() {
         isBooker = f;
         emit();
       }, onError: (_) {});
-      for (var i = 0; i < queries.length; i++) {
-        subs.add(queries[i].snapshots(includeMetadataChanges: true).listen((s) {
-          final server = !s.metadata.isFromCache;
-          // Only work the figures out again when the data or where it came from actually changed.
-          if (latest[i] != null && s.docChanges.isEmpty && server == fromServer[i]) return;
-          latest[i] = s;
-          fromServer[i] = server;
-          emit();
-        }, onError: (Object e) {
-          debugPrint('Dashboard: list $i not read: $e');
-          fromServer[i] = true; // not readable (module off): counts as empty
-          emit();
-        }));
+      for (var i = 0; i < lists.length; i++) {
+        final list = lists[i];
+        if (list == null) {
+          final sub = listStates(companyCol('sales_orders').where('status', isEqualTo: 'pending').snapshots(includeMetadataChanges: true))
+              .listen((l) => got(i, l), onError: (Object e) => failed(i, e));
+          closers.add(sub.cancel);
+          continue;
+        }
+        final sub = appState.listen<AsyncValue<SharedList>>(list, fireImmediately: true, (_, v) {
+          if (v.hasError) return failed(i, v.error!);
+          if (v.valueOrNull case final l?) got(i, l);
+        });
+        closers.add(sub.close);
       }
     },
     onCancel: () {
       soon?.cancel();
-      for (final s in subs) {
-        s.cancel();
+      for (final close in closers) {
+        close();
       }
     },
   );
   return out.stream;
 }
 
-/// Reads the company's records once and works out the dashboard.
-Future<DashboardStats> loadDashboardStats() async {
-  Future<QuerySnapshot<Map<String, dynamic>>?> safe(Future<QuerySnapshot<Map<String, dynamic>>> q, String what) async {
-    try {
-      return await q;
-    } catch (e) {
-      debugPrint('Dashboard: $what not read: $e');
-      return null;
-    }
-  }
-
-  final results = await Future.wait([
-    safe(companyCol('invoices').get(), 'invoices'),
-    safe(companyCol('khata_entries').get(), 'khata'),
-    safe(companyCol('customer_recoveries').get(), 'office recoveries'),
-    safe(companyCol('customers').get(), 'customers'),
-    safe(companyCol('sales_orders').where('status', isEqualTo: 'pending').get(), 'sales orders'),
-    safe(companyCol('sessions').get(), 'sessions'),
-  ]);
-  var isBooker = (String uid, String email) => true;
-  try {
-    isBooker = await bookerFilter();
-  } catch (_) {}
-  return _recordsFrom(results, isBooker).stats();
-}
-
 /// The records from the six lists: invoices, khata entries, office recoveries, customers,
 /// pending sales orders, sessions (any may be null: not readable).
 BusinessRecords _recordsFrom(
-    List<QuerySnapshot<Map<String, dynamic>>?> results, bool Function(String uid, String email) isBooker) {
+    List<List<SharedDoc>?> results, bool Function(String uid, String email) isBooker) {
   final invoices = <DashInvoice>[];
-  for (final d in results[0]?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
+  for (final d in results[0] ?? const <SharedDoc>[]) {
     final m = d.data();
     final date = _parseSalesDate(m['salesDate']) ?? (m['createdAt'] is Timestamp ? (m['createdAt'] as Timestamp).toDate() : null);
     if (date == null) continue;
@@ -478,7 +460,7 @@ BusinessRecords _recordsFrom(
   }
 
   final entries = <DashEntry>[];
-  for (final d in results[1]?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
+  for (final d in results[1] ?? const <SharedDoc>[]) {
     final m = d.data();
     final ts = m['date'] ?? m['createdAt'];
     if (ts is! Timestamp) continue;
@@ -491,7 +473,7 @@ BusinessRecords _recordsFrom(
       opening: m['type'] == 'opening',
     ));
   }
-  for (final d in results[2]?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
+  for (final d in results[2] ?? const <SharedDoc>[]) {
     final m = d.data();
     DateTime? date;
     try {
@@ -508,7 +490,7 @@ BusinessRecords _recordsFrom(
     ));
   }
 
-  final orders = results[4]?.docs ?? const [];
+  final orders = results[4] ?? const [];
   double ordersValue = 0;
   for (final o in orders) {
     final m = o.data();
@@ -519,7 +501,7 @@ BusinessRecords _recordsFrom(
   }
 
   final names = <String, String>{};
-  for (final s in results[5]?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
+  for (final s in results[5] ?? const <SharedDoc>[]) {
     final m = s.data();
     final uid = (m['uid'] ?? s.id).toString();
     if (!isBooker(uid, (m['email'] ?? '').toString())) continue;
@@ -531,7 +513,7 @@ BusinessRecords _recordsFrom(
     invoices: invoices,
     entries: entries,
     bookerNames: names,
-    customers: [for (final d in results[3]?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.data()],
+    customers: [for (final d in results[3] ?? const <SharedDoc>[]) d.data()],
     pendingOrders: orders.length,
     pendingOrdersValue: ordersValue,
   );

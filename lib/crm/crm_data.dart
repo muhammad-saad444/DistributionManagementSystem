@@ -322,19 +322,40 @@ Future<CrmBook> loadCrmBook({required String userId, required String bookerName,
     _timed('visits ($bookerName)', rows('crm_visits')),
     _timed('follow-ups ($bookerName)', rows('crm_followups')),
   ]).timeout(crmLoadTimeout);
+  final book = _crmBook(userId, bookerName, results[0] as List<SharedDoc>, results[1] as KhataBook, results[2] as List<SharedDoc>,
+      results[3] as List<SharedDoc>);
+  _bookCache[userId] = book;
+  _bookRead[userId] = (DateTime.now(), revision);
+  return book;
+}
 
-  final customers = (results[0] as List<SharedDoc>)
+/// The signed-in booker's own [loadCrmBook] from what this phone saved last time, to show while the
+/// newest is on its way; null when it was never saved here in full.
+Future<CrmBook?> savedCrmBook({required String userId, required String bookerName}) async {
+  if (userId != FirebaseAuth.instance.currentUser?.uid) return null;
+  final results = await Future.wait<Object?>([
+    savedKhata(userId),
+    savedDocsOfAll([bookerShopsList(userId, bookerName), bookerList('crm_visits', userId), bookerList('crm_followups', userId)]),
+  ]);
+  if (results.contains(null)) return null;
+  final lists = results[1] as List<List<SharedDoc>>;
+  return _crmBook(userId, bookerName, [for (final d in lists[0]) if (d.data()['salesman'] == bookerName) d], results[0] as KhataBook,
+      lists[1], lists[2]);
+}
+
+CrmBook _crmBook(String userId, String bookerName, List<SharedDoc> shopDocs, KhataBook khata, List<SharedDoc> visitDocs,
+    List<SharedDoc> followUpDocs) {
+  final customers = shopDocs
       .map(CrmCustomer.fromDoc)
       .where((c) => c.name.isNotEmpty)
       .toList()
     ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-  final khata = results[1] as KhataBook;
-  final visits = (results[2] as List<SharedDoc>).map(CrmVisit.fromDoc).toList()
+  final visits = visitDocs.map(CrmVisit.fromDoc).toList()
     ..sort((a, b) {
       final byDate = b.date.compareTo(a.date);
       return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
     });
-  final followUps = (results[3] as List<SharedDoc>).map(CrmFollowUp.fromDoc).toList()
+  final followUps = followUpDocs.map(CrmFollowUp.fromDoc).toList()
     ..sort((a, b) {
       if (a.done != b.done) return a.done ? 1 : -1;
       return a.done ? (b.doneAt ?? b.dueDate).compareTo(a.doneAt ?? a.dueDate) : a.dueDate.compareTo(b.dueDate);
@@ -351,10 +372,7 @@ Future<CrmBook> loadCrmBook({required String userId, required String bookerName,
     byId[f.customerId]?.followUps.add(f);
   }
 
-  final book = CrmBook(userId: userId, bookerName: bookerName, customers: customers, visits: visits, followUps: followUps);
-  _bookCache[userId] = book;
-  _bookRead[userId] = (DateTime.now(), revision);
-  return book;
+  return CrmBook(userId: userId, bookerName: bookerName, customers: customers, visits: visits, followUps: followUps);
 }
 
 class Booker {

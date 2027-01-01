@@ -2,7 +2,6 @@
 // the value without tax and the tax, by rate.
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../account/account.dart';
 import 'invoice_tax.dart';
 import '../state/shared_lists.dart';
 
@@ -70,10 +69,7 @@ Future<(List<SalesTaxLine>, int)> loadSalesTax(DateTime month) async {
   final from = DateTime(month.year, month.month);
   final to = DateTime(month.year, month.month + 1);
   final results = await Future.wait([
-    companyCol('invoices')
-        .where('salesDateTs', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
-        .where('salesDateTs', isLessThan: Timestamp.fromDate(to))
-        .get().then((s) => s.docs),
+    companyInvoicesBetween(from, to),
     sharedDocs(shopsList),
   ]);
   final buyers = <String, (String, String)>{

@@ -8,6 +8,7 @@ import '../Addshop.dart';
 import 'crm_customer_profile.dart';
 import 'crm_data.dart';
 import 'crm_ui.dart';
+import '../ui/saved_note.dart';
 
 class CrmCustomersPage extends StatefulWidget {
   const CrmCustomersPage({super.key});
@@ -97,6 +98,7 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
   late CrmBook? _book = cachedCrmBook(widget.userId);
   Object? _error;
   bool _refreshing = false;
+  bool _saved = false; // showing what the phone saved last time, until the newest arrives
   final _search = TextEditingController();
   _Filter _filter = _Filter.all;
   _Sort _sort = _Sort.name;
@@ -120,11 +122,21 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
       _refreshing = true;
       _error = null;
     });
+    if (_book == null) {
+      savedCrmBook(userId: widget.userId, bookerName: widget.bookerName).then((b) {
+        if (!mounted || b == null || _book != null) return;
+        setState(() {
+          _book = b;
+          _saved = true;
+        });
+      }, onError: (Object e) => debugPrint('CRM: saved customers: $e'));
+    }
     try {
       final book = await loadCrmBook(userId: widget.userId, bookerName: widget.bookerName, fresh: fresh);
       if (!mounted) return;
       setState(() {
         _book = book;
+        _saved = false;
         _refreshing = false;
       });
     } catch (e) {
@@ -220,7 +232,7 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
       body: Column(
         children: [
           // refreshing behind data that is already shown
-          if (_refreshing && book != null) const LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
+          if (_refreshing && !_saved && book != null) const LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
           Expanded(child: body),
         ],
       ),
@@ -244,6 +256,7 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
       children: [
+        if (_saved) SavedNote(failed: _error != null),
         _stats(book),
         if (due.isNotEmpty) ..._dueSection(book, due),
         const SizedBox(height: 14),

@@ -2,9 +2,9 @@
 // same figures as Purchases → Profit), gives gross profit; less expenses gives net profit.
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../account/account.dart';
 import '../expenses/expenses_data.dart';
 import '../inventory/inventory_data.dart';
+import '../state/shared_lists.dart';
 
 class ProfitAndLoss {
   final DateTime start; // first day
@@ -64,15 +64,12 @@ Future<PnlData> loadPnl(DateTime start, DateTime end, {DateTime? now}) async {
 
   final results = await Future.wait<Object>([
     loadProductIndex(),
-    companyCol('invoices')
-        .where('salesDateTs', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
-        .where('salesDateTs', isLessThan: Timestamp.fromDate(to))
-        .get(),
+    companyInvoicesBetween(from, to),
     loadPayables(),
     loadExpenses(from, to),
   ]);
   final products = results[0] as ProductIndex;
-  final invoices = (results[1] as QuerySnapshot<Map<String, dynamic>>).docs.map((d) => d.data()).toList();
+  final invoices = (results[1] as List<SharedDoc>).map((d) => d.data()).toList();
   final payables = results[2] as PayablesBook;
   final expenses = results[3] as List<Expense>;
 

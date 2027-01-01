@@ -1634,14 +1634,11 @@ Future<ProfitReport> loadProfitReport(DateTime from, DateTime to) async {
   final end = DateTime(to.year, to.month, to.day).add(const Duration(days: 1));
   final results = await Future.wait<Object>([
     loadProductIndex(),
-    companyCol('invoices')
-        .where('salesDateTs', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('salesDateTs', isLessThan: Timestamp.fromDate(end))
-        .get(),
+    companyInvoicesBetween(start, end),
     loadPayables(),
   ]);
   return profitFromInvoices(
-    (results[1] as QuerySnapshot<Map<String, dynamic>>).docs.map((d) => d.data()).toList(),
+    (results[1] as List<SharedDoc>).map((d) => d.data()).toList(),
     results[0] as ProductIndex,
     results[2] as PayablesBook,
     start,
