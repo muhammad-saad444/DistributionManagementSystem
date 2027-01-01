@@ -5,6 +5,7 @@ import 'package:an_agency/invoices/company_profile.dart';
 import 'package:an_agency/invoices/invoice_pdf.dart';
 import 'package:an_agency/invoices/invoice_tax.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 void main() {
@@ -106,5 +107,13 @@ void main() {
           contact: '0300 1234567', ntn: '7654321-0', cnic: '42101-1234567-1', creditLimit: 50000),
       booker: 'someone.with.a.long.address@example.com',
     );
+  });
+
+  test('item numbers up to 999 stay on one line', () {
+    final pdf = PdfDocument();
+    final font = pw.Font.helvetica().getFont(pw.Context(document: pdf));
+    // The widest number, at the size the goods are printed in, and the padding on both sides.
+    expect(font.stringMetrics('999').advanceWidth * 9 + 10, lessThan(invoiceNumberColumn));
+    expect(font.stringMetrics('10').advanceWidth * 9 + 10, greaterThan(20)); // why 20 was too narrow
   });
 }

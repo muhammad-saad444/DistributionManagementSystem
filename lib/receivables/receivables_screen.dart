@@ -637,7 +637,7 @@ Future<Uint8List> _ageingPdf(List<ShopReceivable> rows, String filters) async {
       pw.Table(
         border: pw.TableBorder.all(color: PdfColors.grey500, width: 0.5),
         columnWidths: const {
-          0: pw.FixedColumnWidth(22),
+          0: pw.FixedColumnWidth(30),
           1: pw.FlexColumnWidth(3),
           2: pw.FlexColumnWidth(2),
           3: pw.FlexColumnWidth(1.6),

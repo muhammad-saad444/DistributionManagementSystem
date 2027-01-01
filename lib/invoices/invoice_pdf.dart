@@ -195,6 +195,9 @@ pw.Widget invoiceHeader(
   );
 }
 
+/// Width of the "#" column: three digits at 9 pt (15) and the cell's padding (10), with room to spare.
+const invoiceNumberColumn = 28.0;
+
 /// One invoice as pages. [booker]: who booked it (name or email).
 pw.MultiPage invoicePdfPage(Map invoice, {required CompanyProfile profile, Buyer? buyer, String booker = '', String area = ''}) {
   final items = [for (final it in (invoice['items'] as List? ?? const [])) if (it is Map) it];
@@ -261,7 +264,8 @@ pw.MultiPage invoicePdfPage(Map invoice, {required CompanyProfile profile, Buyer
         cellStyle: const pw.TextStyle(fontSize: 9),
         cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
         rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _line, width: .6))),
-        columnWidths: {0: const pw.FixedColumnWidth(20), 1: const pw.FlexColumnWidth(3)},
+        // The number column must hold "100" on one line: at 20 wide, "10" broke into "1" over "0".
+        columnWidths: {0: const pw.FixedColumnWidth(invoiceNumberColumn), 1: const pw.FlexColumnWidth(3)},
         cellAlignments: {for (final i in right) i: pw.Alignment.centerRight},
         headerAlignments: {for (var i = 0; i < headers.length; i++) i: right.contains(i) ? pw.Alignment.centerRight : pw.Alignment.centerLeft},
       ),
