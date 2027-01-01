@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../account/account.dart';
 import '../khata.dart';
+import '../state/shared_lists.dart';
 
 /// Money owed, split by age: 0–30, 31–60, 61–90 and over 90 days.
 class Ageing {
@@ -155,7 +156,7 @@ Future<List<ShopReceivable>> loadReceivables() async {
   final results = await Future.wait<Object?>([
     loadCompanyKhata(),
     companyCol('sessions').get().then<QuerySnapshot<Map<String, dynamic>>?>((s) => s, onError: (_) => null),
-    companyCol('customers').get().then<QuerySnapshot<Map<String, dynamic>>?>((s) => s, onError: (_) => null),
+    sharedDocs(shopsList).catchError((Object _) => <SharedDoc>[]),
   ]);
   final books = results[0] as Map<String, KhataBook>;
   final names = <String, String>{};
@@ -170,7 +171,7 @@ Future<List<ShopReceivable>> loadReceivables() async {
     }
   } catch (_) {}
   final info = <String, (String, double)>{};
-  for (final d in (results[2] as QuerySnapshot<Map<String, dynamic>>?)?.docs ?? const []) {
+  for (final d in results[2] as List<SharedDoc>) {
     final m = d.data();
     final name = (m['name'] ?? '').toString().trim();
     if (name.isEmpty) continue;

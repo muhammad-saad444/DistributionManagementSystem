@@ -28,6 +28,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'price_tiers.dart';
 import '../khata_revision.dart';
+import '../state/shared_lists.dart';
 import '../ui/fast_firestore.dart';
 export 'price_tiers.dart';
 
@@ -245,8 +246,12 @@ ProductIndex? _productCache;
 DateTime? _productCacheAt;
 String? _productCacheCompany;
 
-/// Every product, cached for a few minutes ([fresh] forces a reload).
+/// Every product, from the shared list, which keeps itself up to date. [fresh] asks the server again:
+/// for code that works out new stock or costs from what it reads.
 Future<ProductIndex> loadProductIndex({bool fresh = false}) async {
+  final shared = fresh ? null : _sharedIndex();
+  if (shared != null) return shared;
+  // Not confirmed by the server yet (a weak signal): what was read in the last few minutes will do.
   final at = _productCacheCompany == Account.companyId ? _productCacheAt : null;
   if (!fresh && _productCache != null && at != null && DateTime.now().difference(at).inMinutes < 5) {
     return _productCache!;
@@ -254,7 +259,7 @@ Future<ProductIndex> loadProductIndex({bool fresh = false}) async {
   // One read at a time: callers arriving while it's on its way share it.
   if (!fresh && _productLoading != null && _productLoadingCompany == Account.companyId) return _productLoading!;
   _productLoadingCompany = Account.companyId;
-  final loading = _readProductIndex();
+  final loading = _readProductIndex(fresh: fresh);
   _productLoading = loading;
   try {
     return await loading;
@@ -266,23 +271,46 @@ Future<ProductIndex> loadProductIndex({bool fresh = false}) async {
 Future<ProductIndex>? _productLoading;
 String? _productLoadingCompany;
 
-Future<ProductIndex> _readProductIndex() async {
-  final snap = await quickQuery(companyCol('products'));
-  final list = snap.docs.map(StockProduct.fromDoc).where((p) => p.name.isNotEmpty).toList()
-    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-  final data = <String, Map<String, dynamic>>{};
-  for (final d in snap.docs) {
-    final name = (d.data()['productName'] ?? '').toString().trim().toLowerCase();
-    if (name.isNotEmpty) data.putIfAbsent(name, d.data);
+List<SharedDoc>? _indexedDocs;
+ProductIndex? _index;
+
+/// The shared list's products by name, worked out once for each change of the list.
+ProductIndex? _sharedIndex() {
+  final docs = docsNow(productsList);
+  if (docs == null) return null;
+  if (!identical(docs, _indexedDocs)) {
+    _index = productIndexOf(docs);
+    _indexedDocs = docs;
   }
-  _productCache = ProductIndex(list, data: data);
+  return _index;
+}
+
+Future<ProductIndex> _readProductIndex({required bool fresh}) async {
+  Future<List<SharedDoc>> read() async => (await quickQuery(companyCol('products'))).docs;
+  final docs = fresh
+      ? await read()
+      : await sharedDocs(productsList,
+          wait: const Duration(seconds: 4),
+          orElse: () async => (await companyCol('products').get(const GetOptions(source: Source.cache))).docs);
+  _productCache = productIndexOf(docs);
   _productCacheAt = DateTime.now();
   _productCacheCompany = Account.companyId;
   return _productCache!;
 }
 
+ProductIndex productIndexOf(List<SharedDoc> docs) {
+  final list = docs.map(StockProduct.fromDoc).where((p) => p.name.isNotEmpty).toList()
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  final data = <String, Map<String, dynamic>>{};
+  for (final d in docs) {
+    final name = (d.data()['productName'] ?? '').toString().trim().toLowerCase();
+    if (name.isNotEmpty) data.putIfAbsent(name, d.data);
+  }
+  return ProductIndex(list, data: data);
+}
+
 /// The last loaded products, without waiting (for showing stock next to search results).
-ProductIndex? get cachedProductIndex => _productCacheCompany == Account.companyId ? _productCache : null;
+ProductIndex? get cachedProductIndex => _sharedIndex() ?? (_productCacheCompany == Account.companyId ? _productCache : null);
 
 void _forgetProducts() => _productCacheAt = null;
 
@@ -1605,7 +1633,7 @@ Future<ProfitReport> loadProfitReport(DateTime from, DateTime to) async {
   final start = DateTime(from.year, from.month, from.day);
   final end = DateTime(to.year, to.month, to.day).add(const Duration(days: 1));
   final results = await Future.wait<Object>([
-    loadProductIndex(fresh: true),
+    loadProductIndex(),
     companyCol('invoices')
         .where('salesDateTs', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
         .where('salesDateTs', isLessThan: Timestamp.fromDate(end))

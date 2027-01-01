@@ -23,6 +23,7 @@ import '../khata.dart';
 import '../inventory/price_tiers.dart' show shopTypes;
 import '../khata_revision.dart';
 import '../ui/excel_export.dart';
+import '../state/shared_lists.dart';
 
 DateTime _d(DateTime t) => DateTime(t.year, t.month, t.day);
 
@@ -133,9 +134,9 @@ Future<OpeningData> loadOpeningShops() async {
   final results = await Future.wait<Object>([
     loadCompanyKhata(),
     companyCol('sessions').get(),
-    companyCol('customers').get(),
+    sharedDocs(shopsList),
     loadCompanyUsers(fresh: true).catchError((Object _) => <AppUser>[]), // a booker may have just been added
-    companyCol('areas').get().then((s) => [for (final d in s.docs) '${d.data()['name'] ?? ''}'.trim()]).catchError((Object _) => <String>[]),
+    sharedDocs(areasList).then((docs) => [for (final d in docs) '${d.data()['name'] ?? ''}'.trim()]).catchError((Object _) => <String>[]),
   ]);
   final users = results[3] as List<AppUser>;
   final names = <String, String>{for (final u in users) u.uid: u.display};
@@ -145,7 +146,7 @@ Future<OpeningData> loadOpeningShops() async {
     if (n.isNotEmpty) names[(m['uid'] ?? d.id).toString()] = n; // the name reports and shops go by
   }
   final shops = openingShops(results[0] as Map<String, KhataBook>, names,
-      [for (final d in (results[2] as QuerySnapshot<Map<String, dynamic>>).docs) d.data()]);
+      [for (final d in results[2] as List<SharedDoc>) d.data()]);
   return OpeningData(
     shops,
     bookers: [

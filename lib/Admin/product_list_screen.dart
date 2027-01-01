@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:an_agency/ui/app_theme.dart';
 import '../account/account.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'addproduct.dart';
 import '../inventory/price_tiers.dart';
 import '../inventory/schemes.dart';
 import '../inventory/inventory_data.dart' show StockProduct;
 import '../ui/excel_export.dart';
 import '../crm/crm_ui.dart';
+import '../state/shared_lists.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // ---------------------------------------------------------------------------
 // Same design tokens used across the rest of the app. Worth pulling into a
@@ -59,11 +60,11 @@ List<String> _details(Map<String, dynamic> d) {
 
 /// Every product with its prices, cost, stock and stock value, as an Excel file.
 Future<void> _exportProducts(BuildContext context) async {
-  final snap = await companyCol('products').get();
+  final products = await sharedDocs(productsList);
   if (!context.mounted) return;
   final rows = <List<Object?>>[];
   double value = 0;
-  final docs = snap.docs.toList()
+  final docs = products.toList()
     ..sort((a, b) => _str(a.data()['productName']).toLowerCase().compareTo(_str(b.data()['productName']).toLowerCase()));
   for (final d in docs) {
     final m = d.data();
@@ -147,8 +148,6 @@ class ProductListScreen extends StatefulWidget {
 }
 
 class _ProductListScreenState extends State<ProductListScreen> {
-  // Kept here so that typing in the search box doesn't read the products again.
-  final _products = companyCol('products').orderBy('createdAt', descending: true).snapshots();
   final _schemes = loadSchemes(); // to show each product's scheme
   final _search = TextEditingController();
 
@@ -205,16 +204,19 @@ class _ProductListScreenState extends State<ProductListScreen> {
           const SizedBox(width: 6),
         ],
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: _products,
-        builder: (context, snapshot) => FutureBuilder<List<Scheme>>(
+      body: Consumer(
+        builder: (context, ref, _) => FutureBuilder<List<Scheme>>(
           future: _schemes,
           builder: (context, schemes) {
-          if (!snapshot.hasData || !schemes.hasData) {
+          final products = ref.watch(productsList);
+          if (products.hasError && !products.hasValue) {
+            return Center(child: Text("The products couldn't be loaded. Check the internet and open this page again.", style: _Tokens.body(color: _Tokens.textSecondary)));
+          }
+          if (!products.hasValue || !schemes.hasData) {
             return Center(child: CircularProgressIndicator(color: _Tokens.amber));
           }
 
-          if (snapshot.data!.docs.isEmpty) {
+          if (products.requireValue.docs.isEmpty) {
             return Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -227,9 +229,9 @@ class _ProductListScreenState extends State<ProductListScreen> {
             );
           }
 
-          final all = snapshot.data!.docs;
+          final all = newestFirst(products.requireValue.docs, 'createdAt');
           final search = _search.text.trim();
-          final found = [for (final d in all) if (search.isEmpty || productMatches(d.data() as Map<String, dynamic>, search)) d];
+          final found = [for (final d in all) if (search.isEmpty || productMatches(d.data(), search)) d];
 
           return Column(children: [
             _searchBox(found.length, all.length),
@@ -238,7 +240,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
             itemCount: found.length,
             itemBuilder: (context, index) {
               final doc = found[index];
-              final data = doc.data() as Map<String, dynamic>;
+              final data = doc.data();
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),

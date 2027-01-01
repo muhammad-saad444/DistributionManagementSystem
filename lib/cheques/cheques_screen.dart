@@ -5,12 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../Admin/dashboard_overview.dart' show dashRs;
-import '../account/account.dart';
 import '../audit/audit.dart';
 import '../ui/app_theme.dart';
 import '../ui/excel_export.dart';
 import '../ui/kpi_card.dart';
 import 'cheques_data.dart';
+import '../state/shared_lists.dart';
 
 final _money = NumberFormat('#,##0');
 final _date = DateFormat('d MMM yyyy');
@@ -553,10 +553,10 @@ class _AddChequeDialogState extends State<_AddChequeDialog> {
   @override
   void initState() {
     super.initState();
-    companyCol('customers').get().then((s) {
+    sharedDocs(shopsList).then((docs) {
       if (!mounted) return;
       setState(() => _shops = {
-            for (final d in s.docs)
+            for (final d in docs)
               if ('${d.data()['name'] ?? ''}'.trim().isNotEmpty)
                 '${d.data()['name']}'.trim(): ('${d.data()['salesmanUid'] ?? ''}', '${d.data()['salesman'] ?? ''}'),
           });

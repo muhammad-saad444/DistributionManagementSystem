@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../crm/crm_ui.dart';
 import 'account.dart';
 import 'handover.dart';
+import '../state/shared_lists.dart';
 
 class HandoversTab extends StatefulWidget {
   const HandoversTab({super.key});
@@ -181,8 +182,7 @@ class _HandoversTabState extends State<HandoversTab> {
     }
     var all = <String>[];
     try {
-      final snap = await companyCol('areas').get();
-      all = [for (final d in snap.docs) '${d.data()['name'] ?? ''}'];
+      all = [for (final d in await sharedDocs(areasList)) '${d.data()['name'] ?? ''}'];
     } catch (_) {}
     all = mergeNames(r.areas, all)..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     final picked = {for (final a in r.areas) a.toLowerCase()};

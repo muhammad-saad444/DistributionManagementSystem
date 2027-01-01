@@ -123,7 +123,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
   /// What is in stock now, per warehouse, with its value: every product, as an Excel file.
   Future<void> _exportStock() async {
     try {
-      final r = await Future.wait<Object>([loadProductIndex(fresh: true), loadWarehouses(fresh: true)]);
+      final r = await Future.wait<Object>([loadProductIndex(), loadWarehouses(fresh: true)]);
       if (!mounted) return;
       final products = (r[0] as ProductIndex).all;
       final warehouses = r[1] as List<Warehouse>;

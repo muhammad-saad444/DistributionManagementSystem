@@ -47,7 +47,7 @@ class _SchemesScreenState extends State<SchemesScreen> {
 
   Future<void> _load() async {
     try {
-      final r = await Future.wait<Object>([loadProductIndex(fresh: true), loadSuppliers()]);
+      final r = await Future.wait<Object>([loadProductIndex(), loadSuppliers()]);
       _products = (r[0] as ProductIndex).all;
       _suppliers = r[1] as List<Supplier>;
       // Schemes still set on products the old way move here, once.

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../account/account.dart';
 import 'invoice_tax.dart';
+import '../state/shared_lists.dart';
 
 class SalesTaxLine {
   final String invoiceId;
@@ -72,13 +73,13 @@ Future<(List<SalesTaxLine>, int)> loadSalesTax(DateTime month) async {
     companyCol('invoices')
         .where('salesDateTs', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
         .where('salesDateTs', isLessThan: Timestamp.fromDate(to))
-        .get(),
-    companyCol('customers').get(),
+        .get().then((s) => s.docs),
+    sharedDocs(shopsList),
   ]);
   final buyers = <String, (String, String)>{
-    for (final d in results[1].docs)
+    for (final d in results[1])
       '${d.data()['name'] ?? ''}'.trim().toLowerCase(): ('${d.data()['ntn'] ?? ''}'.trim(), '${d.data()['cnic'] ?? ''}'.trim()),
   };
-  final invoices = results[0].docs;
+  final invoices = results[0];
   return (salesTaxLines([for (final d in invoices) (d.id, d.data())], buyers), invoices.length);
 }

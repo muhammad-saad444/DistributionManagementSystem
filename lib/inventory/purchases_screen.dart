@@ -972,7 +972,7 @@ class _InventorySummaryRowState extends State<InventorySummaryRow> {
 
   Future<void> _load() async {
     try {
-      final results = await Future.wait<Object?>([loadPayables(), loadProductIndex(fresh: true), stockStartedAt()]);
+      final results = await Future.wait<Object?>([loadPayables(), loadProductIndex(), stockStartedAt()]);
       if (!mounted) return;
       final products = results[1] as ProductIndex;
       setState(() {

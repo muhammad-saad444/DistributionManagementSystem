@@ -63,7 +63,7 @@ Future<PnlData> loadPnl(DateTime start, DateTime end, {DateTime? now}) async {
   final to = end.isAfter(afterThisMonth) ? end : afterThisMonth;
 
   final results = await Future.wait<Object>([
-    loadProductIndex(fresh: true),
+    loadProductIndex(),
     companyCol('invoices')
         .where('salesDateTs', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
         .where('salesDateTs', isLessThan: Timestamp.fromDate(to))

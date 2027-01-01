@@ -14,6 +14,8 @@ import 'ask_claude.dart';
 import 'ask_data.dart';
 import 'ask_screen.dart';
 import 'ask_words.dart';
+import '../state/shared_lists.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The names of [docs] (products) still on sale.
 List<String> productsOnSale(Iterable<Map<String, dynamic>> docs) => [
@@ -39,6 +41,7 @@ class AskLiveScreen extends StatefulWidget {
 
 class _AskLiveScreenState extends State<AskLiveScreen> {
   final _subs = <StreamSubscription<Object?>>[];
+  ProviderSubscription<AsyncValue<SharedList>>? _productsSub;
   BusinessRecords? _records;
   List<String>? _products;
   bool _live = false;
@@ -55,12 +58,15 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
         _live = r.$2;
       });
     }));
-    _subs.add(companyCol('products').snapshots().listen((s) {
-      if (mounted) setState(() => _products = productsOnSale(s.docs.map((d) => d.data())));
-    }, onError: (Object e) {
-      debugPrint('Ask: products not read: $e'); // only the unsold ones are missed
-      if (mounted) setState(() => _products = const []);
-    }));
+    _productsSub = appState.listen<AsyncValue<SharedList>>(productsList, fireImmediately: true, (_, v) {
+      if (!mounted) return;
+      final docs = v.valueOrNull?.docs;
+      if (docs != null) {
+        setState(() => _products = productsOnSale(docs.map((d) => d.data())));
+      } else if (v.hasError) {
+        setState(() => _products = const []); // only the unsold ones are missed
+      }
+    });
   }
 
   @override
@@ -68,6 +74,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
     for (final s in _subs) {
       s.cancel();
     }
+    _productsSub?.close();
     super.dispose();
   }
 

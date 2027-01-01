@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'firebase_options.dart';
 import 'AuthorhomeScreen.dart';
 import 'account/saved_account.dart';
+import 'state/shared_lists.dart';
 import 'ui/app_theme.dart';
 import 'ui/fast_firestore.dart';
 import 'ui/start_up.dart';
@@ -12,7 +14,7 @@ import 'ui/update_notice.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SavedAccount.preload(); // read alongside Firebase starting
-  runApp(const MyApp());
+  runApp(UncontrolledProviderScope(container: appState, child: const MyApp()));
 }
 
 class MyApp extends StatelessWidget {

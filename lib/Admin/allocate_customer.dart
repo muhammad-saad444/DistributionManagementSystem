@@ -3,6 +3,8 @@ import 'package:an_agency/ui/app_theme.dart';
 import '../account/account.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../state/shared_lists.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
@@ -191,17 +193,17 @@ class _AllocateCustomerPageState extends State<AllocateCustomerPage> {
             const SizedBox(height: 8),
 
             Expanded(
-              child: StreamBuilder<QuerySnapshot>(
-                stream: companyCol('customers').orderBy('name').snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final snapshot = ref.watch(shopsList);
+                  if (snapshot.hasError && !snapshot.hasValue) {
                     return Center(child: Text('Error loading customers.', style: GoogleFonts.inter(color: _Tokens.error)));
                   }
-                  if (!snapshot.hasData) {
+                  if (!snapshot.hasValue) {
                     return Center(child: CircularProgressIndicator(color: _Tokens.navy));
                   }
 
-                  final customers = snapshot.data!.docs;
+                  final customers = byName(snapshot.requireValue.docs);
 
                   if (customers.isEmpty) {
                     return Center(child: Text('No customers found.', style: GoogleFonts.inter(color: _Tokens.muted)));
@@ -225,7 +227,7 @@ class _AllocateCustomerPageState extends State<AllocateCustomerPage> {
                       itemCount: customers.length,
                       separatorBuilder: (_, __) => Divider(height: 1, color: _Tokens.border),
                       itemBuilder: (context, index) {
-                        final data = customers[index].data() as Map<String, dynamic>;
+                        final data = customers[index].data();
                         final name = data['name'] ?? '';
                         final code = data['code'] ?? '';
                         final area = data['area'] ?? '';

@@ -5,6 +5,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'allocate_areas.dart';
+import '../state/shared_lists.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
@@ -237,19 +239,17 @@ class _AddAreaPageState extends State<AddAreaPage> {
             ),
             const SizedBox(height: 10),
             Expanded(
-              child: StreamBuilder<QuerySnapshot>(
-                stream: companyCol('areas')
-                    .orderBy('created_at', descending: true)
-                    .snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final snapshot = ref.watch(areasList);
+                  if (snapshot.hasError && !snapshot.hasValue) {
                     return Center(child: Text('Error loading areas.', style: GoogleFonts.inter(color: _Tokens.error)));
                   }
-                  if (!snapshot.hasData) {
+                  if (!snapshot.hasValue) {
                     return Center(child: CircularProgressIndicator(color: _Tokens.navy));
                   }
 
-                  final areas = snapshot.data!.docs;
+                  final areas = newestFirst(snapshot.requireValue.docs, 'created_at');
 
                   if (areas.isEmpty) {
                     return Center(child: Text('No areas added yet.', style: GoogleFonts.inter(color: _Tokens.muted)));
@@ -260,7 +260,7 @@ class _AddAreaPageState extends State<AddAreaPage> {
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final doc = areas[index];
-                      final data = doc.data() as Map<String, dynamic>;
+                      final data = doc.data();
                       final areaName = data['name'] ?? 'Unnamed';
 
                       return Container(

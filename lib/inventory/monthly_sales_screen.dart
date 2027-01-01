@@ -52,7 +52,7 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
     try {
       final results = await Future.wait<Object>([
         companyCol('invoices').get(),
-        loadProductIndex(fresh: true),
+        loadProductIndex(),
       ]);
       final snap = results[0] as QuerySnapshot<Map<String, dynamic>>;
       final products = (results[1] as ProductIndex).all;

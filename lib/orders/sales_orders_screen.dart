@@ -241,7 +241,7 @@ class _SalesOrderReviewScreenState extends State<SalesOrderReviewScreen> {
 
   Future<void> _loadStock() async {
     try {
-      final r = await Future.wait<Object>([loadProductIndex(fresh: true), warehouseNames()]);
+      final r = await Future.wait<Object>([loadProductIndex(), warehouseNames()]);
       if (!mounted) return;
       setState(() {
         _products = r[0] as ProductIndex;

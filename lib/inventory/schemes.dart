@@ -16,6 +16,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../account/account.dart';
 import '../audit/audit.dart';
+import '../state/shared_lists.dart';
 
 /// The deal itself: buy [buy], get [free] free, between two dates, for some kinds of shop.
 class TradeScheme {
@@ -277,9 +278,9 @@ Future<void> deleteScheme(Scheme s) async {
 /// Moves schemes set on products the old way into saved schemes: products with the same deal,
 /// dates, shops and supplier become one scheme. Returns how many schemes were made.
 Future<int> moveProductSchemes(Map<String, String> supplierIdByName) async {
-  final snap = await companyCol('products').get();
+  final docs = await sharedDocs(productsList);
   final groups = <String, (TradeScheme, String, List<DocumentReference<Map<String, dynamic>>>, List<String>)>{};
-  for (final d in snap.docs) {
+  for (final d in docs) {
     final m = d.data();
     final s = TradeScheme.of(m);
     if (s == null) continue;

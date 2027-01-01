@@ -42,6 +42,7 @@ dependencies:
   image: ^4.3.0
   web: ^1.1.1 # shrinking proof photos in the browser
   shorebird_code_push: ^2.0.7 # automatic updates in the Android app
+  flutter_riverpod: ^2.6.1 # lists shared between screens (lib/state)
 
 dev_dependencies:
   flutter_test:

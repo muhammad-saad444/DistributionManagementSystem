@@ -3,6 +3,8 @@ import 'package:an_agency/ui/app_theme.dart';
 import '../account/account.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../state/shared_lists.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
@@ -193,17 +195,17 @@ class _AllocateAreaPageState extends State<AllocateAreaPage> {
             const SizedBox(height: 8),
             Expanded(
               flex: 1,
-              child: StreamBuilder<QuerySnapshot>(
-                stream: companyCol('areas').snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final snapshot = ref.watch(areasList);
+                  if (snapshot.hasError && !snapshot.hasValue) {
                     return Center(child: Text('Error loading areas.', style: GoogleFonts.inter(color: _Tokens.error)));
                   }
-                  if (!snapshot.hasData) {
+                  if (!snapshot.hasValue) {
                     return Center(child: CircularProgressIndicator(color: _Tokens.navy));
                   }
 
-                  final areas = snapshot.data!.docs;
+                  final areas = snapshot.requireValue.docs;
 
                   if (areas.isEmpty) {
                     return Center(child: Text('No areas found.', style: GoogleFonts.inter(color: _Tokens.muted)));
@@ -227,7 +229,7 @@ class _AllocateAreaPageState extends State<AllocateAreaPage> {
                       itemCount: areas.length,
                       separatorBuilder: (_, __) => Divider(height: 1, color: _Tokens.border),
                       itemBuilder: (context, index) {
-                        final data = areas[index].data() as Map<String, dynamic>;
+                        final data = areas[index].data();
                         final areaName = data['name'] ?? '';
 
                         return CheckboxListTile(
