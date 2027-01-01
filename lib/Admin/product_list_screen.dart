@@ -130,8 +130,53 @@ bool _isLow(Map<String, dynamic> d) {
   return level > 0 && stock is num && stock <= level;
 }
 
-class ProductListScreen extends StatelessWidget {
+/// Whether a product has every word of [search] in its name, code, category, brand or size.
+/// "oil 1l" finds "Cooking Oil 1L".
+bool productMatches(Map<String, dynamic> d, String search) {
+  final text = [
+    for (final k in const ['productName', 'productCode', 'productCategory', 'brand', 'productSize', 'packSize']) _str(d[k]),
+  ].join(' ').toLowerCase();
+  return search.toLowerCase().split(RegExp(r'\s+')).every(text.contains);
+}
+
+class ProductListScreen extends StatefulWidget {
   const ProductListScreen({Key? key}) : super(key: key);
+
+  @override
+  State<ProductListScreen> createState() => _ProductListScreenState();
+}
+
+class _ProductListScreenState extends State<ProductListScreen> {
+  // Kept here so that typing in the search box doesn't read the products again.
+  final _products = companyCol('products').orderBy('createdAt', descending: true).snapshots();
+  final _schemes = loadSchemes(); // to show each product's scheme
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Widget _searchBox(int found, int all) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            style: CrmTokens.body(),
+            decoration: crmInput('Search by name, code, category or brand', icon: Icons.search).copyWith(
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(_search.clear)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(_search.text.trim().isEmpty ? '$all product${all == 1 ? '' : 's'}' : '$found of $all products',
+              style: _Tokens.body(size: 12, color: _Tokens.textSecondary)),
+        ]),
+      );
 
   void _deleteProduct(BuildContext context, String docId) async {
     await companyCol('products')
@@ -161,11 +206,9 @@ class ProductListScreen extends StatelessWidget {
         ],
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: companyCol('products')
-            .orderBy('createdAt', descending: true)
-            .snapshots(),
+        stream: _products,
         builder: (context, snapshot) => FutureBuilder<List<Scheme>>(
-          future: loadSchemes(), // to show each product's scheme
+          future: _schemes,
           builder: (context, schemes) {
           if (!snapshot.hasData || !schemes.hasData) {
             return Center(child: CircularProgressIndicator(color: _Tokens.amber));
@@ -184,11 +227,17 @@ class ProductListScreen extends StatelessWidget {
             );
           }
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: snapshot.data!.docs.length,
+          final all = snapshot.data!.docs;
+          final search = _search.text.trim();
+          final found = [for (final d in all) if (search.isEmpty || productMatches(d.data() as Map<String, dynamic>, search)) d];
+
+          return Column(children: [
+            _searchBox(found.length, all.length),
+            Expanded(child: found.isEmpty ? Center(child: Text('No product matches "$search"', style: _Tokens.body(color: _Tokens.textSecondary))) : ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 90), // room for the + button
+            itemCount: found.length,
             itemBuilder: (context, index) {
-              final doc = snapshot.data!.docs[index];
+              final doc = found[index];
               final data = doc.data() as Map<String, dynamic>;
 
               return Container(
@@ -295,7 +344,8 @@ class ProductListScreen extends StatelessWidget {
                 ),
               );
             },
-          );
+          )),
+          ]);
           },
         ),
       ),
