@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'state/shared_lists.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
@@ -429,13 +430,11 @@ class _DsrReportsPageState extends State<DsrReportsPage> {
     // The DSR for a day = invoices whose Sales Date is that day. An invoice dated tomorrow belongs to
     // tomorrow's DSR, even if it was entered today (pick tomorrow with the calendar button to compute it).
     // The server's list, or this phone's copy (which has every invoice booked on it) on a slow signal.
-    final snap = await quickQuery(companyCol('invoices')
-        .where('userId', isEqualTo: user.uid)
-        .where('salesDate', isEqualTo: _todaySalesDate()));
+    final invoices = await bookerInvoicesOn(user.uid, _todaySalesDate());
 
-    final areaOf = await invoiceAreas(snap.docs);
+    final areaOf = await invoiceAreas(invoices);
     final rows = <InvoiceDsrRow>[];
-    for (var doc in snap.docs) {
+    for (var doc in invoices) {
       final data = doc.data();
       final items = (data['items'] as List?) ?? [];
       final pQty = <String, int>{};

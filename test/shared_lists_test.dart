@@ -2,8 +2,10 @@
 // ignore_for_file: subtype_of_sealed_class, depend_on_referenced_packages
 import 'dart:async';
 
+import 'package:an_agency/Dashboard.dart' show recentInvoices;
 import 'package:an_agency/account/account.dart';
 import 'package:an_agency/inventory/inventory_data.dart';
+import 'package:an_agency/khata.dart' show loadShopKhata;
 import 'package:an_agency/state/shared_lists.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_async/fake_async.dart';
@@ -12,7 +14,23 @@ import 'package:flutter_test/flutter_test.dart';
 class _Meta extends Fake implements SnapshotMetadata {
   @override
   final bool hasPendingWrites;
-  _Meta(this.hasPendingWrites);
+  @override
+  final bool isFromCache;
+  _Meta(this.hasPendingWrites, [this.isFromCache = false]);
+}
+
+class _Change extends Fake implements DocumentChange<Map<String, dynamic>> {}
+
+class _Reading extends Fake implements QuerySnapshot<Map<String, dynamic>> {
+  @override
+  final List<SharedDoc> docs;
+  final bool cached;
+  final int changes;
+  _Reading(this.docs, {required this.cached, required this.changes});
+  @override
+  SnapshotMetadata get metadata => _Meta(false, cached);
+  @override
+  List<DocumentChange<Map<String, dynamic>>> get docChanges => [for (var i = 0; i < changes; i++) _Change()];
 }
 
 class _Doc extends Fake implements QueryDocumentSnapshot<Map<String, dynamic>> {
@@ -35,9 +53,9 @@ void main() {
 
   setUp(() {
     opened = [];
-    listSource = (name) {
+    listSource = (key) {
       final c = StreamController<SharedList>();
-      opened.add((name, c));
+      opened.add((key.name, c));
       return c.stream;
     };
     _signIn('company${company++}');
@@ -135,6 +153,112 @@ void main() {
       t.elapse(const Duration(minutes: 1));
       expect(opened.single.$2.hasListener, isFalse);
       expect(docsNow(productsList), isNull);
+    });
+  });
+
+  test('an empty list is ready as soon as the server says so, for every listener', () async {
+    final readings = StreamController<QuerySnapshot<Map<String, dynamic>>>.broadcast();
+    listSource = (_) => listStates(readings.stream);
+    final a = sharedDocs(areasList, wait: const Duration(seconds: 2), orElse: () async => fail('waited in vain'));
+    await settle();
+    readings.add(_Reading(const [], cached: false, changes: 0));
+    expect(await a, isEmpty);
+    expect(docsNow(areasList), isEmpty);
+  });
+
+  test('saved copy, then confirmed unchanged, then offline, then a change', () async {
+    final readings = StreamController<QuerySnapshot<Map<String, dynamic>>>.broadcast();
+    final seen = <SharedList>[], other = <SharedList>[];
+    final states = listStates(readings.stream);
+    final subs = [states.listen(seen.add), states.listen(other.add)];
+    final docs = [_product('Tea')];
+    for (final r in [
+      _Reading(docs, cached: true, changes: 1),
+      _Reading(docs, cached: false, changes: 0),
+      _Reading(docs, cached: false, changes: 0), // nothing new: not passed on
+      _Reading(docs, cached: true, changes: 0),
+      _Reading([...docs, _product('Oil')], cached: false, changes: 1),
+    ]) {
+      readings.add(r);
+      await settle();
+    }
+    expect([for (final l in seen) (l.docs.length, l.checked, l.live)], [(1, false, false), (1, true, true), (1, true, false), (2, true, true)]);
+    expect(other.length, 4);
+    expect(identical(seen[0].docs, seen[2].docs), isTrue);
+    for (final c in subs) {
+      await c.cancel();
+    }
+    expect(readings.hasListener, isFalse);
+  });
+
+  group("a booker's own lists", () {
+    SharedDoc invoice(String no, String shop, num total, String day, {DateTime? at, bool saving = false}) => _Doc(no, {
+          'invoiceNumber': no,
+          'customer': shop,
+          'total': total,
+          'grandTotal': total,
+          'salesDate': day,
+          'createdAt': at == null ? null : Timestamp.fromDate(at),
+        }, saving: saving);
+
+    Future<StreamController<SharedList>> open(SharedListProvider list, List<SharedDoc> docs) async {
+      final a = sharedDocs(list);
+      await settle();
+      opened.last.$2.add(SharedList(docs, checked: true));
+      await a;
+      return opened.last.$2;
+    }
+
+    test("two bookers' lists are kept apart", () async {
+      await open(bookerList('invoices', 'a'), [invoice('1', 'Star', 10, '01-01-2027')]);
+      expect(docsNow(bookerList('invoices', 'b')), isNull);
+      expect(docsNow(bookerShopsList('a', 'Ali')), isNull);
+    });
+
+    test("a day's invoices come from the open list, with one just booked", () async {
+      final list = await open(bookerList('invoices', 'me'), [invoice('1', 'Star', 10, '01-01-2027'), invoice('2', 'Star', 20, '02-01-2027')]);
+      expect([for (final d in await bookerInvoicesOn('me', '01-01-2027')) d.id], ['1']);
+      list.add(SharedList([
+        invoice('1', 'Star', 10, '01-01-2027'),
+        invoice('2', 'Star', 20, '02-01-2027'),
+        invoice('3', 'City', 30, '01-01-2027', saving: true),
+      ], checked: true));
+      await settle();
+      expect([for (final d in await bookerInvoicesOn('me', '01-01-2027')) d.id], ['1', '3']);
+    });
+
+    test("while the connection is down the list isn't used for figures that are saved", () async {
+      final list = await open(bookerList('invoices', 'me'), [invoice('1', 'Star', 10, '01-01-2027')]);
+      list.add(SharedList([invoice('1', 'Star', 10, '01-01-2027')], checked: true, live: false));
+      await settle();
+      expect(docsNow(bookerList('invoices', 'me'), live: true), isNull);
+      expect(docsNow(bookerList('invoices', 'me')), isNotNull); // still fine to show
+    });
+
+    test("the credit check's khata for one shop comes from the open lists", () async {
+      await open(bookerList('invoices', 'me'), [
+        invoice('1', 'Star', 1000, '01-01-2027', at: DateTime(2027)),
+        invoice('2', 'Star ', 500, '01-01-2027', at: DateTime(2027)),
+        invoice('3', 'City', 9000, '01-01-2027', at: DateTime(2027)),
+      ]);
+      await open(bookerList('khata_entries', 'me'), [
+        _Doc('p', {'customer': 'Star', 'type': 'payment', 'amount': 300, 'date': Timestamp.fromDate(DateTime(2027, 1, 2))}),
+      ]);
+      await open(bookerList('customer_recoveries', 'me'), const []);
+      final book = await loadShopKhata('me', 'Star');
+      expect(book.shop('Star')!.balance, 1200);
+      expect(book.shop('City'), isNull);
+    });
+
+    test('home figures: booked since the first day, one being saved too; the last five in a quiet month', () {
+      final from = DateTime(2026, 12, 20);
+      final all = [
+        for (var i = 0; i < 8; i++) invoice('old$i', 'Star', 1, '', at: DateTime(2026, 10, 1 + i)),
+        for (var i = 0; i < 4; i++) invoice('new$i', 'Star', 1, '', at: DateTime(2026, 12, 20 + i)),
+      ];
+      expect([for (final d in recentInvoices(all, from)) d.id], ['new3', 'new2', 'new1', 'new0', 'old7']);
+      final busy = [...all, invoice('saving', 'Star', 1, '', saving: true)];
+      expect([for (final d in recentInvoices(busy, from)) d.id], ['saving', 'new3', 'new2', 'new1', 'new0']);
     });
   });
 

@@ -9,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'state/shared_lists.dart';
 
 // If you already have a shared _Tokens class (as used in your other screens),
 // delete this block and just import that file instead — keep the same names.
@@ -406,16 +407,14 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
 
     // The load sheet for a day = invoices whose Sales Date is that day (pick tomorrow to load tomorrow's stock).
     // The server's list, or this phone's copy (which has every invoice booked on it) on a slow signal.
-    final q = await quickQuery(companyCol('invoices')
-        .where("userId", isEqualTo: user.uid)
-        .where("salesDate", isEqualTo: _todaySalesDate()));
+    final invoices = await bookerInvoicesOn(user.uid, _todaySalesDate());
 
     final qtyMap = <String, int>{};
     final bnsMap = <String, double>{};
     final amountMap = <String, double>{};
     double totalInvoiceDiscounts = 0.0;
 
-    for (final doc in q.docs) {
+    for (final doc in invoices) {
       final data = doc.data();
       final items = (data["items"] as List?) ?? [];
 
@@ -466,7 +465,7 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
       userEmail: user.email,
       items: rows,
       totals: totals,
-      areas: await areasOfInvoices(q.docs, user.uid), // from the invoices just read, not read again
+      areas: await areasOfInvoices(invoices, user.uid), // from the invoices just read, not read again
     );
   }
 

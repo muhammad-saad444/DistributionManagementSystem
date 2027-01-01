@@ -28,6 +28,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'print_preview.dart';
 import 'ui/fast_firestore.dart';
 import 'khata_revision.dart';
+import 'state/shared_lists.dart';
 
 class _Tokens {
   static const navy = AppColors.navy;
@@ -240,9 +241,40 @@ Future<QuerySnapshot<Map<String, dynamic>>?> _orNull(Future<QuerySnapshot<Map<St
   }
 }
 
-// The signed-in booker's own khata, kept for the app session. It needs every invoice they ever
-// booked (over a thousand for a busy booker), so it isn't downloaded again on every tab switch:
-// only after [_khataFreshFor], after they save something ([khataChanged]), or when they refresh.
+// The signed-in booker's own khata. It needs every invoice they ever booked (over a thousand for a
+// busy booker), so it comes from their shared lists, which stay open and up to date: an invoice or
+// payment saved on this phone, or by the office, is added to them without downloading the rest again.
+// What was last read is kept too, for when the lists are closed or couldn't be opened.
+List<SharedListProvider> _khataLists(String uid) => [
+      bookerList('invoices', uid),
+      bookerList('khata_entries', uid),
+      // See [_readKhata]: only with the Khata module.
+      if (Account.has('khata')) bookerList('customer_recoveries', uid),
+    ];
+
+({String uid, List<List<SharedDoc>> from, KhataBook book})? _sharedBook;
+
+/// The khata from the shared lists, worked out once for each change; null when they aren't all open.
+KhataBook? _sharedKhata(String uid) {
+  final from = <List<SharedDoc>>[];
+  for (final l in _khataLists(uid)) {
+    final docs = docsNow(l);
+    if (docs == null) return null;
+    from.add(docs);
+  }
+  final k = _sharedBook;
+  if (k != null && k.uid == uid && k.from.length == from.length) {
+    var same = true;
+    for (var i = 0; i < from.length; i++) {
+      same = same && identical(k.from[i], from[i]);
+    }
+    if (same) return k.book;
+  }
+  final book = buildKhataBook(from[0], from[1], from.length > 2 ? from[2] : const []);
+  _sharedBook = (uid: uid, from: from, book: book);
+  return book;
+}
+
 const _khataFreshFor = Duration(minutes: 5);
 ({String uid, KhataBook book, DateTime at, int revision})? _keptKhata;
 ({String uid, int revision, Future<KhataBook> book})? _khataLoading;
@@ -250,13 +282,17 @@ const _khataFreshFor = Duration(minutes: 5);
 bool _mine(String userId) => userId == FirebaseAuth.instance.currentUser?.uid;
 
 /// The signed-in booker's khata as last read (maybe a little old), to show while it refreshes.
-KhataBook? keptKhata(String userId) => _keptKhata?.uid == userId && _mine(userId) ? _keptKhata!.book : null;
+KhataBook? keptKhata(String userId) =>
+    !_mine(userId) ? null : _sharedKhata(userId) ?? (_keptKhata?.uid == userId ? _keptKhata!.book : null);
 
 /// Whether [keptKhata] is recent and nothing was saved since.
 bool khataIsFresh(String userId) {
+  if (!_mine(userId)) return false;
+  if (_sharedKhata(userId) != null) return true;
   final k = _keptKhata;
-  return keptKhata(userId) != null &&
-      k!.revision == khataRevision &&
+  return k != null &&
+      k.uid == userId &&
+      k.revision == khataRevision &&
       DateTime.now().difference(k.at) < _khataFreshFor;
 }
 
@@ -264,11 +300,11 @@ bool khataIsFresh(String userId) {
 /// booker's own comes from [keptKhata] while it's fresh, unless [fresh].
 Future<KhataBook> loadKhata(String userId, {bool fresh = false}) async {
   if (!_mine(userId)) return _readKhata(userId); // the office always sees the latest
-  if (!fresh && khataIsFresh(userId)) return _keptKhata!.book;
+  if (!fresh && khataIsFresh(userId)) return keptKhata(userId)!;
   final revision = khataRevision;
   final running = _khataLoading;
-  if (running != null && running.uid == userId && running.revision == revision) return running.book;
-  final book = _readKhata(userId);
+  if (!fresh && running != null && running.uid == userId && running.revision == revision) return running.book;
+  final book = fresh ? _readKhata(userId) : _openKhata(userId);
   _khataLoading = (uid: userId, revision: revision, book: book);
   try {
     final b = await book;
@@ -277,6 +313,21 @@ Future<KhataBook> loadKhata(String userId, {bool fresh = false}) async {
   } finally {
     if (identical(_khataLoading?.book, book)) _khataLoading = null;
   }
+}
+
+/// Opens the booker's shared lists and works the khata out from them.
+Future<KhataBook> _openKhata(String uid) async {
+  final lists = _khataLists(uid);
+  final docs = await Future.wait([
+    sharedDocs(lists[0]),
+    sharedDocs(lists[1]),
+    if (lists.length > 2)
+      sharedDocs(lists[2]).catchError((Object e) {
+        debugPrint('Office recoveries not read: $e');
+        return <SharedDoc>[];
+      }),
+  ]);
+  return _sharedKhata(uid) ?? buildKhataBook(docs[0], docs[1], docs.length > 2 ? docs[2] : const []);
 }
 
 Future<KhataBook> _readKhata(String userId) async {
@@ -291,9 +342,16 @@ Future<KhataBook> _readKhata(String userId) async {
 }
 
 /// One shop's part of a booker's khata (for the credit check when booking an invoice): only that
-/// shop's invoices and entries, read from the server, or from the phone's copy on a slow signal.
+/// shop's invoices and entries, from the booker's lists while they're open and connected, else read
+/// from the server, or from the phone's copy on a slow signal.
 Future<KhataBook> loadShopKhata(String userId, String shop) async {
   final names = shopNameSpellings(shop);
+  final open = [for (final l in _khataLists(userId)) docsNow(l, live: true)];
+  if (!open.contains(null)) {
+    List<SharedDoc> of(int i, String field) =>
+        i < open.length ? [for (final d in open[i]!) if (names.contains(d.data()[field])) d] : const [];
+    return buildKhataBook(of(0, 'customer'), of(1, 'customer'), of(2, 'customerName'));
+  }
   final results = await Future.wait([
     quickQuery(companyCol('invoices').where('userId', isEqualTo: userId).where('customer', whereIn: names)),
     quickQuery(companyCol('khata_entries').where('userId', isEqualTo: userId).where('customer', whereIn: names)),

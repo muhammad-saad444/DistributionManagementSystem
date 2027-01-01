@@ -15,6 +15,7 @@ import '../account/account.dart';
 import '../khata.dart';
 import '../khata_revision.dart';
 import '../inventory/price_tiers.dart';
+import '../state/shared_lists.dart';
 
 /// A shop with no order and no visit for this many days needs a visit.
 const needsVisitDays = 14;
@@ -306,26 +307,34 @@ Future<T> _timed<T>(String label, Future<T> query) async {
 /// [fresh]: read the khata again too, even if it was read moments ago.
 Future<CrmBook> loadCrmBook({required String userId, required String bookerName, bool fresh = false}) async {
   final revision = khataRevision;
+  // The booker's own come from their shared lists; the office reads the latest.
+  final mine = userId == FirebaseAuth.instance.currentUser?.uid && !fresh;
+  Future<List<SharedDoc>> rows(String coll) => mine
+      ? sharedDocs(bookerList(coll, userId))
+      : companyCol(coll).where('userId', isEqualTo: userId).get().then((s) => s.docs);
+  final shops = mine
+      ? sharedDocs(bookerShopsList(userId, bookerName))
+          .then((docs) => [for (final d in docs) if (d.data()['salesman'] == bookerName) d])
+      : companyCol('customers').where('salesman', isEqualTo: bookerName).get().then((s) => s.docs);
   final results = await Future.wait<Object>([
-    _timed('customers ($bookerName)', companyCol('customers').where('salesman', isEqualTo: bookerName).get()),
+    _timed('customers ($bookerName)', shops),
     _timed('invoices + khata ($bookerName)', loadKhata(userId, fresh: fresh)),
-    _timed('visits ($bookerName)', companyCol('crm_visits').where('userId', isEqualTo: userId).get()),
-    _timed('follow-ups ($bookerName)', companyCol('crm_followups').where('userId', isEqualTo: userId).get()),
+    _timed('visits ($bookerName)', rows('crm_visits')),
+    _timed('follow-ups ($bookerName)', rows('crm_followups')),
   ]).timeout(crmLoadTimeout);
 
-  final customers = (results[0] as QuerySnapshot<Map<String, dynamic>>)
-      .docs
+  final customers = (results[0] as List<SharedDoc>)
       .map(CrmCustomer.fromDoc)
       .where((c) => c.name.isNotEmpty)
       .toList()
     ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   final khata = results[1] as KhataBook;
-  final visits = (results[2] as QuerySnapshot<Map<String, dynamic>>).docs.map(CrmVisit.fromDoc).toList()
+  final visits = (results[2] as List<SharedDoc>).map(CrmVisit.fromDoc).toList()
     ..sort((a, b) {
       final byDate = b.date.compareTo(a.date);
       return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
     });
-  final followUps = (results[3] as QuerySnapshot<Map<String, dynamic>>).docs.map(CrmFollowUp.fromDoc).toList()
+  final followUps = (results[3] as List<SharedDoc>).map(CrmFollowUp.fromDoc).toList()
     ..sort((a, b) {
       if (a.done != b.done) return a.done ? 1 : -1;
       return a.done ? (b.doneAt ?? b.dueDate).compareTo(a.doneAt ?? a.dueDate) : a.dueDate.compareTo(b.dueDate);

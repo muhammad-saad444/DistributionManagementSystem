@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import 'account/account.dart';
 import 'report_areas.dart' show bookerAreas;
+import 'state/shared_lists.dart';
 
 const _freshFor = Duration(minutes: 10);
 
@@ -82,6 +83,14 @@ Future<BookerShops> readBookerShops(String uid, {required Source source, String 
   final col = companyCol('customers');
 
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> shops() async {
+    // From the server: the booker's shared list, which the Customers tab uses too.
+    if (source != Source.cache) {
+      try {
+        return await sharedDocs(bookerShopsList(uid, name));
+      } catch (e) {
+        debugPrint('Shared shops: $e');
+      }
+    }
     if (name.isEmpty) return (await col.where('salesmanUid', isEqualTo: uid).get(opts)).docs;
     try {
       // One read for both: a shop saved with the name and the login comes once, not twice.

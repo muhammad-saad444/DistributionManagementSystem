@@ -14,6 +14,7 @@ import 'Load_sheet_menu.dart';
 import 'invoice_menu.dart';
 import 'hr/my_hr_page.dart';
 import 'targets/my_target_card.dart';
+import 'state/shared_lists.dart';
 
 // ---------------------------------------------------------------------------
 // Same design tokens as auth_screen.dart, so the login screen and the
@@ -87,12 +88,26 @@ Query<Map<String, dynamic>> _myInvoices(String uid) =>
 /// [cached]: from what this device saved last time; throws when nothing is saved yet.
 Future<List<_Order>> _loadRecent(String uid, {bool cached = false}) async {
   final opts = GetOptions(source: cached ? Source.cache : Source.serverAndCache);
-  final from = Timestamp.fromDate(homeFiguresFrom(DateTime.now()));
+  final first = homeFiguresFrom(DateTime.now());
+  // The Khata tab's list, when it's open, has them all already.
+  final open = docsNow(bookerList('invoices', uid), live: true);
+  if (open != null) return _ordersFrom(recentInvoices(open, first));
+  final from = Timestamp.fromDate(first);
   var docs = (await _myInvoices(uid).where('createdAt', isGreaterThanOrEqualTo: from).get(opts)).docs;
   // A quiet month: still show the last five orders.
   if (docs.length < 5) docs = (await _myInvoices(uid).limit(5).get(opts)).docs;
   if (cached && docs.isEmpty) throw StateError('nothing saved yet');
   return _ordersFrom(docs);
+}
+
+/// The invoices booked since [from], newest first, or the last five in a quiet month.
+List<SharedDoc> recentInvoices(List<SharedDoc> all, DateTime from) {
+  final newest = newestFirst(all, 'createdAt');
+  final recent = [
+    for (final d in newest)
+      if (d.data()['createdAt'] case final v when v is Timestamp ? !v.toDate().isBefore(from) : d.metadata.hasPendingWrites) d,
+  ];
+  return recent.length < 5 ? newest.take(5).toList() : recent;
 }
 
 List<_Order> _ordersFrom(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {

@@ -3,6 +3,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'account/account.dart';
+import 'state/shared_lists.dart';
 import 'ui/fast_firestore.dart';
 
 String _s(dynamic v) => (v ?? '').toString().trim();
@@ -43,10 +44,7 @@ Future<Map<String, String>> invoiceAreas(List<QueryDocumentSnapshot<Map<String, 
 Future<String> bookerDayAreas(String userId, String salesDate) async {
   if (userId.isEmpty) return '-';
   try {
-    final snap = await quickQuery(companyCol('invoices')
-        .where('userId', isEqualTo: userId)
-        .where('salesDate', isEqualTo: salesDate));
-    return areasOfInvoices(snap.docs, userId);
+    return areasOfInvoices(await bookerInvoicesOn(userId, salesDate), userId);
   } catch (_) {
     return areasOfInvoices(const [], userId);
   }
