@@ -2,23 +2,18 @@
 // shop by shop or uploaded from Excel.
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../audit/audit.dart';
 import '../crm/crm_ui.dart';
 import '../inventory/stock_upload_data.dart' show StockSheetError, readSheetCells;
 import '../ui/excel_export.dart';
+import 'add_shop_dialog.dart';
 import 'opening_data.dart';
-
-final _money = NumberFormat('#,##0');
-final _day = DateFormat('d MMM yyyy');
-
-/// "Rs 1,200", or "Rs 300 in advance" when the shop's money is with us.
-String _owes(double v) => v <= -0.5 ? 'Rs ${_money.format(-v)} in advance' : 'Rs ${_money.format(v.abs() < 0.5 ? 0 : v)}';
+import 'opening_parts.dart';
 
 class OpeningBalancesScreen extends StatefulWidget {
   /// Reads the shops (tests give their own).
-  final Future<List<OpeningShop>> Function() load;
+  final Future<OpeningData> Function() load;
   const OpeningBalancesScreen({super.key, this.load = loadOpeningShops});
 
   @override
@@ -26,7 +21,7 @@ class OpeningBalancesScreen extends StatefulWidget {
 }
 
 class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
-  List<OpeningShop>? _shops;
+  OpeningData? _data;
   Object? _error;
   String _search = '';
   bool _onlySet = false;
@@ -42,7 +37,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
     setState(() => _error = null);
     try {
       final s = await widget.load();
-      if (mounted) setState(() => _shops = s);
+      if (mounted) setState(() => _data = s);
     } catch (e) {
       debugPrint('Opening balances: $e');
       if (mounted) setState(() => _error = e);
@@ -57,7 +52,14 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
   }
 
   Future<void> _upload() async {
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => OpeningUploadScreen(shops: _shops!)));
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => OpeningUploadScreen(data: _data!)));
+    if (saved != true) return;
+    _changed = true;
+    await _load();
+  }
+
+  Future<void> _addShop() async {
+    final saved = await showDialog<bool>(context: context, builder: (_) => AddShopDialog(data: _data!));
     if (saved != true) return;
     _changed = true;
     await _load();
@@ -73,7 +75,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
       child: Scaffold(
         backgroundColor: CrmTokens.bg,
         appBar: AppBar(title: const Text('Opening balances')),
-        body: _shops == null
+        body: _data == null
             ? Center(
                 child: _error == null
                     ? const CircularProgressIndicator(color: CrmTokens.navy)
@@ -82,7 +84,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
                         TextButton(onPressed: _load, child: const Text('Try again')),
                       ]),
               )
-            : _body(_shops!),
+            : _body(_data!.shops),
       ),
     );
   }
@@ -106,7 +108,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   CrmCard(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(set.isEmpty ? 'No opening balances yet' : '${set.length} shop${set.length == 1 ? '' : 's'} · ${_owes(total)}',
+                      Text(set.isEmpty ? 'No opening balances yet' : '${set.length} shop${set.length == 1 ? '' : 's'} · ${owesText(total)}',
                           style: CrmTokens.display(size: 17)),
                       const SizedBox(height: 4),
                       Text(
@@ -115,14 +117,25 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
                         style: CrmTokens.body(size: 12.5, color: CrmTokens.muted),
                       ),
                       const SizedBox(height: 12),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
-                        onPressed: all.isEmpty ? null : _upload,
-                        icon: const Icon(Icons.upload_file, color: Colors.white, size: 18),
-                        label: Text('Upload Excel', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
-                      ),
+                      Wrap(spacing: 10, runSpacing: 8, children: [
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+                          onPressed: _upload,
+                          icon: const Icon(Icons.upload_file, color: Colors.white, size: 18),
+                          label: Text('Upload Excel', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _addShop,
+                          icon: const Icon(Icons.add_business_outlined, size: 18),
+                          label: const Text('Add shop'),
+                        ),
+                      ]),
                       const SizedBox(height: 8),
-                      Text('Or tap a shop below to type its balance.', style: CrmTokens.body(size: 12.5, color: CrmTokens.muted)),
+                      Text(
+                          all.isEmpty
+                              ? 'Starting fresh? Upload one Excel with your shops and what each one owes, and the app adds them for you.'
+                              : 'Or tap a shop below to type its balance.',
+                          style: CrmTokens.body(size: 12.5, color: CrmTokens.muted)),
                     ]),
                   ),
                   const SizedBox(height: 12),
@@ -139,7 +152,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
                   if (rows.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 30),
-                      child: Text(all.isEmpty ? 'Add your shops first.' : 'No shops match.',
+                      child: Text(all.isEmpty ? 'No shops yet.' : 'No shops match.',
                           textAlign: TextAlign.center, style: CrmTokens.body(color: CrmTokens.muted)),
                     ),
                 ]),
@@ -158,7 +171,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(s.shop, style: CrmTokens.body(w: FontWeight.w600)),
-              Text([s.booker, if (s.area.isNotEmpty) s.area, 'owes ${_owes(s.now)} now'].join(' · '),
+              Text([s.booker, if (s.area.isNotEmpty) s.area, 'owes ${owesText(s.now)} now'].join(' · '),
                   style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
             ]),
           ),
@@ -167,48 +180,14 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
             Text('Set', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w700))
           else
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(_owes(openingAmount(o)), style: CrmTokens.body(w: FontWeight.w700)),
-              Text('on ${_day.format(o.date)}', style: CrmTokens.body(size: 11.5, color: CrmTokens.muted)),
+              Text(owesText(openingAmount(o)), style: CrmTokens.body(w: FontWeight.w700)),
+              Text('on ${openingDay.format(o.date)}', style: CrmTokens.body(size: 11.5, color: CrmTokens.muted)),
             ]),
           const Icon(Icons.chevron_right, size: 20, color: CrmTokens.muted),
         ]),
       ),
     );
   }
-}
-
-/// The day the balances are for, with what that means.
-class _DayPicker extends StatelessWidget {
-  final DateTime day;
-  final ValueChanged<DateTime>? onChanged;
-  const _DayPicker(this.day, this.onChanged);
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        OutlinedButton.icon(
-          icon: const Icon(Icons.calendar_today_outlined, size: 16),
-          label: Text('Start from ${_day.format(day)}'),
-          onPressed: onChanged == null
-              ? null
-              : () async {
-                  final d = await showDatePicker(context: context, initialDate: day, firstDate: DateTime(2015), lastDate: DateTime.now());
-                  if (d != null) onChanged!(d);
-                },
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'What was owed that morning. Invoices and payments dated ${_day.format(day)} or later are counted on top.',
-          style: CrmTokens.body(size: 12, color: CrmTokens.muted),
-        ),
-      ]);
-}
-
-/// True if none of the days a save touches is in the closed books; otherwise says so.
-Future<bool> _allOpen(BuildContext context, Iterable<DateTime> days) async {
-  for (final d in days) {
-    if (!context.mounted || !await ensureOpenPeriod(context, d)) return false;
-  }
-  return true;
 }
 
 /// One shop's opening balance: add, change or remove. Pops true when something was saved.
@@ -245,10 +224,7 @@ class _OpeningDialogState extends State<OpeningDialog> {
     super.dispose();
   }
 
-  double? get _value {
-    final v = double.tryParse(_amount.text.replaceAll(',', '').trim());
-    return v == null || !v.isFinite || v < 0 ? null : (_advance ? -v : v);
-  }
+  double? get _value => typedAmount(_amount.text, advance: _advance);
 
   Future<void> _run(Future<void> Function() save, Iterable<DateTime> days) async {
     setState(() {
@@ -256,7 +232,7 @@ class _OpeningDialogState extends State<OpeningDialog> {
       _error = null;
     });
     try {
-      if (!await _allOpen(context, days)) {
+      if (!await openingDaysOpen(context, days)) {
         if (mounted) setState(() => _saving = false);
         return;
       }
@@ -292,7 +268,7 @@ class _OpeningDialogState extends State<OpeningDialog> {
         width: 420,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${s.booker} · owes ${_owes(s.now)} in the app now', style: CrmTokens.body(color: CrmTokens.muted)),
+            Text('${s.booker} · owes ${owesText(s.now)} in the app now', style: CrmTokens.body(color: CrmTokens.muted)),
             const SizedBox(height: 14),
             TextField(
               controller: _amount,
@@ -308,12 +284,12 @@ class _OpeningDialogState extends State<OpeningDialog> {
               onChanged: (x) => setState(() => _advance = x ?? false),
               title: Text('The shop had paid in advance', style: CrmTokens.body()),
             ),
-            _DayPicker(_date, _saving ? null : (d) => setState(() => _date = d)),
+            OpeningDayPicker(_date, _saving ? null : (d) => setState(() => _date = d)),
             const SizedBox(height: 12),
             TextField(controller: _note, decoration: crmInput('Note (optional)')),
             if (v != null) ...[
               const SizedBox(height: 12),
-              Text('After saving, the shop owes ${_owes(s.owesWith(v, _date))}', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navy)),
+              Text('After saving, the shop owes ${owesText(s.owesWith(v, _date))}', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navy)),
             ],
             if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: CrmTokens.body(color: CrmTokens.red))],
           ]),
@@ -334,9 +310,9 @@ class _OpeningDialogState extends State<OpeningDialog> {
 
 /// Upload opening balances: pick the sheet, see what each shop will owe, then save.
 class OpeningUploadScreen extends StatefulWidget {
-  final List<OpeningShop> shops;
+  final OpeningData data;
   final (String, OpeningSheet)? sheet; // already read (tests)
-  const OpeningUploadScreen({super.key, required this.shops, this.sheet});
+  const OpeningUploadScreen({super.key, required this.data, this.sheet});
 
   @override
   State<OpeningUploadScreen> createState() => _OpeningUploadScreenState();
@@ -345,11 +321,21 @@ class OpeningUploadScreen extends StatefulWidget {
 class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
   late String _fileName = widget.sheet?.$1 ?? '';
   late OpeningSheet? _sheet = widget.sheet?.$2;
-  late OpeningPlan? _plan = _sheet == null ? null : planOpening(_sheet!, widget.shops);
+  late OpeningPlan? _plan = _read();
   DateTime _date = DateTime.now();
   bool _zeroMissing = false;
+  bool _addNew = false; // add the sheet's shops that aren't in the app
+  OpeningBooker? _forNoBooker; // who gets the new shops with no booker written
+  final _addAnyway = <String>{}; // new shops that look like one in the app, ticked to be added
   bool _reading = false;
   bool _saving = false;
+
+  OpeningPlan? _read() => _sheet == null
+      ? null
+      : planOpening(_sheet!, widget.data.shops,
+          addNew: _addNew, bookers: widget.data.bookers, forNoBooker: _forNoBooker, areas: widget.data.areas);
+
+  String _key(OpeningTarget t) => '${t.shop.uid} ${nameKey(t.shop.shop)}';
 
   Future<void> _pick() async {
     final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['xlsx', 'csv']);
@@ -361,8 +347,11 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
       setState(() {
         _fileName = f.name;
         _sheet = sheet;
-        _plan = planOpening(sheet, widget.shops);
         _zeroMissing = false;
+        _addNew = false;
+        _forNoBooker = null;
+        _addAnyway.clear();
+        _plan = _read();
       });
     } on StockSheetError catch (e) {
       if (mounted) crmSnack(context, e.message, error: true);
@@ -374,22 +363,32 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
     }
   }
 
+  /// The shops that will be added: one that looks like a shop in the app only when it was ticked.
+  List<OpeningTarget> get _adding => [
+        for (final t in _plan?.adding ?? const <OpeningTarget>[])
+          if (!_plan!.lookLike.containsKey(t) || _addAnyway.contains(_key(t))) t,
+      ];
+
   List<OpeningTarget> get _targets => [
         ...?_plan?.targets,
+        ..._adding,
         if (_zeroMissing)
           for (final s in _plan?.missing ?? const <OpeningShop>[]) OpeningTarget(s, 0),
       ];
 
   Future<void> _save() async {
-    final targets = _targets;
+    final targets = _targets, added = _adding.length;
     final after = targets.fold<double>(0, (t, x) => t + x.shop.owesWith(x.amount, _date));
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: Text('Save ${targets.length} opening balance${targets.length == 1 ? '' : 's'}?', style: CrmTokens.display(size: 17)),
+        title: Text(added > 0 ? 'Add $added new shop${added == 1 ? '' : 's'} and save?' : 'Save ${targets.length} opening balance${targets.length == 1 ? '' : 's'}?',
+            style: CrmTokens.display(size: 17)),
         content: Text(
-          'These shops will owe ${_owes(after)} in all, starting from ${_day.format(_date)}.\n\n'
-          'Their older invoices and payments are kept, but no longer counted in what they owe.'
+          'These shops will owe ${owesText(after)} in all, starting from ${openingDay.format(_date)}.\n\n'
+          '${added > 0 ? 'The new shops will show in their bookers\' shop lists.' : ''}'
+          '${added > 0 && added < targets.length ? '\n\n' : ''}'
+          '${added < targets.length ? 'Older invoices and payments of the shops already in the app are kept, but no longer counted in what they owe.' : ''}'
           '${_zeroMissing ? '\n\nThe ${_plan!.missing.length} shops not in the sheet start from 0.' : ''}',
           style: CrmTokens.body(color: CrmTokens.muted),
         ),
@@ -402,35 +401,39 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
     if (ok != true || !mounted) return;
     setState(() => _saving = true);
     try {
-      if (!await _allOpen(context, openingDatesTouched(targets, _date))) {
+      if (!await openingDaysOpen(context, openingDatesTouched(targets, _date))) {
         if (mounted) setState(() => _saving = false);
         return;
       }
       await saveOpenings(targets, _date, note: _fileName.isEmpty ? '' : 'From $_fileName');
       if (!mounted) return;
-      crmSnack(context, 'Opening balance saved for ${targets.length} shop${targets.length == 1 ? '' : 's'}');
+      crmSnack(
+          context,
+          added > 0
+              ? '$added shop${added == 1 ? '' : 's'} added, ${targets.length} opening balance${targets.length == 1 ? '' : 's'} saved'
+              : 'Opening balance saved for ${targets.length} shop${targets.length == 1 ? '' : 's'}');
       Navigator.pop(context, true);
     } catch (e) {
       debugPrint('Opening balances: saving failed: $e');
       if (!mounted) return;
-      setState(() => _saving = false);
-      crmSnack(context, "Not all shops were saved. Check your connection, go back and upload the same file again: nothing is counted twice.",
-          error: true);
+      crmSnack(context, "Not all shops were saved. Check your connection and upload the same file again: nothing is counted twice.", error: true);
+      Navigator.pop(context, true); // the shops are read again, so the ones already added aren't added twice
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final plan = _plan, targets = _targets;
+    final plan = _plan, targets = _targets, adding = _adding;
+    final lines = [...adding, ...?plan?.targets];
     final head = <Widget>[
       CrmCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Your receivables sheet', style: CrmTokens.display(size: 15)),
           const SizedBox(height: 4),
           Text(
-            'An Excel (.xlsx) or CSV file with a Shop column and an Opening balance (or Balance) column. Booker and Area are used '
-            'when they are there. Easiest: download the template, which lists your shops, and fill in the last column. '
-            'Shops left empty stay as they are; write 0 for a shop that owes nothing.',
+            'An Excel (.xlsx) or CSV file with a Shop, a Booker and an Opening balance column. Not sure how to write it? Download the '
+            'demo Excel: it has example shops to show the format. Replace them with your own and upload it here. '
+            'Shops that aren\'t in the app yet can be added from the same file.',
             style: CrmTokens.body(size: 12.5, color: CrmTokens.muted),
           ),
           const SizedBox(height: 12),
@@ -438,13 +441,13 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
             OutlinedButton.icon(
               onPressed: () => exportToExcel(
                 context,
-                fileName: exportFileName('opening-balances'),
-                title: 'Opening balances',
-                subtitle: 'Fill in the last column and upload it back',
-                sheets: [openingTemplateSheet(widget.shops)],
+                fileName: 'opening-balances-demo',
+                title: 'Opening balances (demo)',
+                subtitle: 'Example rows show the format. Replace them with your own shops',
+                sheets: openingDemoSheets(),
               ),
               icon: const Icon(Icons.download_outlined, size: 18),
-              label: const Text('Download template'),
+              label: const Text('Download demo Excel'),
             ),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
@@ -456,7 +459,7 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
             if (_fileName.isNotEmpty) Text(_fileName, style: CrmTokens.body(size: 12.5, color: CrmTokens.muted)),
           ]),
           const SizedBox(height: 14),
-          _DayPicker(_date, _saving ? null : (d) => setState(() => _date = d)),
+          OpeningDayPicker(_date, _saving ? null : (d) => setState(() => _date = d)),
         ]),
       ),
       const SizedBox(height: 10),
@@ -473,7 +476,11 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
                   onPressed: _saving || targets.isEmpty ? null : _save,
-                  child: Text(_saving ? 'Saving…' : 'Save ${targets.length} opening balance${targets.length == 1 ? '' : 's'}'),
+                  child: Text(_saving
+                      ? 'Saving…'
+                      : adding.isNotEmpty
+                          ? 'Add ${adding.length} new shop${adding.length == 1 ? '' : 's'} and save'
+                          : 'Save ${targets.length} opening balance${targets.length == 1 ? '' : 's'}'),
                 ),
               ),
             ),
@@ -482,11 +489,72 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
           constraints: const BoxConstraints(maxWidth: 900),
           child: ListView.builder(
             padding: const EdgeInsets.all(14),
-            itemCount: 1 + (plan?.targets.length ?? 0),
-            itemBuilder: (_, i) => i == 0 ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: head) : _line(plan!, plan.targets[i - 1]),
+            itemCount: 1 + lines.length,
+            itemBuilder: (_, i) => i == 0 ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: head) : _line(plan!, lines[i - 1]),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _newShops(OpeningPlan plan) {
+    final n = plan.unknown.length, bookers = widget.data.bookers, adding = _adding;
+    return CrmCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('$n shop${n == 1 ? '' : 's'} not in the app yet', style: CrmTokens.display(size: 15)),
+        if (bookers.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('To add them, first create your bookers\' logins in Settings → Users. Each shop needs a booker, who recovers from it.',
+                style: CrmTokens.body(color: CrmTokens.red)),
+          )
+        else
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _addNew,
+            onChanged: _saving
+                ? null
+                : (v) => setState(() {
+                      _addNew = v;
+                      _plan = _read();
+                    }),
+            title: Text('Add them as new shops', style: CrmTokens.body(w: FontWeight.w600)),
+            subtitle: Text('Each goes to its booker with its opening balance. Off: they are left out. Check the names first: a spelling mistake would add the same shop twice.',
+                style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+          ),
+        if (_addNew && plan.noBooker > 0) ...[
+          const SizedBox(height: 6),
+          DropdownButtonFormField<OpeningBooker>(
+            initialValue: _forNoBooker,
+            isExpanded: true,
+            decoration: crmInput('Booker for the ${plan.noBooker} with no booker written'),
+            items: [for (final b in bookers) DropdownMenuItem(value: b, child: Text(b.name, overflow: TextOverflow.ellipsis))],
+            onChanged: _saving
+                ? null
+                : (b) => setState(() {
+                      _forNoBooker = b;
+                      _plan = _read();
+                    }),
+          ),
+          const SizedBox(height: 6),
+        ],
+        if (_addNew)
+          Text('${adding.length} will be added. They owe ${owesText(adding.fold<double>(0, (t, x) => t + x.amount))} in all.', style: CrmTokens.body())
+        else ...[
+          for (final u in plan.unknown.take(30)) Text(u, style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+          if (n > 30) Text('and ${n - 30} more', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+        ],
+        for (final e in plan.lookLike.entries)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _addAnyway.contains(_key(e.key)),
+            onChanged: _saving ? null : (v) => setState(() => v == true ? _addAnyway.add(_key(e.key)) : _addAnyway.remove(_key(e.key))),
+            title: Text('${e.key.shop.shop} (${owesText(e.key.amount)})', style: CrmTokens.body(w: FontWeight.w600)),
+            subtitle: Text('Looks like "${e.value}", which is already in the app. Tick only if it is a different shop; otherwise correct the name in the sheet.',
+                style: CrmTokens.body(size: 12, color: CrmTokens.red)),
+          ),
+      ]),
     );
   }
 
@@ -494,14 +562,24 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
     final before = plan.targets.fold<double>(0, (t, x) => t + x.shop.now);
     final after = plan.targets.fold<double>(0, (t, x) => t + x.shop.owesWith(x.amount, _date));
     final n = plan.missing.length;
+    final examples = _sheet?.examples ?? 0;
     return [
-      CrmCard(
+      if (examples > 0) ...[
+        CrmCard(
+          child: Text('$examples example row${examples == 1 ? '' : 's'} from the demo Excel skipped.'
+              '${plan.targets.isEmpty && plan.unknown.isEmpty && plan.problems.isEmpty ? ' Write your own shops in the file, then upload it again.' : ''}', style: CrmTokens.body(color: CrmTokens.muted)),
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (plan.unknown.isNotEmpty) ...[_newShops(plan), const SizedBox(height: 10)],
+      if (plan.targets.isNotEmpty || plan.blank > 0 || n > 0) CrmCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${plan.targets.length} shop${plan.targets.length == 1 ? '' : 's'} matched', style: CrmTokens.display(size: 15)),
+          Text(plan.targets.isEmpty ? 'Shops already in the app' : '${plan.targets.length} shop${plan.targets.length == 1 ? '' : 's'} already in the app',
+              style: CrmTokens.display(size: 15)),
           const SizedBox(height: 4),
-          Text('They owe ${_owes(before)} in the app now, and ${_owes(after)} after saving.', style: CrmTokens.body()),
-          if ((_sheet?.blank ?? 0) > 0)
-            Text('${_sheet!.blank} left empty in the sheet: no change.', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+          if (plan.targets.isNotEmpty) Text('They owe ${owesText(before)} in the app now, and ${owesText(after)} after saving.', style: CrmTokens.body()),
+          if (plan.blank > 0)
+            Text('${plan.blank} left empty in the sheet: no change.', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
           if (n > 0)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -509,7 +587,7 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
               onChanged: _saving ? null : (v) => setState(() => _zeroMissing = v),
               title: Text('Start the other $n shop${n == 1 ? '' : 's'} from 0', style: CrmTokens.body(w: FontWeight.w600)),
               subtitle: Text(
-                'They aren\'t in the sheet and owe ${_owes(plan.missing.fold<double>(0, (t, s) => t + s.now))} now. '
+                'They aren\'t in the sheet and owe ${owesText(plan.missing.fold<double>(0, (t, s) => t + s.now))} now. '
                 'Turn on only if the sheet lists everyone who owes you. Off: they stay as they are.',
                 style: CrmTokens.body(size: 12, color: CrmTokens.muted),
               ),
@@ -543,17 +621,18 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
               Text(s.shop, style: CrmTokens.body(w: FontWeight.w600)),
               Text([s.booker, if (s.area.isNotEmpty) s.area, if (t.rows > 1) '${t.rows} rows added together'].join(' · '),
                   style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+              if (s.adding != null) Text('New shop', style: CrmTokens.body(size: 12, color: CrmTokens.green, w: FontWeight.w600)),
               if ((after - t.amount).abs() >= 0.5)
-                Text('${_owes(t.amount)} from the sheet, ${after > t.amount ? 'plus' : 'less'} Rs ${_money.format((after - t.amount).abs())} since then',
+                Text('${owesText(t.amount)} from the sheet, ${after > t.amount ? 'plus' : 'less'} Rs ${openingMoney.format((after - t.amount).abs())} since then',
                     style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
               for (final o in also)
-                Text('Also owes ${_owes(o.now)} with ${o.booker}: not changed', style: CrmTokens.body(size: 12, color: CrmTokens.red)),
+                Text('Also owes ${owesText(o.now)} with ${o.booker}: not changed', style: CrmTokens.body(size: 12, color: CrmTokens.red)),
             ]),
           ),
           const SizedBox(width: 8),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(_owes(after), style: CrmTokens.body(w: FontWeight.w700)),
-            Text('now ${_owes(s.now)}', style: CrmTokens.body(size: 11.5, color: CrmTokens.muted)),
+            Text(owesText(after), style: CrmTokens.body(w: FontWeight.w700)),
+            if (s.adding == null) Text('now ${owesText(s.now)}', style: CrmTokens.body(size: 11.5, color: CrmTokens.muted)),
           ]),
         ]),
       ),

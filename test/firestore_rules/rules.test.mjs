@@ -490,6 +490,19 @@ describe('opening balances', () => {
     await assertSucceeds(deleteDoc(doc(a, `${A}/khata_entries/open1`)));
   });
 
+  test('the office adds 100 new shops with their balances in one save; a booker cannot', async () => {
+    const save = (who) => {
+      const d = db(who), b = writeBatch(d);
+      for (let i = 0; i < 100; i++) {
+        b.set(doc(d, `${A}/customers/new${i}`), { name: `Shop ${i}`, salesmanUid: A_BOOKER });
+        b.set(doc(d, `${A}/khata_entries/new${i}`), { type: 'opening', amount: i, userId: A_BOOKER, date: Timestamp.now() });
+      }
+      return b.commit();
+    };
+    await assertFails(save(A_BOOKER));
+    await assertSucceeds(save(A_ADMIN));
+  });
+
   test('a booker cannot, but still records payments and udhaar', async () => {
     const b = db(A_BOOKER);
     await assertFails(setDoc(doc(b, `${A}/khata_entries/open3`), { type: 'opening', amount: 0 }));

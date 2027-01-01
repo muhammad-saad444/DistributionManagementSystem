@@ -113,27 +113,78 @@ void main() {
       ]);
       expect({for (final r in s.rows) r.shop: r.amount}, {'Star Mart': 1200, 'Rose Mart': -300, 'City Mart': 450, 'Moon Mart': -500, 'Zero Mart': 0});
       expect(s.rows.first.booker, 'Ali');
-      expect(s.blank, 1);
+      expect(s.blanks.single.shop, 'Blank Mart');
       expect(s.problems.single, contains('ask him'));
       expect(() => parseOpeningSheet([['Name', 'Phone'], ['A', 1]]), throwsA(isA<Exception>()));
     });
 
-    test('the filled template comes back to the same shops', () {
-      final shops = [_os('Star Mart', 'Ali', area: 'Saddar', lines: [_inv(_on(12, 1), 900)]), _os('Star Mart', 'Hamza', area: 'Clifton')];
-      final t = openingTemplateSheet(shops);
-      final filled = [t.headers, for (final r in t.rows) [...r.take(4), 777]];
-      final plan = planOpening(parseOpeningSheet(filled.cast<List<Object?>>()), shops);
-      expect(plan.problems, isEmpty);
-      expect(plan.targets.map((x) => (x.shop.booker, x.amount)), [('Ali', 777.0), ('Hamza', 777.0)]);
+    test('the demo Excel has made-up shops only, and uploading it as it is adds nothing', () {
+      final bytes = buildXlsx(title: 'Opening balances', subtitle: 'Example rows', sheets: openingDemoSheets());
+      final cells = readSheetCells(bytes, 'demo.xlsx');
+      final sheet = parseOpeningSheet(cells);
+      expect(sheet.rows, isEmpty);
+      expect(sheet.blanks, isEmpty);
+      expect(sheet.problems, isEmpty);
+      expect(sheet.examples, 4);
+
+      // Typed over the examples: every column is read.
+      final h = cells.indexWhere((r) => r.first == 'Shop');
+      final mine = parseOpeningSheet([
+        ...cells.take(h + 1),
+        ['Noor  Store', 'Ahmed', 'Saddar', 1500, 3001234567, 'Shop 1', 4210112345671, 'whole seller'],
+      ]).rows.single;
+      expect((mine.shop, mine.booker, mine.area, mine.amount), ('Noor Store', 'Ahmed', 'Saddar', 1500.0));
+      expect((mine.details.contact, mine.details.address, mine.details.cnic, mine.details.type), ('03001234567', 'Shop 1', '4210112345671', 'Wholesaler'));
     });
 
-    test('a real .xlsx file from the template is read back', () {
-      final bytes = buildXlsx(title: 'Opening balances', subtitle: 'Fill in', sheets: [
-        openingTemplateSheet([_os('Star Mart', 'Ali', lines: [_inv(_on(9, 1), 700), _open(_on(12, 1), 1250)]), _os('Rose Mart', 'Ali')]),
-      ]);
-      final sheet = parseOpeningSheet(readSheetCells(bytes, 'dues.xlsx'));
-      expect(sheet.rows.map((r) => (r.shop, r.booker, r.amount)), [('Star Mart', 'Ali', 1250.0)]);
-      expect(sheet.blank, 1);
+    test('a new company: shops that are not in the app are added to their bookers, only when asked', () {
+      const ali = OpeningBooker('a', 'Ali Raza', email: 'ali@x.pk'), hamza = OpeningBooker('h', 'Hamza');
+      OpeningRow r(int line, String shop, {String booker = '', String area = '', double amount = 10}) =>
+          OpeningRow(line: line, shop: shop, booker: booker, area: area, amount: amount);
+      final sheet = OpeningSheet([
+        r(2, 'Star Mart', booker: 'ali  raza', area: 'SADDAR', amount: 500),
+        r(3, 'star mart', booker: 'ali@x.pk', area: 'Saddar', amount: 20), // the same shop again
+        r(4, 'Star Mart', booker: 'Hamza', amount: 70), // another booker's: another shop
+        r(5, 'Noor Store', amount: -30),
+        r(6, 'Moon Mart', booker: 'Naeem'),
+        r(7, 'Star Mart', booker: 'Hamza', area: 'Clifton'),
+      ], const [], blanks: [r(8, 'Empty Mart', booker: 'Hamza', amount: 0)]);
+
+      final off = planOpening(sheet, const [], bookers: const [ali, hamza]);
+      expect(off.adding, isEmpty);
+      expect(off.targets, isEmpty);
+      expect(off.problems, isEmpty);
+      expect(off.unknown, hasLength(7));
+      expect(off.noBooker, 1);
+
+      final on = planOpening(sheet, const [], addNew: true, bookers: const [ali, hamza], areas: const ['Saddar']);
+      expect(on.adding.map((t) => (t.shop.shop, t.shop.uid, t.shop.area, t.amount)),
+          [('Star Mart', 'a', 'Saddar', 520.0), ('Star Mart', 'h', '', 70.0), ('Empty Mart', 'h', '', 0.0)]);
+      expect(on.problems, hasLength(3)); // no booker, unknown booker, one name in two areas
+      final all = planOpening(sheet, const [], addNew: true, bookers: const [ali, hamza], forNoBooker: hamza);
+      expect(all.adding.map((t) => (t.shop.shop, t.shop.uid)), contains(('Noor Store', 'h')));
+
+      // Uploaded again once they are in the app: nothing is added twice.
+      final again = planOpening(sheet, [for (final t in on.adding) OpeningShop(uid: t.shop.uid, booker: t.shop.booker == 'Ali Raza' ? 'Ali Raza' : 'Hamza', shop: t.shop.shop, area: t.shop.area)],
+          addNew: true, bookers: const [ali, hamza]);
+      expect(again.adding, isEmpty);
+      expect(again.blank, 1);
+
+      expect(newShopRecord(on.adding.first.shop, 'C1'), containsPair('salesmanUid', 'a'));
+      expect(newShopRecord(on.adding.first.shop, 'C1'), containsPair('priceTier', 'b2r'));
+    });
+
+    test('a new name that is one letter off a shop in the app is pointed out', () {
+      final n = SimilarNames()..add('Star Mart')..add('Shop No 1')..add('Ali');
+      for (final s in ['Star Marts', 'Stra Mart', 'Sta Mart', 'Stor Mart', 'STAR-MART']) {
+        expect(n.find(s), 'Star Mart', reason: s);
+      }
+      for (final s in ['Moon Mart', 'Shop No 2', 'Alia', 'Star General Mart']) {
+        expect(n.find(s), isNull, reason: s);
+      }
+      final plan = planOpening(const OpeningSheet([OpeningRow(line: 2, shop: 'Star Marts', booker: 'Ali', amount: 5)], []), [_os('Star Mart', 'Ali')],
+          addNew: true, bookers: const [OpeningBooker('ali', 'Ali')]);
+      expect(plan.lookLike[plan.adding.single], 'Star Mart');
     });
 
     test('matches by shop, booker and area; never guesses', () {
@@ -151,10 +202,11 @@ void main() {
             r(' star  MART '), r('Star Mart', amount: 5), // two bills of one shop
             r('Noor Store', area: 'clifton'),
             r('Noor Store'), r('Nobody'), r('Noor Store', booker: 'Bilal'),
-          ], const [], 0),
+          ], const []),
           shops);
       expect(plan.targets.map((t) => (t.shop.shop, t.shop.booker, t.amount, t.rows)), [('Star Mart', 'Naeem', 15.0, 2), ('Noor Store', 'Hamza', 10.0, 1)]);
-      expect(plan.problems, hasLength(3));
+      expect(plan.problems, hasLength(2));
+      expect(plan.unknown, hasLength(1));
       expect(plan.missing.map((s) => s.booker), ['Rizwan', 'Ali']);
       expect(plan.alsoWith(plan.targets.first.shop).single.booker, 'Rizwan');
     });
@@ -181,9 +233,12 @@ void main() {
         _os('Star Mart and General Store', 'Ali Raza', area: 'North Market', lines: [_inv(_on(9, 1), 70000), _open(_on(12, 1), 5000)]),
         _os('Rose Mart', 'Hamza', lines: [_inv(_on(12, 1), 900)]),
       ];
-      await tester.pumpWidget(MaterialApp(home: OpeningBalancesScreen(load: () async => shops)));
+      const bookers = [OpeningBooker('ali raza', 'Ali Raza'), OpeningBooker('hamza', 'Hamza')];
+      await tester.pumpWidget(MaterialApp(home: OpeningBalancesScreen(load: () async => OpeningData(shops, bookers: bookers))));
       await tester.pumpAndSettle();
       expect(find.text('1 shop · Rs 5,000'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Rose Mart'), 150, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Rose Mart'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(1), '2500');
@@ -192,8 +247,26 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      const sheet = OpeningSheet([OpeningRow(line: 2, shop: 'Star Mart and General Store', amount: 8000)], ['Row 3 · X: not in your shops'], 1);
-      await tester.pumpWidget(MaterialApp(home: OpeningUploadScreen(shops: shops, sheet: ('dues.xlsx', sheet))));
+      // One shop by hand: a name already there is pointed out.
+      await tester.scrollUntilVisible(find.text('Add shop'), -150, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add shop'));
+      await tester.pumpAndSettle();
+      final boxes = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+      await tester.enterText(boxes.at(0), 'Rose Marts');
+      await tester.tap(find.text('Booker'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hamza').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(boxes.at(2), '900');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add shop'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('looks like "Rose Mart"'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      const sheet = OpeningSheet([OpeningRow(line: 2, shop: 'Star Mart and General Store', amount: 8000)], ['Row 3 · X: "ask" is not an amount']);
+      await tester.pumpWidget(MaterialApp(home: OpeningUploadScreen(data: OpeningData(shops, bookers: bookers), sheet: ('dues.xlsx', sheet))));
       await tester.pumpAndSettle();
       expect(find.text('They owe Rs 5,000 in the app now, and Rs 8,000 after saving.'), findsOneWidget);
       expect(find.text('Save 1 opening balance'), findsOneWidget);
@@ -202,6 +275,29 @@ void main() {
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       expect(find.text('Save 2 opening balances'), findsOneWidget);
+
+      // A new company: nothing in the app yet.
+      const first = OpeningSheet([
+        OpeningRow(line: 2, shop: 'Noor Store', booker: 'Hamza', amount: 8000),
+        OpeningRow(line: 3, shop: 'Moon Mart', amount: 500),
+      ], [], examples: 4);
+      await tester.pumpWidget(MaterialApp(
+          home: OpeningUploadScreen(key: UniqueKey(), data: const OpeningData([], bookers: bookers), sheet: ('new.xlsx', first))));
+      await tester.pumpAndSettle();
+      expect(find.text('2 shops not in the app yet'), findsOneWidget);
+      expect(find.text('Save 0 opening balances'), findsOneWidget);
+      await tester.ensureVisible(find.byType(Switch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('Add 1 new shop and save'), findsOneWidget);
+      await tester.ensureVisible(find.text('Booker for the 1 with no booker written'));
+      await tester.tap(find.text('Booker for the 1 with no booker written'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ali Raza').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Add 2 new shops and save'), findsOneWidget);
+      expect(find.text('2 will be added. They owe Rs 8,500 in all.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
