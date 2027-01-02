@@ -4,10 +4,10 @@
 // Reports are grouped by the invoices' Sales Date, the same way the booker's "Compute Today" does,
 // so an invoice dated the 25th never lands in the 24th's reports.
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:intl/intl.dart';
 
 import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/features/areas/data/report_areas.dart';
+import 'package:an_agency/features/dsr/data/saved_reports.dart';
 
 /// The DSR's rows, and the load sheet's items, areas and totals, as they are saved.
 typedef DayReports = ({
@@ -99,18 +99,17 @@ Future<bool> rebuildDayReports({required String userId, String? userEmail, requi
   if (snap.docs.isEmpty) return false;
 
   final reports = buildDayReports({for (final d in snap.docs) d.id: d.data()}, await invoiceAreas(snap.docs));
-  final String dateId = DateFormat("yyyy-MM-dd").format(day);
-  final String docId = "${dateId}__$userId";
+  final String dateId = reportDay(day);
 
   final batch = FirebaseFirestore.instance.batch();
-  batch.set(companyCol('dsr_reports').doc(docId), {
+  batch.set(reportRef(ReportKind.dsr, dateId, userId), {
     "dateStr": dateId,
     "generatedAt": FieldValue.serverTimestamp(),
     "userId": userId,
     "userEmail": userEmail,
     "rows": reports.rows,
   });
-  batch.set(companyCol('load_sheets').doc(docId), {
+  batch.set(reportRef(ReportKind.loadSheet, dateId, userId), {
     "dateStr": dateId,
     "generatedAt": FieldValue.serverTimestamp(),
     "userId": userId,

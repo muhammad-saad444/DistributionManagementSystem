@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:an_agency/core/ui/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:an_agency/features/dsr/screens/dsr_screen.dart';
+import 'package:an_agency/features/dsr/data/dsr_data.dart';
+import 'package:an_agency/features/dsr/data/dsr_pdf.dart';
 import 'package:an_agency/core/export/print_preview.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
@@ -211,16 +211,7 @@ class DsrDetailPage extends StatelessWidget {
   }
 
   /// The saved report, in the same printed layout as today's DSR.
-  InvoiceDsrReport _report() => InvoiceDsrReport(
-        dateStr: '${data['dateStr'] ?? ''}',
-        generatedAt: data['generatedAt'] is Timestamp ? data['generatedAt'] as Timestamp : Timestamp.now(),
-        userId: '${data['userId'] ?? ''}',
-        userEmail: data['userEmail']?.toString(),
-        rows: [
-          for (final r in (data['rows'] as List? ?? const []))
-            if (r is Map) InvoiceDsrRow.fromMap({...Map<String, dynamic>.from(r), 'customer': '${r['customer'] ?? 'N/A'}'}),
-        ],
-      );
+  InvoiceDsrReport _report() => InvoiceDsrReport.fromSaved(data);
 
   void _print(BuildContext context) {
     final report = _report();

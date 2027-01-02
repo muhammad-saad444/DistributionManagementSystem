@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:an_agency/core/ui/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:an_agency/core/account/account.dart';
+import 'package:an_agency/core/data/saved_doc.dart';
 import 'package:an_agency/features/areas/data/report_areas.dart';
+import 'package:an_agency/features/dsr/data/saved_reports.dart';
+import 'package:an_agency/features/users/data/logins.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
@@ -69,8 +71,8 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
   // --- PAGINATION STATE ---
   static const int _pageSize = 20;
   final ScrollController _scrollController = ScrollController();
-  final List<QueryDocumentSnapshot> _docs = [];
-  DocumentSnapshot? _lastDoc;
+  final List<SavedDoc> _docs = [];
+  SavedDoc? _lastDoc;
   bool _isLoadingFirst = true;
   bool _isLoadingMore = false;
   bool _isSyncingFirstPage = false; // cached first page is showing, server copy still on its way
@@ -122,24 +124,23 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
 
   Future<void> _fetchPage(int gen) async {
     final isFirstPage = _lastDoc == null;
-    Query q = _buildQuery().limit(_pageSize);
-    if (!isFirstPage) q = q.startAfterDocument(_lastDoc!);
+    final reports = _filter.query;
 
-    // First page: paint whatever Firestore already has on the device instantly,
+    // First page: paint whatever this device already has instantly,
     // then replace it with the server result once that arrives.
     var shownFromCache = false;
     if (isFirstPage) {
       try {
-        final cached = await q.get(const GetOptions(source: Source.cache));
+        final cached = await readPage(reports, size: _pageSize, saved: true);
         if (!mounted || gen != _loadGen) return;
-        if (cached.docs.isNotEmpty) {
+        if (cached.isNotEmpty) {
           shownFromCache = true;
           setState(() {
             _docs
               ..clear()
-              ..addAll(cached.docs);
-            _lastDoc = cached.docs.last;
-            _hasMore = cached.docs.length == _pageSize;
+              ..addAll(cached);
+            _lastDoc = cached.last;
+            _hasMore = cached.length == _pageSize;
             _isLoadingFirst = false;
             _isSyncingFirstPage = true;
           });
@@ -150,13 +151,13 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
     }
 
     try {
-      final snap = await q.get(const GetOptions(source: Source.server));
+      final page = await readPage(reports, size: _pageSize, after: isFirstPage ? null : _lastDoc);
       if (!mounted || gen != _loadGen) return;
       setState(() {
         if (isFirstPage) _docs.clear();
-        _docs.addAll(snap.docs);
-        _lastDoc = snap.docs.isNotEmpty ? snap.docs.last : (isFirstPage ? null : _lastDoc);
-        _hasMore = snap.docs.length == _pageSize;
+        _docs.addAll(page);
+        _lastDoc = page.isNotEmpty ? page.last : (isFirstPage ? null : _lastDoc);
+        _hasMore = page.length == _pageSize;
         _isLoadingFirst = false;
         _isLoadingMore = false;
         _isSyncingFirstPage = false;
@@ -203,17 +204,8 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
 
   // --- FETCH USERS ---
   Future<void> _fetchUsers() async {
-    final isBooker = await bookerFilter();
-    final snapshot = await companyCol('sessions').get();
-    final users = snapshot.docs
-        .where((doc) => isBooker((doc.data()["uid"] ?? "").toString(), (doc.data()["email"] ?? "").toString()))
-        .map((doc) => {
-      "uid": doc["uid"],
-      "username": doc["username"],
-      "email": doc["email"],
-    })
-        .toList();
-
+    final users = await readLogins(bookersOnly: true);
+    if (!mounted) return;
     setState(() {
       userList = users;
       isLoadingUsers = false;
@@ -222,13 +214,7 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
 
   // --- HELPERS FOR PDF ---
   Future<String> _getUsernameFromSessionsByEmail(String? email) async {
-    if (email == null || email.trim().isEmpty) return "Unknown Booker";
-    final snap = await companyCol('sessions')
-        .where("email", isEqualTo: email.trim())
-        .limit(1)
-        .get();
-    if (snap.docs.isEmpty) return "Unknown Booker";
-    return (snap.docs.first.data()["username"] ?? "Unknown Booker").toString();
+    return ((await readLoginByEmail(email))?["username"] ?? "Unknown Booker").toString();
   }
 
   // The saved report's areas; older reports saved none, so look them up from that day's invoices,
@@ -401,13 +387,13 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
   }
 
   // --- PRINT LOGIC ---
-  Future<void> _printAllReports(List<QueryDocumentSnapshot> docs) async {
+  Future<void> _printAllReports(List<SavedDoc> docs) async {
     if (docs.isEmpty) return;
     setState(() => _printingAll = true);
     final pdf = pw.Document();
     try {
       for (var d in docs) {
-        final data = d.data() as Map<String, dynamic>;
+        final data = d.data;
         final username = await _getUsernameFromSessionsByEmail(data['userEmail']);
         final areas = await _areasFor(data);
         _addReportPages(pdf, data, username, areas);
@@ -543,24 +529,16 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
   /// The toolbar's Excel: every report matching the filters, not just the loaded pages.
   Future<void> _exportAll() async {
     try {
-      final snap = await _buildQuery().get();
+      final all = await readAll(_filter.query);
       if (!mounted) return;
-      await _exportExcel([for (final d in snap.docs) d.data() as Map<String, dynamic>]);
+      await _exportExcel([for (final d in all) d.data]);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Couldn't export: $e")));
     }
   }
 
-  // --- QUERY BUILDER ---
-  Query _buildQuery() {
-    String coll = showLoadsheets ? "load_sheets" : "dsr_reports";
-    Query q = companyCol(coll);
-    if (selectedUserId != null) q = q.where("userId", isEqualTo: selectedUserId);
-    if (!showAllDates && selectedDate != null) {
-      q = q.where("dateStr", isEqualTo: DateFormat("yyyy-MM-dd").format(selectedDate!));
-    }
-    return q.orderBy("generatedAt", descending: true);
-  }
+  ReportFilter get _filter => ReportFilter(showLoadsheets ? ReportKind.loadSheet : ReportKind.dsr,
+      userId: selectedUserId, day: showAllDates ? null : selectedDate);
 
   @override
   Widget build(BuildContext context) {
@@ -578,8 +556,7 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
             icon: const Icon(Icons.print_outlined),
             onPressed: _printingAll ? null : () async {
               // Print still covers every report matching the filters, not just loaded pages.
-              final snap = await _buildQuery().get();
-              await _printAllReports(snap.docs);
+              await _printAllReports(await readAll(_filter.query));
             },
           ),
           IconButton(
@@ -728,7 +705,7 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
               ),
             );
           }
-          return _buildReportTile(_docs[i].data() as Map<String, dynamic>);
+          return _buildReportTile(_docs[i].data);
         },
       ),
     );

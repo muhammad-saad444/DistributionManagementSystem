@@ -9,6 +9,15 @@ Future<Map<String, dynamic>?> readLogin(String uid, {bool quick = false}) async 
   return (quick ? await quickDoc(ref) : await ref.get()).data();
 }
 
+/// The login with this [email] (its saved fields), or null. [quick]: on a slow signal, this phone's copy.
+Future<Map<String, dynamic>?> readLoginByEmail(String? email, {bool quick = false}) async {
+  final e = (email ?? '').trim();
+  if (e.isEmpty) return null;
+  final q = companyCol('sessions').where('email', isEqualTo: e).limit(1);
+  final snap = quick ? await quickQuery(q) : await q.get();
+  return snap.docs.isEmpty ? null : snap.docs.first.data();
+}
+
 /// Every login as `uid`, `username` and `email` (empty when missing); [bookersOnly] leaves out the office.
 Future<List<Map<String, String>>> readLogins({bool bookersOnly = false}) async {
   final isBooker = bookersOnly ? await bookerFilter() : null;

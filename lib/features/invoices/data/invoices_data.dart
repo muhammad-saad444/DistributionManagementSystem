@@ -8,17 +8,12 @@ import 'package:intl/intl.dart';
 
 import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/core/data/fast_firestore.dart';
+import 'package:an_agency/core/data/saved_doc.dart';
 import 'package:an_agency/features/inventory/data/inventory_data.dart';
 import 'package:an_agency/features/khata/data/khata_revision.dart';
 
 /// An invoice as saved.
-class SavedInvoice {
-  final DocumentSnapshot<Map<String, dynamic>> _doc; // also marks the place in the list for the next page
-  const SavedInvoice(this._doc);
-
-  String get id => _doc.id;
-  Map<String, dynamic> get data => _doc.data() ?? <String, dynamic>{};
-}
+typedef SavedInvoice = SavedDoc;
 
 /// Which invoices the office's list shows: everyone's, or one booker's; all dates, or one sales date.
 class InvoiceFilter {
@@ -37,16 +32,11 @@ class InvoiceFilter {
 
 /// One page of the office's list, after [after] when given: from the server, or [saved]: only what
 /// this device already has.
-Future<List<SavedInvoice>> readInvoicePage(InvoiceFilter filter, {required int size, SavedInvoice? after, bool saved = false}) async {
-  var q = filter._query.limit(size);
-  if (after != null) q = q.startAfterDocument(after._doc);
-  final snap = await q.get(GetOptions(source: saved ? Source.cache : Source.server));
-  return [for (final d in snap.docs) SavedInvoice(d)];
-}
+Future<List<SavedInvoice>> readInvoicePage(InvoiceFilter filter, {required int size, SavedInvoice? after, bool saved = false}) =>
+    readPage(filter._query, size: size, after: after, saved: saved);
 
 /// Every invoice matching [filter] (for Excel and printing).
-Future<List<SavedInvoice>> readAllInvoices(InvoiceFilter filter) async =>
-    [for (final d in (await filter._query.get()).docs) SavedInvoice(d)];
+Future<List<SavedInvoice>> readAllInvoices(InvoiceFilter filter) => readAll(filter._query);
 
 /// One invoice as it is now, or null when it was deleted. [fromServer]: fail rather than use this
 /// device's own copy.
@@ -58,12 +48,8 @@ Future<SavedInvoice?> readInvoice(String id, {bool fromServer = false}) async {
 }
 
 /// The newest [limit] invoices made by the login [email], kept up to date.
-Stream<List<SavedInvoice>> watchInvoicesOf(String? email, {required int limit}) => companyCol('invoices')
-    .where('userEmail', isEqualTo: email)
-    .orderBy('createdAt', descending: true)
-    .limit(limit)
-    .snapshots()
-    .map((s) => [for (final d in s.docs) SavedInvoice(d)]);
+Stream<List<SavedInvoice>> watchInvoicesOf(String? email, {required int limit}) =>
+    watchAll(companyCol('invoices').where('userEmail', isEqualTo: email).orderBy('createdAt', descending: true).limit(limit));
 
 /// The number on the booker's last invoice; 0 when they have none.
 Future<int> lastInvoiceNumber(String userId) async {

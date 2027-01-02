@@ -1,15 +1,15 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:an_agency/core/ui/app_theme.dart';
 import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/features/areas/data/report_areas.dart';
 import 'package:an_agency/core/export/print_preview.dart';
+import 'package:an_agency/core/account/signed_in.dart';
+import 'package:an_agency/features/dsr/data/saved_reports.dart';
+import 'package:an_agency/features/load_sheets/data/load_sheet_data.dart';
 import 'package:an_agency/features/load_sheets/data/load_sheet_pdf.dart';
-import 'package:an_agency/core/data/fast_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:an_agency/features/users/data/logins.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:an_agency/core/providers/shared_lists.dart';
 
 // If you already have a shared _Tokens class (as used in your other screens),
 // delete this block and just import that file instead — keep the same names.
@@ -32,9 +32,7 @@ class LoadSheetPage extends StatefulWidget {
 }
 
 class _LoadSheetPageState extends State<LoadSheetPage> {
-  final db = FirebaseFirestore.instance;
-
-  _LoadSheet? _todaySheet;
+  LoadSheet? _todaySheet;
   bool _busy = false;
 
   // The day being reported on. Defaults to today; the calendar button picks another day, e.g. tomorrow,
@@ -179,7 +177,7 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
     ),
   );
 
-  Widget _sheetView(_LoadSheet s) {
+  Widget _sheetView(LoadSheet s) {
     final rows = [...s.items]..sort((a, b) => a.productName.compareTo(b.productName));
 
     return Container(
@@ -230,7 +228,7 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
     );
   }
 
-  Widget _summaryCard(_LoadSheet s) {
+  Widget _summaryCard(LoadSheet s) {
     final tiles = [
       _summaryBox("Unique Products", "${s.totals.uniqueProducts}", Icons.category_outlined),
       _summaryBox("Total Qty", "${s.totals.sumQty}", Icons.inventory_2_outlined),
@@ -323,18 +321,12 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
   Future<void> _computeToday() async {
     setState(() => _busy = true);
     try {
-      final sheet = await _computeTodayFromInvoices();
+      final user = signedIn;
+      if (user == null) throw Exception("Not logged in");
+      final sheet = await computeLoadSheet(userId: user.uid, userEmail: user.email, day: _reportDate);
       _todaySheet = sheet;
 
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      var reached = true;
-      if (uid != null) {
-        // Stored on the phone at once; on a slow signal don't wait for the server.
-        reached = await quickWrite(
-          companyCol('load_sheets').doc(_loadSheetDocId(uid)).set(sheet.toFirestore(), SetOptions(merge: false)),
-          what: 'The load sheet for ${_todaySalesDate()}',
-        );
-      }
+      final reached = await saveLoadSheet(sheet);
 
       setState(() {});
       _toast(reached
@@ -350,17 +342,17 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
   Future<void> _loadToday() async {
     setState(() => _busy = true);
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return;
+      final user = signedIn;
+      if (user == null) return;
 
-      final snap = await quickDoc(companyCol('load_sheets').doc(_loadSheetDocId(uid)));
+      final saved = await readSavedLoadSheet(user.uid, _reportDate);
 
-      if (!snap.exists) {
+      if (saved == null) {
         _toast("No load sheet saved for ${_todaySalesDate()} yet. Tap Compute.");
         return;
       }
 
-      _todaySheet = _LoadSheet.fromFirestore(snap.data()!);
+      _todaySheet = saved;
       setState(() {});
       _toast("Loaded saved load sheet");
     } finally {
@@ -387,11 +379,9 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
   }
 
   Future<String> _getUsernameFromSessionsByEmail(String? email) async {
-    if (email == null || email.trim().isEmpty) return "Unknown";
     try {
-      final snap = await quickQuery(companyCol('sessions').where("email", isEqualTo: email.trim()).limit(1));
-      if (snap.docs.isEmpty) return "Unknown";
-      return (snap.docs.first.data()["username"] ?? "").toString().trim();
+      final login = await readLoginByEmail(email, quick: true);
+      return login == null ? "Unknown" : (login["username"] ?? "").toString().trim();
     } catch (_) {
       return "Unknown"; // print without the name rather than not at all
     }
@@ -399,79 +389,9 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
 
   Future<String> _getAreasForTodayByUser(String userId) => bookerDayAreas(userId, _todaySalesDate());
 
-  // -------------------- COMPUTE FROM INVOICES (unchanged logic) --------------------
-
-  Future<_LoadSheet> _computeTodayFromInvoices() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) throw Exception("Not logged in");
-
-    // The load sheet for a day = invoices whose Sales Date is that day (pick tomorrow to load tomorrow's stock).
-    // The server's list, or this phone's copy (which has every invoice booked on it) on a slow signal.
-    final invoices = await bookerInvoicesOn(user.uid, _todaySalesDate());
-
-    final qtyMap = <String, int>{};
-    final bnsMap = <String, double>{};
-    final amountMap = <String, double>{};
-    double totalInvoiceDiscounts = 0.0;
-
-    for (final doc in invoices) {
-      final data = doc.data();
-      final items = (data["items"] as List?) ?? [];
-
-      double ts = (data['total'] ?? 0).toDouble();
-      double ns = (data['grandTotal'] ?? ts).toDouble();
-      totalInvoiceDiscounts += (ts - ns);
-
-      for (final it in items) {
-        if (it is! Map) continue;
-
-        final name = (it["Product Name"] ?? "").toString().trim();
-        if (name.isEmpty) continue;
-
-        final qv = _parseIntish((it["QTY"] ?? "0").toString());
-        final bv = double.tryParse((it["BNS"] ?? it["FOC"] ?? "0").toString().trim()) ?? 0.0; // bonus can be fractional
-        final itemGrossTotal = double.tryParse((it["Gross Total"] ?? "0").toString()) ?? 0.0;
-
-        qtyMap[name] = (qtyMap[name] ?? 0) + qv;
-        bnsMap[name] = (bnsMap[name] ?? 0.0) + bv;
-        amountMap[name] = (amountMap[name] ?? 0.0) + itemGrossTotal;
-      }
-    }
-
-    final rows = qtyMap.keys
-        .map((p) => _LoadRow(
-      productName: p,
-      qty: qtyMap[p]!,
-      bns: bnsMap[p] ?? 0.0,
-      amount: amountMap[p]!,
-    ))
-        .toList()
-      ..sort((a, b) => a.productName.compareTo(b.productName));
-
-    double grossSumAmount = rows.fold(0.0, (a, b) => a + b.amount);
-    double netSumAmount = grossSumAmount - totalInvoiceDiscounts;
-
-    final totals = _LoadTotals(
-      sumQty: rows.fold(0, (a, b) => a + b.qty),
-      sumBns: rows.fold(0.0, (a, b) => a + b.bns),
-      sumAmount: netSumAmount,
-      uniqueProducts: rows.length,
-    );
-
-    return _LoadSheet(
-      dateStr: _todayStr(),
-      generatedAt: Timestamp.now(),
-      userId: user.uid,
-      userEmail: user.email,
-      items: rows,
-      totals: totals,
-      areas: await areasOfInvoices(invoices, user.uid), // from the invoices just read, not read again
-    );
-  }
-
   // -------------------- PDF (unchanged logic) --------------------
 
-  Future<pw.Document> _buildPdf(_LoadSheet s) async {
+  Future<pw.Document> _buildPdf(LoadSheet s) async {
     final pdf = pw.Document();
     // The sheet keeps its areas from when it was computed; older saved sheets may not have them.
     final username = _getUsernameFromSessionsByEmail(s.userEmail); // read alongside the areas
@@ -499,25 +419,10 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
   // -------------------- UTILS (unchanged logic) --------------------
 
   /// The report date as yyyy-MM-dd (saved report ID, title, PDF name).
-  String _todayStr() {
-    final n = _reportDate;
-    return "${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}";
-  }
+  String _todayStr() => reportDay(_reportDate);
 
   /// The report date in the invoices' Sales Date format (dd-MM-yyyy).
-  String _todaySalesDate() {
-    final n = _reportDate;
-    return "${n.day.toString().padLeft(2, '0')}-${n.month.toString().padLeft(2, '0')}-${n.year}";
-  }
-
-  String _loadSheetDocId(String uid) => "${_todayStr()}__$uid";
-
-  int _parseIntish(String s) {
-    final i = int.tryParse(s);
-    if (i != null) return i;
-    final d = double.tryParse(s);
-    return d?.round() ?? 0;
-  }
+  String _todaySalesDate() => salesDayText(_reportDate);
 
   String _fmtMoney(double v) => v.toInt().toString();
 
@@ -536,80 +441,6 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
-    );
-  }
-}
-
-class _LoadSheet {
-  final String dateStr;
-  final Timestamp generatedAt;
-  final String? userId;
-  final String? userEmail;
-  final _LoadTotals totals;
-  final List<_LoadRow> items;
-  final String areas; // printed header, saved so the admin's print shows it too
-
-  _LoadSheet({required this.dateStr, required this.generatedAt, required this.userId, required this.userEmail, required this.items, required this.totals, this.areas = ''});
-
-  Map<String, dynamic> toFirestore() => {
-    "dateStr": dateStr,
-    "generatedAt": generatedAt,
-    "userId": userId,
-    "userEmail": userEmail,
-    "items": items.map((e) => e.toMap()).toList(),
-    "totals": totals.toMap(),
-    if (areas.isNotEmpty && areas != "-") "areas": areas,
-  };
-
-  static _LoadSheet fromFirestore(Map<String, dynamic> m) {
-    return _LoadSheet(
-      dateStr: m["dateStr"],
-      generatedAt: m["generatedAt"],
-      userId: m["userId"],
-      userEmail: m["userEmail"],
-      items: (m["items"] as List).map((e) => _LoadRow.fromMap(Map<String, dynamic>.from(e))).toList(),
-      totals: _LoadTotals.fromMap(Map<String, dynamic>.from(m["totals"])),
-      areas: (m["areas"] ?? "").toString(),
-    );
-  }
-}
-
-class _LoadTotals {
-  final int sumQty;
-  final double sumBns;
-  final double sumAmount;
-  final int uniqueProducts;
-
-  _LoadTotals({required this.sumQty, required this.sumBns, required this.sumAmount, required this.uniqueProducts});
-
-  Map<String, dynamic> toMap() => {"sumQty": sumQty, "sumBns": sumBns, "sumAmount": sumAmount, "uniqueProducts": uniqueProducts};
-
-  static _LoadTotals fromMap(Map<String, dynamic> m) {
-    return _LoadTotals(
-      sumQty: m["sumQty"],
-      sumBns: (m["sumBns"] ?? 0).toDouble(),
-      sumAmount: (m["sumAmount"] ?? 0).toDouble(),
-      uniqueProducts: m["uniqueProducts"],
-    );
-  }
-}
-
-class _LoadRow {
-  final String productName;
-  final int qty;
-  final double bns;
-  final double amount;
-
-  _LoadRow({required this.productName, required this.qty, required this.bns, required this.amount});
-
-  Map<String, dynamic> toMap() => {"productName": productName, "qty": qty, "bns": bns, "amount": amount};
-
-  static _LoadRow fromMap(Map<String, dynamic> m) {
-    return _LoadRow(
-      productName: m["productName"],
-      qty: m["qty"],
-      bns: (m["bns"] ?? 0).toDouble(),
-      amount: (m["amount"] ?? 0).toDouble(),
     );
   }
 }

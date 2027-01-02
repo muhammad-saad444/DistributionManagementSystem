@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:an_agency/core/ui/app_theme.dart';
-import 'package:an_agency/core/account/account.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:an_agency/core/account/signed_in.dart';
+import 'package:an_agency/core/data/saved_doc.dart';
+import 'package:an_agency/features/dsr/data/saved_reports.dart';
+import 'package:an_agency/features/users/data/logins.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:an_agency/features/load_sheets/screens/load_sheet_detail.dart';
 
@@ -28,12 +29,8 @@ class _LoadSheetMenuPageState extends State<LoadSheetMenuPage> {
 
   // The newest first, 50 at a time: a booker can have over a thousand.
   int _limit = 50;
-  Stream<QuerySnapshot>? _list;
-  Stream<QuerySnapshot> get _stream => _list ??= companyCol('load_sheets')
-      .where("userEmail", isEqualTo: loggedEmail)
-      .orderBy("generatedAt", descending: true)
-      .limit(_limit)
-      .snapshots();
+  Stream<List<SavedDoc>>? _list;
+  Stream<List<SavedDoc>> get _stream => _list ??= watchReportsOf(ReportKind.loadSheet, loggedEmail, limit: _limit);
 
   Widget _showOlder() => Center(
         child: TextButton(
@@ -52,17 +49,11 @@ class _LoadSheetMenuPageState extends State<LoadSheetMenuPage> {
   }
 
   Future<void> _loadUserEmail() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = signedIn;
     if (user == null) return;
 
-    final sessionSnap =
-    await companyCol('sessions').doc(user.uid).get();
-
-    if (sessionSnap.exists) {
-      setState(() => loggedEmail = sessionSnap.data()?["email"]);
-    } else {
-      setState(() => loggedEmail = null);
-    }
+    final login = await readLogin(user.uid);
+    if (mounted) setState(() => loggedEmail = login?["email"]);
   }
 
   @override
@@ -78,7 +69,7 @@ class _LoadSheetMenuPageState extends State<LoadSheetMenuPage> {
     return Scaffold(
       backgroundColor: _Tokens.bg,
       appBar: _appBar(),
-      body: StreamBuilder<QuerySnapshot>(
+      body: StreamBuilder<List<SavedDoc>>(
         stream: _stream,
         builder: (context, snap) {
           if (snap.hasError) {
@@ -92,7 +83,7 @@ class _LoadSheetMenuPageState extends State<LoadSheetMenuPage> {
             return Center(child: CircularProgressIndicator(color: _Tokens.navy));
           }
 
-          final docs = snap.data!.docs;
+          final docs = snap.data!;
           if (docs.isEmpty) {
             return _stateMessage(
               icon: Icons.inventory_2_outlined,
@@ -107,7 +98,7 @@ class _LoadSheetMenuPageState extends State<LoadSheetMenuPage> {
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (_, i) {
               if (i == docs.length) return _showOlder();
-              final data = docs[i].data() as Map<String, dynamic>;
+              final data = docs[i].data;
               final dateStr = data["dateStr"] ?? "---";
               final totals = data["totals"] ?? {};
 
