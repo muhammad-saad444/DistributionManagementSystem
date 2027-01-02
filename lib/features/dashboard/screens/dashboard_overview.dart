@@ -15,26 +15,24 @@ import 'package:an_agency/features/purchasing/screens/purchases_screen.dart' sho
 import 'package:an_agency/features/dashboard/data/dashboard_data.dart';
 
 class _T {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const navyMid = AppColors.navyMid;
-  static const amber = AppColors.amber;
-  static const amberBg = AppColors.amberBg;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const text = AppColors.text;
-  static const muted = AppColors.muted;
-  static const green = AppColors.green;
-  static const greenBg = AppColors.greenBg;
-  static const red = AppColors.red;
-  static const redBg = AppColors.redBg;
-  static const blue = AppColors.blue;
-  static const blueBg = AppColors.blueBg;
+  static Color get navy => AppColors.navy;
+  static Color get amber => AppColors.amber;
+  static Color get amberBg => AppColors.amberBg;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get text => AppColors.text;
+  static Color get muted => AppColors.muted;
+  static Color get green => AppColors.green;
+  static Color get greenBg => AppColors.greenBg;
+  static Color get red => AppColors.red;
+  static Color get redBg => AppColors.redBg;
+  static Color get blue => AppColors.blue;
+  static Color get blueBg => AppColors.blueBg;
 
-  static TextStyle display(double size, {Color color = text, FontWeight w = FontWeight.w700}) =>
-      GoogleFonts.inter(fontSize: size, fontWeight: w, color: color, height: 1.15);
-  static TextStyle body(double size, {Color color = text, FontWeight w = FontWeight.w400}) =>
-      GoogleFonts.inter(fontSize: size, fontWeight: w, color: color);
+  static TextStyle display(double size, {Color? color, FontWeight w = FontWeight.w700}) =>
+      GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? text, height: 1.15);
+  static TextStyle body(double size, {Color? color, FontWeight w = FontWeight.w400}) =>
+      GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? text);
   static TextStyle caps(Color color) =>
       GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.9);
 }
@@ -182,7 +180,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
         height: 230,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [_T.navyDark, _T.navy, _T.navyMid],
+            colors: [Brand.navyDark, Brand.navy, Brand.navyMid],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -217,8 +215,8 @@ class _DashboardOverviewState extends State<DashboardOverview> {
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             _loading
-                ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: _T.amber))
-                : Container(width: 8, height: 8, decoration: BoxDecoration(color: _error == null ? const Color(0xFF4ADE80) : _T.red, shape: BoxShape.circle)),
+                ? SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: _T.amber))
+                : Container(width: 8, height: 8, decoration: BoxDecoration(color: _error == null ? const Color(0xFF4ADE80) : AppColors.redFill, shape: BoxShape.circle)),
             const SizedBox(width: 8),
             Text(
               _loading
@@ -360,7 +358,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
   // The cards themselves are shared with the accounts pages (lib/core/ui/kpi_card.dart).
   Widget _grid(List<Widget> items, int cols) => kpiGrid(items, cols);
 
-  BoxDecoration _card({Color color = Colors.white}) => kpiCardDecoration(color: color);
+  BoxDecoration _card({Color? color}) => kpiCardDecoration(color: color);
 
   Widget _kpi({
     required String label,
@@ -400,13 +398,13 @@ class _DashboardOverviewState extends State<DashboardOverview> {
     final owed = Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [_T.navyDark, _T.navy], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        gradient: const LinearGradient(colors: [Brand.navyDark, Brand.navy], begin: Alignment.topLeft, end: Alignment.bottomRight),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(color: _T.navy.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 8))],
+        boxShadow: [BoxShadow(color: Brand.navy.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 8))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.account_balance_wallet_outlined, size: 16, color: _T.amber),
+          Icon(Icons.account_balance_wallet_outlined, size: 16, color: _T.amber),
           const SizedBox(width: 8),
           Expanded(child: Text('MARKET OUTSTANDING', style: _T.caps(Colors.white70))),
           if (Account.has('khata') && Account.has('accounts'))
@@ -550,7 +548,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
                   gridData: FlGridData(
                     drawVerticalLine: false,
                     horizontalInterval: maxY * 1.15 / 4,
-                    getDrawingHorizontalLine: (_) => const FlLine(color: _T.border, strokeWidth: 1),
+                    getDrawingHorizontalLine: (_) => FlLine(color: _T.border, strokeWidth: 1),
                   ),
                   borderData: FlBorderData(show: false),
                   titlesData: FlTitlesData(
@@ -584,7 +582,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
                   ),
                   lineTouchData: LineTouchData(
                     touchTooltipData: LineTouchTooltipData(
-                      getTooltipColor: (_) => _T.navyDark,
+                      getTooltipColor: (_) => AppColors.navyDarkFill,
                       getTooltipItems: (spots) => [
                         for (final p in spots)
                           LineTooltipItem(
@@ -640,7 +638,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
             Expanded(flex: 3, child: Text('RECOVERED', style: _T.caps(_T.muted), textAlign: TextAlign.right)),
             Expanded(flex: 3, child: Text('OWED', style: _T.caps(_T.muted), textAlign: TextAlign.right)),
           ]),
-          const Divider(height: 14, color: _T.border),
+          Divider(height: 14, color: _T.border),
           for (final b in rows)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -694,7 +692,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Row(children: [
-              const Icon(Icons.check_circle, color: _T.green, size: 18),
+              Icon(Icons.check_circle, color: _T.green, size: 18),
               const SizedBox(width: 8),
               Text('No shop owes money.', style: _T.body(12.5, color: _T.muted)),
             ]),
@@ -715,7 +713,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
                     value: maxBal <= 0 ? 0 : d.balance / maxBal,
                     minHeight: 5,
                     backgroundColor: _T.bg,
-                    valueColor: const AlwaysStoppedAnimation(_T.red),
+                    valueColor: AlwaysStoppedAnimation(_T.red),
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -734,7 +732,7 @@ class _DashboardOverviewState extends State<DashboardOverview> {
   }
 
   Widget _shareCard(String title, String sub, IconData icon, List<MapEntry<String, double>> rows, double total, String empty) {
-    const colors = [_T.navy, _T.amber, _T.blue, _T.green, Color(0xFF7A8CA3), Color(0xFF94A3B8)];
+    final colors = [_T.navy, _T.amber, _T.blue, _T.green, Color(0xFF7A8CA3), Color(0xFF94A3B8)];
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       decoration: _card(),

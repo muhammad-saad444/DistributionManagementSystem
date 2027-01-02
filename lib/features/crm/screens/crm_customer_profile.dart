@@ -84,7 +84,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
             ),
             actions: [
               if (_reloading)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.all(16),
                   child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.text)),
                 ),
@@ -122,7 +122,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
             child: primary
                 ? FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: CrmTokens.navy,
+                      backgroundColor: AppColors.navyFill,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -133,7 +133,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
                 : OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: CrmTokens.navy,
-                      side: const BorderSide(color: CrmTokens.border),
+                      side: BorderSide(color: CrmTokens.border),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -145,7 +145,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
         );
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, -3))],
       ),
       child: SafeArea(
@@ -204,7 +204,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
             ),
             const SizedBox(height: 10),
             Wrap(spacing: 6, runSpacing: 6, children: _statusPills(c)),
-            const Divider(height: 24, color: CrmTokens.border),
+            Divider(height: 24, color: CrmTokens.border),
             _detail(Icons.phone_outlined, 'Contact', c.contact, copy: true),
             _detail(Icons.location_on_outlined, 'Address', c.address),
             _detail(Icons.badge_outlined, 'CNIC', c.cnic, copy: true),
@@ -247,7 +247,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
           onPressed: _openKhata,
-          icon: const Icon(Icons.menu_book_outlined, size: 18, color: CrmTokens.navy),
+          icon: Icon(Icons.menu_book_outlined, size: 18, color: CrmTokens.navy),
           label: Text('Open khata ledger', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
         ),
       ),
@@ -280,14 +280,14 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
   }
 
   List<Widget> _statusPills(CrmCustomer c) => [
-        if (c.isOwing) const CrmPill('Owes money', color: CrmTokens.red, background: CrmTokens.redBg),
+        if (c.isOwing) CrmPill('Owes money', color: CrmTokens.red, background: CrmTokens.redBg),
         if (c.isInactive)
-          const CrmPill('Inactive', color: CrmTokens.red, background: CrmTokens.redBg, icon: Icons.trending_down)
+          CrmPill('Inactive', color: CrmTokens.red, background: CrmTokens.redBg, icon: Icons.trending_down)
         else
-          const CrmPill('Active', color: CrmTokens.green, background: CrmTokens.greenBg),
-        if (c.needsVisit) const CrmPill('Needs visit', color: CrmTokens.navy, background: CrmTokens.amberBg),
+          CrmPill('Active', color: CrmTokens.green, background: CrmTokens.greenBg),
+        if (c.needsVisit) CrmPill('Needs visit', color: CrmTokens.navy, background: CrmTokens.amberBg),
         if (c.openFollowUps.any((f) => f.isOverdue))
-          const CrmPill('Overdue follow-up', color: CrmTokens.red, background: CrmTokens.redBg),
+          CrmPill('Overdue follow-up', color: CrmTokens.red, background: CrmTokens.redBg),
       ];
 
   Widget _editButton(VoidCallback onTap) => TextButton(
@@ -307,7 +307,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(children: [
-              const Icon(Icons.percent, size: 18, color: CrmTokens.muted),
+              Icon(Icons.percent, size: 18, color: CrmTokens.muted),
               const SizedBox(width: 10),
               SizedBox(width: 104, child: Text('Sales tax', style: CrmTokens.body(size: 12, color: CrmTokens.muted))),
               Expanded(child: Text(text, style: CrmTokens.body(size: 13, w: FontWeight.w500))),
@@ -335,7 +335,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(children: [
-        const Icon(Icons.credit_score_outlined, size: 18, color: CrmTokens.muted),
+        Icon(Icons.credit_score_outlined, size: 18, color: CrmTokens.muted),
         const SizedBox(width: 10),
         SizedBox(width: 104, child: Text('Credit', style: CrmTokens.body(size: 12, color: CrmTokens.muted))),
         Expanded(child: Text(text, style: CrmTokens.body(size: 13, w: FontWeight.w500))),
@@ -408,7 +408,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(children: [
-        const Icon(Icons.sell_outlined, size: 18, color: CrmTokens.muted),
+        Icon(Icons.sell_outlined, size: 18, color: CrmTokens.muted),
         const SizedBox(width: 10),
         SizedBox(width: 104, child: Text('Pays', style: CrmTokens.body(size: 12, color: CrmTokens.muted))),
         Expanded(
@@ -455,7 +455,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
                 Clipboard.setData(ClipboardData(text: value));
                 crmSnack(context, '$label copied');
               },
-              child: const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.copy, size: 16, color: CrmTokens.muted)),
+              child: Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.copy, size: 16, color: CrmTokens.muted)),
             ),
         ],
       ),
@@ -582,7 +582,7 @@ class _CrmCustomerScreenState extends State<CrmCustomerScreen> {
             IconButton(
               visualDensity: VisualDensity.compact,
               tooltip: 'Delete visit',
-              icon: const Icon(Icons.delete_outline, size: 18, color: CrmTokens.muted),
+              icon: Icon(Icons.delete_outline, size: 18, color: CrmTokens.muted),
               onPressed: a.onDelete,
             ),
         ],
@@ -705,7 +705,7 @@ Widget followUpTile(
       children: [
         Checkbox(
           value: f.done,
-          activeColor: CrmTokens.green,
+          activeColor: AppColors.greenFill,
           onChanged: readOnly ? null : (v) => onChanged(f, v ?? false),
         ),
         Expanded(
@@ -732,7 +732,7 @@ Widget followUpTile(
           IconButton(
             visualDensity: VisualDensity.compact,
             tooltip: 'Delete follow-up',
-            icon: const Icon(Icons.delete_outline, size: 18, color: CrmTokens.muted),
+            icon: Icon(Icons.delete_outline, size: 18, color: CrmTokens.muted),
             onPressed: () => onDelete(f),
           ),
       ],

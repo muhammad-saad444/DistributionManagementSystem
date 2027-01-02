@@ -35,10 +35,8 @@ import 'package:an_agency/features/ask_ai/screens/ask_live.dart';
 
 // Design tokens
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
 }
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -169,7 +167,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ? null
               : Drawer(
                   width: 280,
-                  backgroundColor: _Tokens.navy,
+                  backgroundColor: AppColors.navyFill,
                   child: _buildSidebarContent(isCollapsed: false, isDrawer: true),
                 ),
           // On a wide screen the sidebar carries the brand and each page has its own title bar.
@@ -211,7 +209,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF0F1C30), _Tokens.navyDark],
+          colors: [Color(0xFF0F1C30), Brand.navyDark],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -228,7 +226,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Container(
                   width: 38,
                   height: 38,
-                  decoration: BoxDecoration(color: _Tokens.amber, borderRadius: BorderRadius.circular(11)),
+                  decoration: BoxDecoration(color: AppColors.amberFill, borderRadius: BorderRadius.circular(11)),
                   child: const Icon(Icons.local_shipping_rounded, color: Colors.white, size: 21),
                 ),
                 const SizedBox(width: 12),
@@ -325,7 +323,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 height: 18,
                 margin: const EdgeInsets.only(right: 11),
                 decoration: BoxDecoration(
-                  color: active ? _Tokens.amber : Colors.transparent,
+                  color: active ? AppColors.amberFill : Colors.transparent,
                   borderRadius: const BorderRadius.horizontal(right: Radius.circular(3)),
                 ),
               ),

@@ -14,14 +14,13 @@ import 'package:pdf/widgets.dart' as pw;
 // class per file.
 // ---------------------------------------------------------------------------
 class _Tokens {
-  static const navyDark = AppColors.navy;
-  static const navySlate = AppColors.navyMid;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const textPrimary = AppColors.text;
-  static const textSecondary = AppColors.muted;
-  static const border = AppColors.border;
-  static const error = AppColors.red;
+  static Color get navySlate => AppColors.navyMid;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get textPrimary => AppColors.text;
+  static Color get textSecondary => AppColors.muted;
+  static Color get border => AppColors.border;
+  static Color get error => AppColors.red;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w600}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textPrimary, height: 1.2);
@@ -153,7 +152,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(18),
-            color: _Tokens.navyDark,
+            color: Brand.navy,
             child: Column(
               children: [
                 _summaryRow("Original Total", "Rs. ${widget.invoiceData['total']}", Colors.white70),
@@ -171,7 +170,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _Tokens.border),
                   boxShadow: [
@@ -212,7 +211,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
         decoration: BoxDecoration(
           color: isHeader ? _Tokens.bg : Colors.transparent,
           borderRadius: isHeader ? BorderRadius.circular(8) : null,
-          border: isHeader ? null : const Border(bottom: BorderSide(color: _Tokens.border, width: 1)),
+          border: isHeader ? null : Border(bottom: BorderSide(color: _Tokens.border, width: 1)),
         ),
         child: Row(
           children: List.generate(cells.length, (i) => Expanded(flex: flexes[i], child: cells[i])),

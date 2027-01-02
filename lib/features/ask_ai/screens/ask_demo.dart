@@ -13,7 +13,7 @@ void main() {
   runApp(MaterialApp(
     title: 'Ask depotOS AI (demo)',
     debugShowCheckedModeBanner: false,
-    theme: AppTheme.light(),
+    theme: AppTheme.current(),
     home: AskScreen(
       business: () => business,
       understand: (q) async => namesOne(q, business) ? null : understandWords(q),

@@ -233,7 +233,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                                 ]),
                               ),
                               const SizedBox(height: 6),
-                              const Text(
+                              Text(
                                 'A product can have its own rate (e.g. exempt): set it on the product, under Sales tax.',
                                 style: TextStyle(fontSize: 12, color: AppColors.muted),
                               ),
@@ -251,7 +251,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
           : SafeArea(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppColors.border))),
+                decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
                 child: Center(
                   heightFactor: 1,
                   child: ConstrainedBox(
@@ -285,10 +285,10 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
               child: Icon(icon, size: 16, color: AppColors.navy),
             ),
             const SizedBox(width: 10),
-            Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+            Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
           ]),
           const SizedBox(height: 4),
-          Text(note, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text(note, style: TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 14),
           ...children,
         ]),

@@ -221,7 +221,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           constraints: const BoxConstraints(minWidth: 150),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(_monthName.format(_month),
-                textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
             Text(_isCurrentMonth ? 'this month' : 'past month', style: _small(size: 11)),
           ]),
         ),
@@ -475,7 +475,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           child: Icon(icon, size: 15, color: AppColors.navy),
         ),
         const SizedBox(width: 10),
-        Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+        Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
         const SizedBox(width: 8),
         Expanded(child: Text(note, style: _small(size: 11.5), overflow: TextOverflow.ellipsis)),
       ]);
@@ -485,7 +485,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 40, color: AppColors.muted),
           const SizedBox(height: 12),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.text)),
+          Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 4),
           Text(text, textAlign: TextAlign.center, style: _small()),
           if (action != null) ...[const SizedBox(height: 12), action],
@@ -493,9 +493,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       );
 }
 
-TextStyle _caps() => const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: AppColors.muted);
-TextStyle _small({Color color = AppColors.muted, FontWeight w = FontWeight.w400, double size = 12.5}) =>
-    TextStyle(fontSize: size, fontWeight: w, color: color);
+TextStyle _caps() => TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: AppColors.muted);
+TextStyle _small({Color? color, FontWeight w = FontWeight.w400, double size = 12.5}) =>
+    TextStyle(fontSize: size, fontWeight: w, color: color ?? AppColors.muted);
 
 // =============================================================================
 // Add / edit
@@ -593,7 +593,7 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.redFill),
             onPressed: () => Navigator.pop(c, true),
             child: const Text('Delete'),
           ),
@@ -627,7 +627,7 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
               key: _form,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(_editing ? 'Edit expense' : 'Add expense',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.text)),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.text)),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _amount,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:an_agency/core/ui/crm_ui.dart';
 import 'package:an_agency/features/hr/data/hr_data.dart';
 import 'package:an_agency/features/hr/screens/hr_ui.dart';
+import 'package:an_agency/core/ui/app_theme.dart';
 
 class AttendanceTab extends StatefulWidget {
   const AttendanceTab({super.key});
@@ -83,7 +84,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
   Widget build(BuildContext context) {
     if (_staff == null) return hrLoading(_error, _load, what: 'attendance');
     return Column(children: [
-      if (_busy) const LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
+      if (_busy) LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
         child: SizedBox(
@@ -127,7 +128,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
             ),
             const SizedBox(width: 10),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
               onPressed: _busy || staff.isEmpty ? null : _allPresent,
               icon: const Icon(Icons.done_all, color: Colors.white, size: 18),
               label: Text('Mark rest present', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
@@ -165,7 +166,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
             Expanded(
               child: Text('${e.name}  ·  ${e.designation}', style: CrmTokens.body(w: FontWeight.w600)),
             ),
-            if (a?.markedBy == 'self') const CrmPill('Self', icon: Icons.phone_android, color: CrmTokens.blue, background: CrmTokens.blueBg),
+            if (a?.markedBy == 'self') CrmPill('Self', icon: Icons.phone_android, color: CrmTokens.blue, background: CrmTokens.blueBg),
           ]),
           if (times.isNotEmpty)
             Padding(
@@ -178,7 +179,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
               ChoiceChip(
                 label: Text(attendanceLabel(s)),
                 labelStyle: CrmTokens.body(
-                    size: 12, color: a?.status == s ? Colors.white : attendanceColor(s), w: FontWeight.w600),
+                    size: 12, color: a?.status == s ? (AppColors.dark ? AppColors.bg : Colors.white) : attendanceColor(s), w: FontWeight.w600),
                 selected: a?.status == s,
                 selectedColor: attendanceColor(s),
                 backgroundColor: attendanceBg(s),
@@ -298,7 +299,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
           child: Container(
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: !employed ? Colors.transparent : (a == null ? (off ? CrmTokens.bg : Colors.white) : attendanceBg(a.status)),
+              color: !employed ? Colors.transparent : (a == null ? (off ? CrmTokens.bg : AppColors.surface) : attendanceBg(a.status)),
               borderRadius: BorderRadius.circular(4),
               border: Border.all(color: employed ? CrmTokens.border : Colors.transparent),
             ),
@@ -452,7 +453,7 @@ class _LeaveTabState extends State<LeaveTab> {
     return Scaffold(
       backgroundColor: CrmTokens.bg,
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: CrmTokens.amber,
+        backgroundColor: AppColors.amberFill,
         foregroundColor: CrmTokens.navyDark,
         onPressed: _addForSomeone,
         icon: const Icon(Icons.event_busy),
@@ -464,7 +465,7 @@ class _LeaveTabState extends State<LeaveTab> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
           children: [
-            if (_busy) const LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
+            if (_busy) LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
             CrmSectionTitle('Waiting for approval',
                 trailing: Text('${pending.length}', style: CrmTokens.body(color: CrmTokens.muted))),
             if (pending.isEmpty) Text('Nothing waiting.', style: CrmTokens.body(color: CrmTokens.muted)),
@@ -509,7 +510,7 @@ class _LeaveTabState extends State<LeaveTab> {
                 ),
                 const SizedBox(width: 6),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.green, elevation: 0),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.greenFill, elevation: 0),
                   onPressed: _busy ? null : () => _decide(r, true),
                   child: Text('Approve', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
                 ),
@@ -640,7 +641,7 @@ class _LeaveApplyDialogState extends State<LeaveApplyDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: Text('Cancel', style: CrmTokens.body())),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
           onPressed: _saving ? null : _save,
           child: Text(widget.self != null ? 'Send request' : 'Save (approved)',
               style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),

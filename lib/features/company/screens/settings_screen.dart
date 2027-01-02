@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:an_agency/core/ui/app_theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:an_agency/core/ui/appearance_picker.dart';
 import 'package:an_agency/features/auth/screens/auth_screen.dart'; // <-- Replace with your actual login/auth screen import
 import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/features/users/screens/users_screen.dart';
@@ -9,25 +11,23 @@ import 'package:an_agency/features/company/screens/company_profile_screen.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
-  static const error = AppColors.red;
+  static Color get navy => AppColors.navy;
+  static Color get navyDark => AppColors.navyDark;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
+  static Color get error => AppColors.red;
 }
 
-class AdminSettingsScreen extends StatefulWidget {
+class AdminSettingsScreen extends ConsumerStatefulWidget {
   const AdminSettingsScreen({super.key});
 
   @override
-  State<AdminSettingsScreen> createState() => _AdminSettingsScreenState();
+  ConsumerState<AdminSettingsScreen> createState() => _AdminSettingsScreenState();
 }
 
-class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
-  bool _isDarkMode = false;
+class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   Map<String, dynamic>? _adminData;
   bool _loading = true;
@@ -75,7 +75,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Logout failed: $e', style: GoogleFonts.inter()),
-          backgroundColor: _Tokens.error,
+          backgroundColor: AppColors.redFill,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
@@ -85,10 +85,10 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final surface = _isDarkMode ? const Color(0xFF1C2333) : Colors.white;
-    final scaffoldBg = _isDarkMode ? const Color(0xFF10151F) : _Tokens.bg;
-    final primaryText = _isDarkMode ? Colors.white : _Tokens.textDark;
-    final secondaryText = _isDarkMode ? Colors.grey[400] : _Tokens.muted;
+    final surface = AppColors.surface;
+    final scaffoldBg = _Tokens.bg;
+    final primaryText = _Tokens.textDark;
+    final secondaryText = _Tokens.muted;
 
     return Scaffold(
       backgroundColor: scaffoldBg,
@@ -124,10 +124,8 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _isDarkMode ? Colors.white.withOpacity(0.06) : _Tokens.border),
-        boxShadow: _isDarkMode
-            ? []
-            : [
+        border: Border.all(color: _Tokens.border),
+        boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.04),
             blurRadius: 10,
@@ -150,7 +148,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         children: [
           CircleAvatar(
             radius: 32,
-            backgroundColor: _Tokens.amber,
+            backgroundColor: AppColors.amberFill,
             child: Icon(Icons.admin_panel_settings, color: _Tokens.navyDark, size: 32),
           ),
           const SizedBox(width: 16),
@@ -185,16 +183,15 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             'General Settings',
             style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: primaryText),
           ),
-          Divider(height: 24, color: _isDarkMode ? Colors.white.withOpacity(0.08) : _Tokens.border),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _isDarkMode,
-            title: Text('Dark Mode', style: GoogleFonts.inter(color: primaryText, fontSize: 14.5)),
-            secondary: Icon(Icons.dark_mode_outlined, color: _Tokens.navy),
-            onChanged: (value) {
-              setState(() => _isDarkMode = value);
-            },
-          ),
+          Divider(height: 24, color: _Tokens.border),
+          Row(children: [
+            Icon(AppColors.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, color: _Tokens.navy),
+            const SizedBox(width: 16),
+            Text('Appearance', style: GoogleFonts.inter(color: primaryText, fontSize: 14.5)),
+          ]),
+          const SizedBox(height: 10),
+          const AppearancePicker(),
+          const SizedBox(height: 8),
           if (Account.isAdmin && Account.can('team'))
             _settingsRow(
               icon: Icons.manage_accounts_outlined,
@@ -245,7 +242,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg, style: GoogleFonts.inter()),
-        backgroundColor: _Tokens.navy,
+        backgroundColor: AppColors.navyFill,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
@@ -262,7 +259,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             'Account',
             style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: primaryText),
           ),
-          Divider(height: 24, color: _isDarkMode ? Colors.white.withOpacity(0.08) : _Tokens.border),
+          Divider(height: 24, color: _Tokens.border),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.logout, color: _Tokens.error),

@@ -4,12 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
+  static Color get navy => AppColors.navy;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
 }
 
 class LoadSheetDetailPage extends StatelessWidget {
@@ -61,7 +61,7 @@ class LoadSheetDetailPage extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surface,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: _Tokens.border),
                         boxShadow: [
@@ -157,7 +157,7 @@ class LoadSheetDetailPage extends StatelessWidget {
                       child: Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: _Tokens.border),
                           boxShadow: [
@@ -240,7 +240,7 @@ class LoadSheetDetailPage extends StatelessWidget {
     final card = Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: highlight ? _Tokens.amber.withOpacity(0.14) : Colors.white,
+        color: highlight ? _Tokens.amber.withOpacity(0.14) : AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: highlight ? _Tokens.amber.withOpacity(0.4) : _Tokens.border,

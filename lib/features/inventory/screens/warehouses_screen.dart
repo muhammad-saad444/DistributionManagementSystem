@@ -87,7 +87,7 @@ class _WarehousesScreenState extends State<WarehousesScreen> {
       body = Center(
         child: _error != null
             ? OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy)))
-            : const CircularProgressIndicator(color: CrmTokens.navy),
+            : CircularProgressIndicator(color: CrmTokens.navy),
       );
     } else {
       final active = warehouses.where((w) => w.active).toList();
@@ -117,7 +117,7 @@ class _WarehousesScreenState extends State<WarehousesScreen> {
                   child: CrmCard(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                     child: Row(children: [
-                      const Icon(Icons.person_outline, color: CrmTokens.navy),
+                      Icon(Icons.person_outline, color: CrmTokens.navy),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -152,10 +152,10 @@ class _WarehousesScreenState extends State<WarehousesScreen> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text('Warehouses', style: CrmTokens.display(size: 18, color: AppColors.text, w: FontWeight.w600)),
-        actions: [IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh, color: AppColors.text))],
+        actions: [IconButton(tooltip: 'Refresh', onPressed: _load, icon: Icon(Icons.refresh, color: AppColors.text))],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: CrmTokens.amber,
+        backgroundColor: AppColors.amberFill,
         foregroundColor: CrmTokens.navyDark,
         onPressed: () => _edit(),
         icon: const Icon(Icons.add_business_outlined),
@@ -182,7 +182,7 @@ class _WarehousesScreenState extends State<WarehousesScreen> {
             Row(children: [
               Flexible(child: Text(w.name, style: CrmTokens.body(size: 14.5, w: FontWeight.w700), overflow: TextOverflow.ellipsis)),
               if (w.id == mainWarehouseId) ...[const SizedBox(width: 8), const CrmPill('Main')],
-              if (!w.active) ...[const SizedBox(width: 8), const CrmPill('Inactive', color: CrmTokens.muted)],
+              if (!w.active) ...[const SizedBox(width: 8), CrmPill('Inactive', color: CrmTokens.muted)],
             ]),
             const SizedBox(height: 3),
             Text(
@@ -200,7 +200,7 @@ class _WarehousesScreenState extends State<WarehousesScreen> {
           Text(crmRs(h.value), style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
         ]),
         const SizedBox(width: 4),
-        const Icon(Icons.edit_outlined, size: 18, color: CrmTokens.muted),
+        Icon(Icons.edit_outlined, size: 18, color: CrmTokens.muted),
       ]),
     );
   }
@@ -296,7 +296,7 @@ class _WarehouseDialogState extends State<_WarehouseDialog> {
       actions: [
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: Text('Cancel', style: CrmTokens.body())),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
           onPressed: _saving ? null : _save,
           child: Text(_saving ? 'Saving…' : 'Save', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
         ),

@@ -224,14 +224,14 @@ class _ReturnsScreenState extends State<ReturnsScreen> {
         const SizedBox(height: 12),
         for (final p in products) ...[
           Row(children: [
-            Expanded(child: Text(p, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text))),
+            Expanded(child: Text(p, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text))),
             _pill('${_money.format(good[p] ?? 0)} good', AppColors.green, AppColors.greenBg),
             const SizedBox(width: 6),
             if ((bad[p] ?? 0) > 0) ...[_pill('${_money.format(bad[p])} off', AppColors.red, AppColors.redBg), const SizedBox(width: 6)],
             SizedBox(
               width: 86,
               child: Text('Rs ${_money.format(value[p]!.round())}',
-                  textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
+                  textAlign: TextAlign.right, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
             ),
           ]),
           const Divider(height: 18),
@@ -253,7 +253,7 @@ class _ReturnsScreenState extends State<ReturnsScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${list[i].customer} · Invoice #${list[i].invoiceNumber}',
-                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.text)),
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.text)),
                     const SizedBox(height: 4),
                     Wrap(spacing: 6, runSpacing: 4, children: [
                       for (final l in list[i].lines)
@@ -270,12 +270,12 @@ class _ReturnsScreenState extends State<ReturnsScreen> {
                         if (list[i].byName.isNotEmpty) 'by ${list[i].byName}',
                         if (list[i].note.isNotEmpty) list[i].note,
                       ].join(' · '),
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.muted),
                     ),
                   ]),
                 ),
                 Text('Rs ${_money.format(list[i].refund.round())}',
-                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.text)),
               ]),
             ),
           ],
@@ -298,9 +298,9 @@ class _ReturnsScreenState extends State<ReturnsScreen> {
           child: Icon(icon, size: 15, color: AppColors.navy),
         ),
         const SizedBox(width: 10),
-        Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+        Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
         const SizedBox(width: 8),
-        Expanded(child: Text(note, style: const TextStyle(fontSize: 11.5, color: AppColors.muted), overflow: TextOverflow.ellipsis)),
+        Expanded(child: Text(note, style: TextStyle(fontSize: 11.5, color: AppColors.muted), overflow: TextOverflow.ellipsis)),
       ]);
 
   Widget _empty(IconData icon, String title, String text) => Padding(
@@ -308,9 +308,9 @@ class _ReturnsScreenState extends State<ReturnsScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 38, color: AppColors.muted),
           const SizedBox(height: 10),
-          Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+          Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 4),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
         ]),
       );
 }

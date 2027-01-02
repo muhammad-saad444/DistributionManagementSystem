@@ -17,15 +17,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // class per file.
 // ---------------------------------------------------------------------------
 class _Tokens {
-  static const navyDark = AppColors.navy;
-  static const navySlate = AppColors.navyMid;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const textPrimary = AppColors.text;
-  static const textSecondary = AppColors.muted;
-  static const border = AppColors.border;
-  static const error = AppColors.red;
-  static const navySlateBg = AppColors.blueBg;
+  static Color get navyDark => AppColors.navy;
+  static Color get navySlate => AppColors.navyMid;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get textPrimary => AppColors.text;
+  static Color get textSecondary => AppColors.muted;
+  static Color get border => AppColors.border;
+  static Color get error => AppColors.red;
+  static Color get navySlateBg => AppColors.blueBg;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w600}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textPrimary, height: 1.2);
@@ -185,7 +185,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: _Tokens.navyDark,
+        backgroundColor: AppColors.navyFill,
         content: Text('Product deleted', style: _Tokens.body(color: Colors.white)),
       ),
     );
@@ -246,7 +246,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _Tokens.border),
                   boxShadow: [
@@ -277,9 +277,9 @@ class _ProductListScreenState extends State<ProductListScreen> {
                               if (_scheme(data) != null)
                                 CrmPill('Scheme ${_scheme(data)!.label}', color: CrmTokens.green, background: CrmTokens.greenBg),
                               if (data['active'] == false)
-                                const CrmPill('Inactive', color: CrmTokens.muted, background: CrmTokens.bg),
+                                CrmPill('Inactive', color: CrmTokens.muted, background: CrmTokens.bg),
                               if (_isLow(data))
-                                const CrmPill('Low stock', color: CrmTokens.red, background: CrmTokens.redBg),
+                                CrmPill('Low stock', color: CrmTokens.red, background: CrmTokens.redBg),
                             ]),
                           ),
                       ],
@@ -330,7 +330,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                                     _deleteProduct(context, doc.id);
                                   },
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: _Tokens.error,
+                                    backgroundColor: AppColors.redFill,
                                     elevation: 0,
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                   ),
@@ -352,8 +352,8 @@ class _ProductListScreenState extends State<ProductListScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: _Tokens.amber,
-        child: const Icon(Icons.add, color: _Tokens.navyDark),
+        backgroundColor: AppColors.amberFill,
+        child: Icon(Icons.add, color: _Tokens.navyDark),
         onPressed: () {
           Navigator.push(
             context,

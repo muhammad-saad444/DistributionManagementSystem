@@ -267,7 +267,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           if (!isEdit)
             IconButton(
               tooltip: 'View products',
-              icon: const Icon(Icons.list_alt_outlined, color: AppColors.text),
+              icon: Icon(Icons.list_alt_outlined, color: AppColors.text),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProductListScreen())),
             ),
         ],
@@ -414,15 +414,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     height: 48,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: CrmTokens.amber,
+                        backgroundColor: AppColors.amberFill,
                         elevation: 0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: _saving ? null : _save,
                       icon: _saving
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
-                          : const Icon(Icons.check, color: CrmTokens.navyDark),
+                          : Icon(Icons.check, color: CrmTokens.navyDark),
                       label: Text(isEdit ? 'Save changes' : 'Add product',
                           style: CrmTokens.body(size: 14, color: CrmTokens.navyDark, w: FontWeight.w700)),
                     ),
@@ -489,7 +489,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         ];
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.local_offer_outlined, size: 18, color: CrmTokens.navy),
+            Icon(Icons.local_offer_outlined, size: 18, color: CrmTokens.navy),
             const SizedBox(width: 8),
             Expanded(child: Text('Free goods scheme', style: CrmTokens.body(w: FontWeight.w600))),
             TextButton(
@@ -598,7 +598,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(color: CrmTokens.blueBg, borderRadius: BorderRadius.circular(8)),
       child: Row(children: [
-        const Icon(Icons.info_outline, size: 18, color: CrmTokens.navy),
+        Icon(Icons.info_outline, size: 18, color: CrmTokens.navy),
         const SizedBox(width: 8),
         Expanded(child: Text(text, style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600))),
       ]),

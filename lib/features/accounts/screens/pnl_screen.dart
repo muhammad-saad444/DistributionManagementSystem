@@ -299,7 +299,7 @@ class _PnlScreenState extends State<PnlScreen> {
           border: Border.all(color: AppColors.amber.withValues(alpha: 0.4)),
         ),
         child: Row(children: [
-          const Icon(Icons.info_outline, size: 18, color: AppColors.amberDark),
+          Icon(Icons.info_outline, size: 18, color: AppColors.amberDark),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -320,7 +320,7 @@ class _PnlScreenState extends State<PnlScreen> {
     Widget line(String label, double amount,
         {bool bold = false, bool indent = false, bool negative = false, Color? color, String? note, bool topRule = false}) {
       return Container(
-        decoration: topRule ? const BoxDecoration(border: Border(top: BorderSide(color: AppColors.text, width: 0.8))) : null,
+        decoration: topRule ? BoxDecoration(border: Border(top: BorderSide(color: AppColors.text, width: 0.8))) : null,
         padding: EdgeInsets.fromLTRB(indent ? 20 : 0, 8, 0, 8),
         child: Row(children: [
           Expanded(
@@ -363,7 +363,7 @@ class _PnlScreenState extends State<PnlScreen> {
           line('Total expenses', p.expenses.total, topRule: true, negative: true),
           const SizedBox(height: 6),
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(top: BorderSide(color: AppColors.text, width: 0.8), bottom: BorderSide(color: AppColors.text, width: 2)),
             ),
             child: line(p.net < 0 ? 'Net loss' : 'Net profit', p.net,
@@ -451,7 +451,7 @@ class _PnlScreenState extends State<PnlScreen> {
           child: Icon(icon, size: 15, color: AppColors.navy),
         ),
         const SizedBox(width: 10),
-        Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+        Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
         const SizedBox(width: 8),
         Expanded(child: Text(note, style: _small(size: 11.5), overflow: TextOverflow.ellipsis)),
       ]);
@@ -461,7 +461,7 @@ class _PnlScreenState extends State<PnlScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 40, color: AppColors.muted),
           const SizedBox(height: 12),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.text)),
+          Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 4),
           Text(text, textAlign: TextAlign.center, style: _small()),
           if (action != null) ...[const SizedBox(height: 12), action],
@@ -480,8 +480,8 @@ String _short(double v) {
   return v < -0.5 ? '−$s' : s;
 }
 
-TextStyle _small({Color color = AppColors.muted, FontWeight w = FontWeight.w400, double size = 12.5}) =>
-    TextStyle(fontSize: size, fontWeight: w, color: color);
+TextStyle _small({Color? color, FontWeight w = FontWeight.w400, double size = 12.5}) =>
+    TextStyle(fontSize: size, fontWeight: w, color: color ?? AppColors.muted);
 
 // =============================================================================
 // Printed statement

@@ -92,10 +92,10 @@ class _SchemesScreenState extends State<SchemesScreen> {
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text('Schemes', style: CrmTokens.display(size: 18, color: AppColors.text, w: FontWeight.w600)),
-        actions: [IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh, color: AppColors.text))],
+        actions: [IconButton(tooltip: 'Refresh', onPressed: _load, icon: Icon(Icons.refresh, color: AppColors.text))],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: CrmTokens.amber,
+        backgroundColor: AppColors.amberFill,
         foregroundColor: CrmTokens.navyDark,
         onPressed: schemes == null ? null : () => _edit(),
         icon: const Icon(Icons.local_offer_outlined),
@@ -104,7 +104,7 @@ class _SchemesScreenState extends State<SchemesScreen> {
       body: schemes == null
           ? Center(
               child: _error == null
-                  ? const CircularProgressIndicator(color: CrmTokens.navy)
+                  ? CircularProgressIndicator(color: CrmTokens.navy)
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       const CrmEmpty(icon: Icons.cloud_off, text: "Couldn't load schemes. Check your connection."),
                       OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy))),
@@ -144,10 +144,10 @@ class _SchemesScreenState extends State<SchemesScreen> {
               ChoiceChip(
                 label: Text('$label ($n)', style: CrmTokens.body(size: 12, w: FontWeight.w600, color: _show == label ? Colors.white : CrmTokens.navy)),
                 selected: _show == label,
-                selectedColor: CrmTokens.navy,
-                backgroundColor: Colors.white,
+                selectedColor: AppColors.navyFill,
+                backgroundColor: AppColors.surface,
                 showCheckmark: false,
-                side: const BorderSide(color: CrmTokens.border),
+                side: BorderSide(color: CrmTokens.border),
                 onSelected: (_) => setState(() => _show = label),
               ),
           ]),
@@ -185,7 +185,7 @@ class _SchemesScreenState extends State<SchemesScreen> {
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => SafeArea(
         child: ConstrainedBox(
@@ -235,7 +235,7 @@ class _SchemesScreenState extends State<SchemesScreen> {
                           st == SchemeState.upcoming ? 'It won\'t start.' : 'Book Order stops giving its free goods from today. It stays in the list as history.');
                       if (ok && ctx.mounted) await act(ctx, () => endScheme(s), 'Scheme ended');
                     },
-                    icon: const Icon(Icons.stop_circle_outlined, size: 18, color: CrmTokens.red),
+                    icon: Icon(Icons.stop_circle_outlined, size: 18, color: CrmTokens.red),
                     label: Text('End now', style: CrmTokens.body(color: CrmTokens.red)),
                   ),
                 ),
@@ -247,7 +247,7 @@ class _SchemesScreenState extends State<SchemesScreen> {
                       final ok = await _confirm(ctx, 'Delete this scheme?', 'It hasn\'t started, so no invoice used it.');
                       if (ok && ctx.mounted) await act(ctx, () => deleteScheme(s), 'Scheme deleted');
                     },
-                    icon: const Icon(Icons.delete_outline, size: 18, color: CrmTokens.red),
+                    icon: Icon(Icons.delete_outline, size: 18, color: CrmTokens.red),
                     label: Text('Delete', style: CrmTokens.body(color: CrmTokens.red)),
                   ),
                 ),
@@ -307,11 +307,11 @@ class _SchemeTile extends StatelessWidget {
               CrmPill(label, color: color, background: color.withValues(alpha: 0.1), icon: icon),
               s.byPrincipal
                   ? CrmPill('Paid by ${s.supplierName.isEmpty ? 'principal' : s.supplierName}', color: CrmTokens.navy, background: CrmTokens.bg)
-                  : const CrmPill('Paid by us', color: AppColors.amberDark, background: CrmTokens.amberBg),
+                  : CrmPill('Paid by us', color: AppColors.amberDark, background: CrmTokens.amberBg),
             ]),
           ]),
         ),
-        const Icon(Icons.chevron_right, color: CrmTokens.muted),
+        Icon(Icons.chevron_right, color: CrmTokens.muted),
       ]),
     );
   }
@@ -610,7 +610,7 @@ class _SchemeFormScreenState extends State<SchemeFormScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14)),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14)),
                   onPressed: _saving ? null : _save,
                   child: Text(_saving ? 'Saving…' : 'Save scheme', style: CrmTokens.body(color: Colors.white, w: FontWeight.w700)),
                 ),

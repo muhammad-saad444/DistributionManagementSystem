@@ -70,7 +70,7 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
             IconButton(
               tooltip: 'Refresh',
               onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh, color: AppColors.text),
+              icon: Icon(Icons.refresh, color: AppColors.text),
             ),
           ],
           bottom: TabBar(
@@ -91,7 +91,7 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: CrmTokens.amber,
+          backgroundColor: AppColors.amberFill,
           foregroundColor: CrmTokens.navyDark,
           onPressed: () => _newPurchase(),
           icon: const Icon(Icons.add_shopping_cart),
@@ -99,7 +99,7 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
         ),
         body: Column(
           children: [
-            if (_loading && _book != null) const LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
+            if (_loading && _book != null) LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
             Expanded(
               child: TabBarView(children: [
                 _guard((b) => _BillsTab(book: b, onChanged: _load, onReturn: () => _newPurchase(isReturn: true))),
@@ -127,7 +127,7 @@ class _AdminPurchasesScreenState extends State<AdminPurchasesScreen> {
         ]),
       );
     }
-    return const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
+    return Center(child: CircularProgressIndicator(color: CrmTokens.navy));
   }
 }
 
@@ -201,10 +201,10 @@ class _BillsTabState extends State<_BillsTab> {
               label: Text('$label ($count)',
                   style: CrmTokens.body(size: 12, w: FontWeight.w600, color: _show == label ? Colors.white : CrmTokens.navy)),
               selected: _show == label,
-              selectedColor: CrmTokens.navy,
-              backgroundColor: Colors.white,
+              selectedColor: AppColors.navyFill,
+              backgroundColor: AppColors.surface,
               showCheckmark: false,
-              side: const BorderSide(color: CrmTokens.border),
+              side: BorderSide(color: CrmTokens.border),
               onSelected: (_) => setState(() => _show = label),
             ),
         ]),
@@ -213,7 +213,7 @@ class _BillsTabState extends State<_BillsTab> {
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
             onPressed: onReturn,
-            icon: const Icon(Icons.assignment_return_outlined, color: CrmTokens.navy, size: 18),
+            icon: Icon(Icons.assignment_return_outlined, color: CrmTokens.navy, size: 18),
             label: Text('Return goods to supplier', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
           ),
         ),
@@ -299,7 +299,7 @@ Future<void> _showPurchase(BuildContext context, Purchase p, VoidCallback onChan
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(
@@ -393,14 +393,14 @@ Future<void> _showPurchase(BuildContext context, Purchase p, VoidCallback onChan
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                     onPressed: () async {
                       if (await paySupplier(ctx, supplier, billId: p.id)) {
                         if (ctx.mounted) Navigator.pop(ctx);
                         onChanged();
                       }
                     },
-                    icon: const Icon(Icons.payments_outlined, color: CrmTokens.navyDark),
+                    icon: Icon(Icons.payments_outlined, color: CrmTokens.navyDark),
                     label: Text('Pay this bill', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
                   ),
                 ),
@@ -425,7 +425,7 @@ Future<void> _showPurchase(BuildContext context, Purchase p, VoidCallback onChan
                       actions: [
                         TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
                         ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.red, elevation: 0),
+                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.redFill, elevation: 0),
                           onPressed: () => Navigator.pop(d, true),
                           child: Text('Delete', style: CrmTokens.body(color: Colors.white, w: FontWeight.w700)),
                         ),
@@ -441,7 +441,7 @@ Future<void> _showPurchase(BuildContext context, Purchase p, VoidCallback onChan
                     if (ctx.mounted) crmSnack(ctx, "Couldn't delete. Try again.", error: true);
                   }
                 },
-                icon: const Icon(Icons.delete_outline, color: CrmTokens.red),
+                icon: Icon(Icons.delete_outline, color: CrmTokens.red),
                 label: Text('Delete', style: CrmTokens.body(color: CrmTokens.red, w: FontWeight.w600)),
               ),
             ),
@@ -498,7 +498,7 @@ class _SuppliersTab extends StatelessWidget {
                     ]),
                   ),
                   _balance(book.balanceOf(s.id)),
-                  const Icon(Icons.chevron_right, color: CrmTokens.muted),
+                  Icon(Icons.chevron_right, color: CrmTokens.muted),
                 ]),
               ),
             ),
@@ -599,7 +599,7 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.red, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.redFill, elevation: 0),
             onPressed: () => Navigator.pop(d, true),
             child: Text('Delete', style: CrmTokens.body(color: Colors.white, w: FontWeight.w700)),
           ),
@@ -631,7 +631,7 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
     if (book == null) {
       body = _error != null
           ? Center(child: OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy))))
-          : const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
+          : Center(child: CircularProgressIndicator(color: CrmTokens.navy));
     } else {
       // The record as saved now (terms, limit, opening balance may have been edited).
       final info = book.supplier(s.id) ?? s;
@@ -671,19 +671,19 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                 onPressed: _pay,
-                icon: const Icon(Icons.payments_outlined, color: CrmTokens.navyDark, size: 18),
+                icon: Icon(Icons.payments_outlined, color: CrmTokens.navyDark, size: 18),
                 label: Text('Pay supplier', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
               ),
               OutlinedButton.icon(
                 onPressed: _newBill,
-                icon: const Icon(Icons.add_shopping_cart, color: CrmTokens.navy, size: 18),
+                icon: Icon(Icons.add_shopping_cart, color: CrmTokens.navy, size: 18),
                 label: Text('New purchase', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
               ),
               OutlinedButton.icon(
                 onPressed: () => _newBill(isReturn: true),
-                icon: const Icon(Icons.assignment_return_outlined, color: CrmTokens.navy, size: 18),
+                icon: Icon(Icons.assignment_return_outlined, color: CrmTokens.navy, size: 18),
                 label: Text('Return goods', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
               ),
             ]),
@@ -743,7 +743,7 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
     if (header) {
       return Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: CrmTokens.border))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: CrmTokens.border))),
         child: Row(children: [
           Expanded(child: Text('DATE · PARTICULARS', style: CrmTokens.body(size: 11, color: CrmTokens.muted, w: FontWeight.w700))),
           cell('DEBIT'),
@@ -775,7 +775,7 @@ class _SupplierLedgerScreenState extends State<SupplierLedgerScreen> {
               : null,
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: CrmTokens.border, width: 0.6))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: CrmTokens.border, width: 0.6))),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -862,22 +862,22 @@ class _ProfitTabState extends State<ProfitTab> {
           Expanded(
             child: OutlinedButton.icon(
               onPressed: _pickRange,
-              icon: const Icon(Icons.date_range, color: CrmTokens.navy, size: 18),
+              icon: Icon(Icons.date_range, color: CrmTokens.navy, size: 18),
               label: Text('${fmt.format(_range.start)} – ${crmDay.format(_range.end)}',
                   style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
             ),
           ),
           const SizedBox(width: 8),
           if (_loading)
-            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy))
+            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy))
           else
-            IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh, color: CrmTokens.navy)),
+            IconButton(tooltip: 'Refresh', onPressed: _load, icon: Icon(Icons.refresh, color: CrmTokens.navy)),
         ]),
         const SizedBox(height: 12),
         if (r == null && _error != null)
           const CrmEmpty(icon: Icons.cloud_off, text: "Couldn't load the report. Check your connection.")
         else if (r == null)
-          const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: CrmTokens.navy)))
+          Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: CrmTokens.navy)))
         else ...[
           Row(children: [
             Expanded(child: CrmStat(label: 'Sales (${r.invoices} invoices)', value: crmRs(r.sales))),

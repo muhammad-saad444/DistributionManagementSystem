@@ -57,7 +57,7 @@ class _MySalesOrdersPageState extends State<MySalesOrdersPage> {
       body: orders == null
           ? Center(
               child: _error == null
-                  ? const CircularProgressIndicator(color: CrmTokens.navy)
+                  ? CircularProgressIndicator(color: CrmTokens.navy)
                   : OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy))),
             )
           : RefreshIndicator(
@@ -143,8 +143,8 @@ class _MySalesOrdersPageState extends State<MySalesOrdersPage> {
               child: TextButton.icon(
                 onPressed: _printing == o.id ? null : () => _print(o),
                 icon: _printing == o.id
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy))
-                    : const Icon(Icons.print_outlined, size: 18, color: CrmTokens.navy),
+                    ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy))
+                    : Icon(Icons.print_outlined, size: 18, color: CrmTokens.navy),
                 label: Text('Print invoice', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
               ),
             ),

@@ -73,12 +73,12 @@ class _AdminSalesOrdersScreenState extends State<AdminSalesOrdersScreen> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text('Sales orders', style: CrmTokens.display(size: 18, color: AppColors.text, w: FontWeight.w600)),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh, color: AppColors.text))],
+        actions: [IconButton(onPressed: _load, icon: Icon(Icons.refresh, color: AppColors.text))],
       ),
       body: orders == null
           ? Center(
               child: _error == null
-                  ? const CircularProgressIndicator(color: CrmTokens.navy)
+                  ? CircularProgressIndicator(color: CrmTokens.navy)
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       const CrmEmpty(icon: Icons.cloud_off, text: "Couldn't load orders. Check your connection."),
                       OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy))),
@@ -122,7 +122,7 @@ class _AdminSalesOrdersScreenState extends State<AdminSalesOrdersScreen> {
                   Row(children: [
                     Checkbox(
                         value: _pendingOnly,
-                        activeColor: CrmTokens.navy,
+                        activeColor: AppColors.navyFill,
                         onChanged: (v) => setState(() => _pendingOnly = v ?? true)),
                     Text('Waiting only', style: CrmTokens.body(color: CrmTokens.muted)),
                   ]),
@@ -272,7 +272,7 @@ class _SalesOrderReviewScreenState extends State<SalesOrderReviewScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Go back', style: CrmTokens.body())),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
               onPressed: () => Navigator.pop(d, true),
               child: Text('Approve anyway', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
             ),
@@ -310,7 +310,7 @@ class _SalesOrderReviewScreenState extends State<SalesOrderReviewScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Back', style: CrmTokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.red, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.redFill, elevation: 0),
             onPressed: () => Navigator.pop(d, true),
             child: Text('Reject', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
           ),
@@ -407,7 +407,7 @@ class _SalesOrderReviewScreenState extends State<SalesOrderReviewScreen> {
                   Expanded(
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: CrmTokens.red), padding: const EdgeInsets.symmetric(vertical: 14)),
+                          side: BorderSide(color: CrmTokens.red), padding: const EdgeInsets.symmetric(vertical: 14)),
                       onPressed: _busy ? null : _reject,
                       child: Text('Reject', style: CrmTokens.body(color: CrmTokens.red, w: FontWeight.w700)),
                     ),
@@ -417,7 +417,7 @@ class _SalesOrderReviewScreenState extends State<SalesOrderReviewScreen> {
                     flex: 2,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                          backgroundColor: CrmTokens.green, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14)),
+                          backgroundColor: AppColors.greenFill, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14)),
                       onPressed: _busy ? null : _approve,
                       icon: _busy
                           ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))

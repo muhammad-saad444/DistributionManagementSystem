@@ -3,33 +3,60 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Every colour in the app. Screens use these names, so the whole app's look changes here.
-/// A classic, quiet scheme: deep navy, a muted brass accent used sparingly, soft greys, and calm
-/// status colours.
+/// The brand's own colours, the same in light and dark: for things drawn on navy (the sidebar, the
+/// start-up page) and for shadows.
+class Brand {
+  static const navy = Color(0xFF1F3A5F);
+  static const navyDark = Color(0xFF15263F);
+  static const navyMid = Color(0xFF2E5584);
+  static const brass = Color(0xFFB7862C);
+}
+
+/// Every colour in the app, for light and dark. Screens use these names, so the whole app's look
+/// changes here. A classic, quiet scheme: deep navy, a muted brass accent used sparingly, soft
+/// greys, and calm status colours.
+///
+/// The plain names (navy, red, …) are for text, icons, lines and light washes. A button, bar or badge
+/// filled with the colour, with white text on it, uses the name ending in Fill.
+///
+/// They change with the mode, so they can't be used in a `const`.
 class AppColors {
+  /// Set by MyApp when the user changes the mode.
+  static bool dark = false;
+  static Color _of(int light, int darkOne) => Color(dark ? darkOne : light);
+
   // Brand
-  static const navy = Color(0xFF1F3A5F); // main colour: buttons, links, selected things
-  static const navyDark = Color(0xFF15263F); // sidebar, dashboard header
-  static const navyMid = Color(0xFF2E5584); // lighter navy for gradients and charts
-  static const brandSoft = Color(0xFFEDF2F8); // light navy wash for selected rows and chips
-  static const amber = Color(0xFFB7862C); // muted brass accent: active marker, main floating button
-  static const amberBg = Color(0xFFF8F1E3);
-  static const amberDark = Color(0xFF8A6418); // brass text on light backgrounds
+  static Color get navy => _of(0xFF1F3A5F, 0xFF9DBFE8); // main colour: links, icons, selected things
+  static Color get navyFill => _of(0xFF1F3A5F, 0xFF3A669B); // main buttons
+  static Color get navyDark => _of(0xFF15263F, 0xFFDCE7F5); // strong headings, and text on brass
+  static Color get navyDarkFill => _of(0xFF15263F, 0xFF2A3C57); // dashboard header, messages
+  static Color get navyMid => _of(0xFF2E5584, 0xFF7FA8D9); // charts
+  static Color get brandSoft => _of(0xFFEDF2F8, 0xFF23344B); // navy wash for selected rows and chips
+  static Color get amber => _of(0xFFB7862C, 0xFFD9A94A); // muted brass accent: active marker
+  static Color get amberFill => _of(0xFFB7862C, 0xFF7E5C18); // main floating button
+  static Color get amberBg => _of(0xFFF8F1E3, 0xFF3A2F18);
+  static Color get amberDark => _of(0xFF8A6418, 0xFFE3BC6C); // brass text
 
   // Surfaces and text
-  static const bg = Color(0xFFF4F5F7);
-  static const surface = Colors.white;
-  static const border = Color(0xFFE2E5EA);
-  static const text = Color(0xFF1F2933);
-  static const muted = Color(0xFF6B7280);
+  static Color get bg => _of(0xFFF4F5F7, 0xFF0F151D);
+  static Color get surface => _of(0xFFFFFFFF, 0xFF1A222D);
+  static Color get border => _of(0xFFE2E5EA, 0xFF2E3947);
+  static Color get outline => _of(0xFFCBD2DE, 0xFF445164); // button and checkbox edges
+  static Color get text => _of(0xFF1F2933, 0xFFE6EAF0);
+  static Color get muted => _of(0xFF6B7280, 0xFF9AA6B5);
+  static Color get hint => _of(0xFF9AA3B2, 0xFF77849A);
 
   // Meaning
-  static const green = Color(0xFF2F7D4F);
-  static const greenBg = Color(0xFFEAF4EE);
-  static const red = Color(0xFFB42318);
-  static const redBg = Color(0xFFFCECEA);
-  static const blue = Color(0xFF2B5C9E);
-  static const blueBg = Color(0xFFECF2FA);
+  static Color get green => _of(0xFF2F7D4F, 0xFF6CC492);
+  static Color get greenFill => _of(0xFF2F7D4F, 0xFF2F7D4F);
+  static Color get greenBg => _of(0xFFEAF4EE, 0xFF18352A);
+  static Color get red => _of(0xFFB42318, 0xFFF2897E);
+  static Color get redFill => _of(0xFFB42318, 0xFFB5382D);
+  static Color get redBg => _of(0xFFFCECEA, 0xFF42211F);
+  static Color get blue => _of(0xFF2B5C9E, 0xFF8AB4F0);
+  static Color get blueBg => _of(0xFFECF2FA, 0xFF1D3049);
+  static Color get purple => _of(0xFF7C4DBA, 0xFFC3A5EC);
+  static Color get purpleBg => _of(0xFFF0E8FA, 0xFF33264A);
 }
 
 class AppRadius {
@@ -39,30 +66,33 @@ class AppRadius {
 }
 
 class AppTheme {
-  static ThemeData light() {
+  /// The theme for the mode AppColors is in now.
+  static ThemeData current() {
+    final brightness = AppColors.dark ? Brightness.dark : Brightness.light;
+    final onPrimary = AppColors.dark ? Brand.navyDark : Colors.white;
     final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.navy,
-      brightness: Brightness.light,
+      seedColor: Brand.navy,
+      brightness: brightness,
     ).copyWith(
       primary: AppColors.navy,
-      onPrimary: Colors.white,
+      onPrimary: onPrimary,
       primaryContainer: AppColors.brandSoft,
       onPrimaryContainer: AppColors.navyDark,
       secondary: AppColors.amber,
       onSecondary: AppColors.navyDark,
       secondaryContainer: AppColors.amberBg,
-      onSecondaryContainer: const Color(0xFF6B4A0E),
+      onSecondaryContainer: AppColors.dark ? AppColors.amberDark : const Color(0xFF6B4A0E),
       tertiary: AppColors.green,
       error: AppColors.red,
       surface: AppColors.surface,
       onSurface: AppColors.text,
       onSurfaceVariant: AppColors.muted,
-      outline: const Color(0xFFCBD2DE),
+      outline: AppColors.outline,
       outlineVariant: AppColors.border,
       surfaceTint: Colors.transparent,
     );
 
-    final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: Brightness.light);
+    final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: brightness);
     final text = GoogleFonts.interTextTheme(base.textTheme).apply(
       bodyColor: AppColors.text,
       displayColor: AppColors.text,
@@ -84,7 +114,7 @@ class AppTheme {
       splashFactory: InkSparkle.splashFactory,
       visualDensity: VisualDensity.standard,
 
-      // Page headers are white with a hairline, like the rest of the page; the sidebar carries the colour.
+      // Page headers are the colour of cards with a hairline, like the rest of the page; the sidebar carries the colour.
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.text,
@@ -93,9 +123,9 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         toolbarHeight: 60,
-        shape: const Border(bottom: BorderSide(color: AppColors.border)),
-        iconTheme: const IconThemeData(color: AppColors.text, size: 22),
-        actionsIconTheme: const IconThemeData(color: AppColors.muted, size: 22),
+        shape: Border(bottom: BorderSide(color: AppColors.border)),
+        iconTheme: IconThemeData(color: AppColors.text, size: 22),
+        actionsIconTheme: IconThemeData(color: AppColors.muted, size: 22),
         titleTextStyle: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.text, letterSpacing: -0.2),
       ),
 
@@ -106,7 +136,7 @@ class AppTheme {
         margin: const EdgeInsets.symmetric(vertical: 6),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: AppColors.border),
         ),
       ),
 
@@ -117,7 +147,7 @@ class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         labelStyle: GoogleFonts.inter(fontSize: 13, color: AppColors.muted),
         floatingLabelStyle: GoogleFonts.inter(fontSize: 13, color: AppColors.navy, fontWeight: FontWeight.w500),
-        hintStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF9AA3B2)),
+        hintStyle: GoogleFonts.inter(fontSize: 13, color: AppColors.hint),
         helperStyle: GoogleFonts.inter(fontSize: 11.5, color: AppColors.muted),
         errorStyle: GoogleFonts.inter(fontSize: 11.5, color: AppColors.red),
         prefixIconColor: AppColors.muted,
@@ -132,7 +162,7 @@ class AppTheme {
 
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.navy,
+          backgroundColor: AppColors.navyFill,
           foregroundColor: Colors.white,
           disabledBackgroundColor: AppColors.border,
           disabledForegroundColor: AppColors.muted,
@@ -145,7 +175,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.navy,
+          backgroundColor: AppColors.navyFill,
           foregroundColor: Colors.white,
           padding: buttonPad,
           shape: shape,
@@ -155,7 +185,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.navy,
-          side: const BorderSide(color: Color(0xFFCBD2DE)),
+          side: BorderSide(color: AppColors.outline),
           padding: buttonPad,
           shape: shape,
           textStyle: buttonText,
@@ -172,7 +202,7 @@ class AppTheme {
         style: IconButton.styleFrom(shape: shape),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: AppColors.navy,
+        backgroundColor: AppColors.navyFill,
         foregroundColor: Colors.white,
         elevation: 2,
         focusElevation: 2,
@@ -186,7 +216,7 @@ class AppTheme {
         backgroundColor: AppColors.surface,
         selectedColor: AppColors.brandSoft,
         checkmarkColor: AppColors.navy,
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         labelStyle: GoogleFonts.inter(fontSize: 12.5, color: AppColors.text),
         secondaryLabelStyle: GoogleFonts.inter(fontSize: 12.5, color: AppColors.navy, fontWeight: FontWeight.w600),
@@ -211,7 +241,7 @@ class AppTheme {
         titleTextStyle: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.text),
         contentTextStyle: GoogleFonts.inter(fontSize: 14, height: 1.45, color: AppColors.text),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
+      bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
@@ -222,7 +252,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.navyDark,
+        backgroundColor: AppColors.navyDarkFill,
         contentTextStyle: GoogleFonts.inter(fontSize: 13.5, color: Colors.white),
         actionTextColor: AppColors.amber,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.field)),
@@ -234,13 +264,13 @@ class AppTheme {
         elevation: 4,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.field),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: AppColors.border),
         ),
         textStyle: GoogleFonts.inter(fontSize: 13.5, color: AppColors.text),
       ),
       dropdownMenuTheme: DropdownMenuThemeData(
         textStyle: GoogleFonts.inter(fontSize: 13.5, color: AppColors.text),
-        menuStyle: const MenuStyle(
+        menuStyle: MenuStyle(
           backgroundColor: WidgetStatePropertyAll(AppColors.surface),
           surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
         ),
@@ -251,27 +281,27 @@ class AppTheme {
         subtitleTextStyle: GoogleFonts.inter(fontSize: 12.5, color: AppColors.muted),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.field)),
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.border, thickness: 1, space: 1),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
+      dividerTheme: DividerThemeData(color: AppColors.border, thickness: 1, space: 1),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
         color: AppColors.navy,
         linearTrackColor: AppColors.border,
         circularTrackColor: Colors.transparent,
       ),
-      // Toggles: navy with a white knob when on, light grey with a grey knob when off.
+      // Toggles: navy with a white knob when on, grey with a grey knob when off.
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? Colors.white : const Color(0xFF9AA3AF)),
+            (s) => s.contains(WidgetState.selected) ? Colors.white : AppColors.hint),
         trackColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? AppColors.navy : const Color(0xFFE5E7EB)),
+            (s) => s.contains(WidgetState.selected) ? AppColors.navyFill : AppColors.border),
         trackOutlineColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? Colors.transparent : const Color(0xFFD1D5DB)),
+            (s) => s.contains(WidgetState.selected) ? Colors.transparent : AppColors.outline),
         thumbIcon: const WidgetStatePropertyAll(null),
       ),
       checkboxTheme: CheckboxThemeData(
-        fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.navy : null),
+        fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.navyFill : null),
         checkColor: const WidgetStatePropertyAll(Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        side: const BorderSide(color: Color(0xFFB3BCCB), width: 1.4),
+        side: BorderSide(color: AppColors.hint, width: 1.4),
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.navy : null),
@@ -279,16 +309,16 @@ class AppTheme {
       datePickerTheme: DatePickerThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        headerBackgroundColor: AppColors.navy,
+        headerBackgroundColor: AppColors.navyFill,
         headerForegroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
-        todayBorder: const BorderSide(color: AppColors.amber),
-        todayForegroundColor: const WidgetStatePropertyAll(AppColors.navy),
+        todayBorder: BorderSide(color: AppColors.amber),
+        todayForegroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? onPrimary : AppColors.navy),
         dayBackgroundColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected) ? AppColors.navy : null),
       ),
       tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(color: AppColors.navyDark, borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: AppColors.navyDarkFill, borderRadius: BorderRadius.circular(6)),
         textStyle: GoogleFonts.inter(fontSize: 12, color: Colors.white),
       ),
       scrollbarTheme: ScrollbarThemeData(
@@ -297,7 +327,7 @@ class AppTheme {
         thickness: const WidgetStatePropertyAll(6),
       ),
       drawerTheme: const DrawerThemeData(
-        backgroundColor: AppColors.navy,
+        backgroundColor: Brand.navy,
         surfaceTintColor: Colors.transparent,
       ),
     );

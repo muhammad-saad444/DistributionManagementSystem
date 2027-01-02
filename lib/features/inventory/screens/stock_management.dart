@@ -16,17 +16,17 @@ import 'package:an_agency/features/inventory/screens/monthly_sales_screen.dart';
 // section. Delete this block and import your shared _Tokens file if you
 // already have one.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
-  static const error = AppColors.red;
-  static const errorBg = AppColors.redBg;
-  static const green = AppColors.green;
-  static const greenBg = AppColors.greenBg;
+  static Color get navy => AppColors.navy;
+  static Color get navyDark => AppColors.navyDark;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
+  static Color get error => AppColors.red;
+  static Color get errorBg => AppColors.redBg;
+  static Color get green => AppColors.green;
+  static Color get greenBg => AppColors.greenBg;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w700}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textDark);
@@ -105,7 +105,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
       if (fixed > 0 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           behavior: SnackBarBehavior.floating,
-          backgroundColor: _Tokens.navyDark,
+          backgroundColor: AppColors.navyDarkFill,
           content: Text("Took stock out for $fixed invoice(s) that hadn't updated it", style: _Tokens.body(color: Colors.white)),
         ));
         _loadFirstPage();
@@ -190,7 +190,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: _Tokens.error,
+        backgroundColor: AppColors.redFill,
         content: Text("Showing saved data — couldn't reach server", style: _Tokens.body(color: Colors.white)),
       ),
     );
@@ -415,11 +415,11 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
           ExcelButton(onPressed: _exportStock),
           IconButton(
             tooltip: 'Monthly sales report',
-            icon: const Icon(Icons.leaderboard_outlined, color: AppColors.text),
+            icon: Icon(Icons.leaderboard_outlined, color: AppColors.text),
             onPressed: _openMonthlyReport,
           ),
           IconButton(
-            icon: const Icon(Icons.refresh, color: AppColors.text),
+            icon: Icon(Icons.refresh, color: AppColors.text),
             onPressed: _refreshAll,
           ),
         ],
@@ -427,7 +427,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
         bottom: isSyncing
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2, color: _Tokens.amber, backgroundColor: _Tokens.navy),
+                child: LinearProgressIndicator(minHeight: 2, color: _Tokens.amber, backgroundColor: AppColors.navyFill),
               )
             : null,
       ),
@@ -511,7 +511,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
 
   Widget _buildMonthlyReportCard() {
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.card),
@@ -526,7 +526,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(color: AppColors.amberBg, borderRadius: BorderRadius.circular(8)),
-              child: const Icon(Icons.leaderboard_outlined, color: AppColors.amberDark),
+              child: Icon(Icons.leaderboard_outlined, color: AppColors.amberDark),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -536,7 +536,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
                     style: _Tokens.body(size: 12, color: _Tokens.muted)),
               ]),
             ),
-            const Icon(Icons.chevron_right, color: _Tokens.muted),
+            Icon(Icons.chevron_right, color: _Tokens.muted),
           ]),
         ),
       ),
@@ -547,7 +547,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         border: Border.all(color: _Tokens.border),
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
@@ -574,10 +574,10 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
           ),
           const SizedBox(width: 10),
           ElevatedButton.icon(
-            icon: const Icon(Icons.calendar_month, color: _Tokens.navyDark, size: 18),
+            icon: Icon(Icons.calendar_month, color: _Tokens.navyDark, size: 18),
             label: Text("Choose date", style: _Tokens.body(w: FontWeight.w600, color: _Tokens.navyDark, size: 13)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: _Tokens.amber,
+              backgroundColor: AppColors.amberFill,
               elevation: 0,
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -599,7 +599,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.inventory_2_outlined, color: _Tokens.navy),
+          Icon(Icons.inventory_2_outlined, color: _Tokens.navy),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -616,7 +616,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
           ),
           const SizedBox(width: 10),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _Tokens.amber, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
             onPressed: _openSetup,
             child: Text("Set up stock", style: _Tokens.body(w: FontWeight.w700, color: _Tokens.navyDark)),
           ),
@@ -651,7 +651,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           border: Border.all(color: _Tokens.border),
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
@@ -724,7 +724,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           border: Border.all(color: _Tokens.border),
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
@@ -804,7 +804,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         border: Border.all(color: _Tokens.border),
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
@@ -896,7 +896,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
         Container(
           width: 4,
           height: 18,
-          decoration: BoxDecoration(color: _Tokens.amber, borderRadius: BorderRadius.circular(2)),
+          decoration: BoxDecoration(color: AppColors.amberFill, borderRadius: BorderRadius.circular(2)),
         ),
         const SizedBox(width: 8),
         Text(title, style: _Tokens.display(size: 17, color: _Tokens.navy)),

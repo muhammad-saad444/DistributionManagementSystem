@@ -21,18 +21,18 @@ import 'package:an_agency/features/users/data/logins.dart';
 import 'package:an_agency/core/ui/saved_note.dart';
 
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const amberBg = AppColors.amberBg;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
-  static const red = AppColors.red;
-  static const redBg = AppColors.redBg;
-  static const green = AppColors.green;
-  static const greenBg = AppColors.greenBg;
+  static Color get navy => AppColors.navy;
+  static Color get navyDark => AppColors.navyDark;
+  static Color get amber => AppColors.amber;
+  static Color get amberBg => AppColors.amberBg;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
+  static Color get red => AppColors.red;
+  static Color get redBg => AppColors.redBg;
+  static Color get green => AppColors.green;
+  static Color get greenBg => AppColors.greenBg;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w700}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textDark);
@@ -179,7 +179,7 @@ class _KhataViewState extends State<KhataView> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: _Tokens.navy));
+    if (_loading) return Center(child: CircularProgressIndicator(color: _Tokens.navy));
     if (_error != null && _book == null) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -209,12 +209,12 @@ class _KhataViewState extends State<KhataView> {
                 style: _Tokens.body(),
                 decoration: InputDecoration(
                   hintText: 'Search shop',
-                  prefixIcon: const Icon(Icons.search, color: _Tokens.muted),
+                  prefixIcon: Icon(Icons.search, color: _Tokens.muted),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: AppColors.surface,
                   isDense: true,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _Tokens.border)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _Tokens.border)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _Tokens.border)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _Tokens.border)),
                 ),
               ),
               const SizedBox(height: 12),
@@ -245,7 +245,7 @@ class _KhataViewState extends State<KhataView> {
             bottom: 16,
             child: FloatingActionButton.extended(
               heroTag: 'khata-new-entry',
-              backgroundColor: _Tokens.amber,
+              backgroundColor: AppColors.amberFill,
               foregroundColor: _Tokens.navyDark,
               elevation: 2,
               icon: const Icon(Icons.add),
@@ -261,7 +261,7 @@ class _KhataViewState extends State<KhataView> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [_Tokens.navy, AppColors.navyMid]),
+        gradient: const LinearGradient(colors: [Brand.navy, Brand.navyMid]),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -277,7 +277,7 @@ class _KhataViewState extends State<KhataView> {
                   style: _Tokens.body(size: 12, color: Colors.white70)),
             ]),
           ),
-          const Icon(Icons.menu_book_outlined, color: _Tokens.amber, size: 34),
+          Icon(Icons.menu_book_outlined, color: _Tokens.amber, size: 34),
         ],
       ),
     );
@@ -289,7 +289,7 @@ class _KhataViewState extends State<KhataView> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _Tokens.border),
       ),
@@ -393,7 +393,7 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
       decoration: BoxDecoration(color: AppColors.blueBg, borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.money_outlined, size: 18, color: AppColors.blue),
+          Icon(Icons.money_outlined, size: 18, color: AppColors.blue),
           const SizedBox(width: 8),
           Expanded(
             child: Text('Cheques not cleared yet: ${_rs(total)}',
@@ -470,7 +470,7 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
         actions: [
           IconButton(
             tooltip: 'Print / share statement',
-            icon: const Icon(Icons.print_outlined, color: AppColors.text),
+            icon: Icon(Icons.print_outlined, color: AppColors.text),
             onPressed: shop == null || shop.lines.isEmpty
                 ? null
                 : () => showPrintPreview(
@@ -483,7 +483,7 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: _Tokens.navy))
+          ? Center(child: CircularProgressIndicator(color: _Tokens.navy))
           : _error != null
               ? Center(child: TextButton(onPressed: _load, child: Text("Couldn't load. Retry", style: _Tokens.body(color: _Tokens.red))))
               : RefreshIndicator(
@@ -501,7 +501,7 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
                           Expanded(
                             child: ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: _Tokens.green,
+                                backgroundColor: AppColors.greenFill,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(vertical: 13),
@@ -517,7 +517,7 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: _Tokens.red,
-                                side: const BorderSide(color: _Tokens.red),
+                                side: BorderSide(color: _Tokens.red),
                                 padding: const EdgeInsets.symmetric(vertical: 13),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
@@ -545,8 +545,8 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
                                     color: _show == key ? _Tokens.navyDark : _Tokens.muted)),
                                 selected: _show == key,
                                 selectedColor: _Tokens.amberBg,
-                                backgroundColor: Colors.white,
-                                side: const BorderSide(color: _Tokens.border),
+                                backgroundColor: AppColors.surface,
+                                side: BorderSide(color: _Tokens.border),
                                 showCheckmark: false,
                                 onSelected: (_) => setState(() => _show = key),
                               ),
@@ -625,7 +625,7 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: _Tokens.border)),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: _Tokens.border)),
       child: Row(children: [
         CircleAvatar(
           radius: 18,
@@ -648,7 +648,7 @@ class _KhataShopScreenState extends State<KhataShopScreen> {
         if (!widget.readOnly && l.isManual && !l.office)
           IconButton(
             tooltip: 'Delete entry',
-            icon: const Icon(Icons.delete_outline, size: 20, color: _Tokens.muted),
+            icon: Icon(Icons.delete_outline, size: 20, color: _Tokens.muted),
             onPressed: () => _delete(l),
           )
         else
@@ -702,7 +702,7 @@ Future<bool?> showKhataEntrySheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
     builder: (_) => _KhataEntrySheet(customer: customer, type: type, suggestedAmount: suggestedAmount, shopNames: shopNames),
   );
@@ -805,8 +805,8 @@ class _KhataEntrySheetState extends State<_KhataEntrySheet> {
         fillColor: _Tokens.bg,
         isDense: true,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _Tokens.border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _Tokens.amber, width: 1.5)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _Tokens.border)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _Tokens.amber, width: 1.5)),
       );
 
   @override
@@ -872,11 +872,11 @@ class _KhataEntrySheetState extends State<_KhataEntrySheet> {
               ]),
               const SizedBox(height: 10),
               OutlinedButton.icon(
-                icon: const Icon(Icons.event_outlined, size: 16, color: _Tokens.navy),
+                icon: Icon(Icons.event_outlined, size: 16, color: _Tokens.navy),
                 label: Text('Date on the cheque: ${_day.format(_chqDate)}', style: _Tokens.body(color: _Tokens.navy, w: FontWeight.w600)),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  side: const BorderSide(color: _Tokens.border),
+                  side: BorderSide(color: _Tokens.border),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: () async {
@@ -897,11 +897,11 @@ class _KhataEntrySheetState extends State<_KhataEntrySheet> {
             Row(children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: const Icon(Icons.calendar_today_outlined, size: 16, color: _Tokens.navy),
+                  icon: Icon(Icons.calendar_today_outlined, size: 16, color: _Tokens.navy),
                   label: Text(_day.format(_date), style: _Tokens.body(color: _Tokens.navy, w: FontWeight.w600)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    side: const BorderSide(color: _Tokens.border),
+                    side: BorderSide(color: _Tokens.border),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: () async {
@@ -925,7 +925,7 @@ class _KhataEntrySheetState extends State<_KhataEntrySheet> {
             const SizedBox(height: 16),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: isPay ? _Tokens.green : _Tokens.red,
+                backgroundColor: isPay ? AppColors.greenFill : AppColors.redFill,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 14),

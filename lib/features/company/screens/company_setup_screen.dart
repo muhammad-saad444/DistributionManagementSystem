@@ -73,7 +73,7 @@ class _CompanySetupScreenState extends State<CompanySetupScreen> {
           ? Center(
               child: _error != null
                   ? OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy)))
-                  : const CircularProgressIndicator(color: CrmTokens.navy),
+                  : CircularProgressIndicator(color: CrmTokens.navy),
             )
           : Center(
               child: ConstrainedBox(
@@ -108,7 +108,7 @@ class _CompanySetupScreenState extends State<CompanySetupScreen> {
                             child: Row(children: [
                               Checkbox(
                                 value: p.include,
-                                activeColor: CrmTokens.navy,
+                                activeColor: AppColors.navyFill,
                                 onChanged: (v) => setState(() => p.include = v ?? false),
                               ),
                               Expanded(
@@ -139,11 +139,11 @@ class _CompanySetupScreenState extends State<CompanySetupScreen> {
       floatingActionButton: people == null
           ? null
           : FloatingActionButton.extended(
-              backgroundColor: CrmTokens.amber,
+              backgroundColor: AppColors.amberFill,
               foregroundColor: CrmTokens.navyDark,
               onPressed: _saving ? null : _save,
               icon: _saving
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
+                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
                   : const Icon(Icons.check),
               label: Text('Set up with $included ${included == 1 ? 'person' : 'people'}',
                   style: CrmTokens.body(size: 13, color: CrmTokens.navyDark, w: FontWeight.w700)),

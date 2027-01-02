@@ -7,12 +7,12 @@ import 'package:an_agency/core/export/print_preview.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
+  static Color get navy => AppColors.navy;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
 }
 
 class DsrDetailPage extends StatelessWidget {
@@ -61,7 +61,7 @@ class DsrDetailPage extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'Print',
-            icon: const Icon(Icons.print_outlined, color: AppColors.text),
+            icon: Icon(Icons.print_outlined, color: AppColors.text),
             onPressed: rowsData.isEmpty ? null : () => _print(context),
           ),
         ],
@@ -135,7 +135,7 @@ class DsrDetailPage extends StatelessWidget {
                       child: Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: _Tokens.border),
                           boxShadow: [
@@ -227,7 +227,7 @@ class DsrDetailPage extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
       decoration: BoxDecoration(
-        color: highlight ? _Tokens.amber.withOpacity(0.14) : Colors.white,
+        color: highlight ? _Tokens.amber.withOpacity(0.14) : AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: highlight ? _Tokens.amber.withOpacity(0.4) : _Tokens.border,

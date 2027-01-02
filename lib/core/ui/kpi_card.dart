@@ -9,19 +9,19 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:an_agency/core/ui/app_theme.dart';
 
-/// White card with a hairline border and a soft shadow (the dashboard's card).
-BoxDecoration kpiCardDecoration({Color color = Colors.white}) => BoxDecoration(
-      color: color,
+/// Plain card with a hairline border and a soft shadow (the dashboard's card).
+BoxDecoration kpiCardDecoration({Color? color}) => BoxDecoration(
+      color: color ?? AppColors.surface,
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: color == Colors.white ? AppColors.border : Colors.transparent),
+      border: Border.all(color: color == null ? AppColors.border : Colors.transparent),
       boxShadow: [
-        BoxShadow(color: AppColors.navyDark.withValues(alpha: 0.06), blurRadius: 18, offset: const Offset(0, 8)),
+        BoxShadow(color: Brand.navyDark.withValues(alpha: 0.06), blurRadius: 18, offset: const Offset(0, 8)),
       ],
     );
 
 TextStyle _caps(Color c) => GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: c, letterSpacing: 0.9);
-TextStyle _body(double size, {Color color = AppColors.text, FontWeight w = FontWeight.w400}) =>
-    GoogleFonts.inter(fontSize: size, fontWeight: w, color: color);
+TextStyle _body(double size, {Color? color, FontWeight w = FontWeight.w400}) =>
+    GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? AppColors.text);
 
 class KpiCard extends StatelessWidget {
   final String label;
@@ -75,7 +75,7 @@ class KpiCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Expanded(child: Text(label, style: _caps(AppColors.muted), maxLines: 2, overflow: TextOverflow.ellipsis)),
-              if (onTap != null) const Icon(Icons.chevron_right, size: 18, color: AppColors.muted),
+              if (onTap != null) Icon(Icons.chevron_right, size: 18, color: AppColors.muted),
             ]),
             const SizedBox(height: 12),
             FittedBox(

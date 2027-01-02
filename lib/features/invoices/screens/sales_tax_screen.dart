@@ -140,7 +140,7 @@ class _SalesTaxScreenState extends State<SalesTaxScreen> {
                               ? 'Sales tax is on: ${_pct(_profile!.taxRate)}, ${_profile!.taxInclusive ? 'included in prices' : 'added on top'}'
                               : 'Sales tax is off for new invoices',
                           textAlign: TextAlign.right,
-                          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                          style: TextStyle(fontSize: 12, color: AppColors.muted),
                         ),
                       ),
                   ]),
@@ -253,12 +253,12 @@ class _SalesTaxScreenState extends State<SalesTaxScreen> {
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: e.key == 0 ? AppColors.muted : AppColors.amberDark)),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text('Rs ${_money.format(e.value.$1.round())}', style: const TextStyle(fontSize: 13, color: AppColors.text))),
-              Text('Rs ${_money.format(e.value.$2.round())}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
+              Expanded(child: Text('Rs ${_money.format(e.value.$1.round())}', style: TextStyle(fontSize: 13, color: AppColors.text))),
+              Text('Rs ${_money.format(e.value.$2.round())}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
             ]),
             const Divider(height: 20),
           ],
-          const Text(
+          Text(
             'Shops without an NTN show their CNIC in the Excel file. Add NTNs to shops under Customers.',
             style: TextStyle(fontSize: 11.5, color: AppColors.muted),
           ),
@@ -275,11 +275,11 @@ class _SalesTaxScreenState extends State<SalesTaxScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: Row(children: [
-                SizedBox(width: 52, child: Text(_day.format(lines[i].date), style: const TextStyle(fontSize: 12, color: AppColors.muted))),
+                SizedBox(width: 52, child: Text(_day.format(lines[i].date), style: TextStyle(fontSize: 12, color: AppColors.muted))),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('#${lines[i].number} · ${lines[i].shop}',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text), overflow: TextOverflow.ellipsis),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text), overflow: TextOverflow.ellipsis),
                     Text(
                       [
                         lines[i].registered ? 'NTN ${lines[i].ntn}' : (lines[i].cnic.isNotEmpty ? 'CNIC ${lines[i].cnic}' : 'No NTN or CNIC'),
@@ -290,8 +290,8 @@ class _SalesTaxScreenState extends State<SalesTaxScreen> {
                   ]),
                 ),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('Rs ${_money.format(lines[i].tax.round())}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
-                  Text('on Rs ${_money.format(lines[i].taxable.round())}', style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                  Text('Rs ${_money.format(lines[i].tax.round())}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
+                  Text('on Rs ${_money.format(lines[i].taxable.round())}', style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
                 ]),
               ]),
             ),
@@ -309,9 +309,9 @@ class _SalesTaxScreenState extends State<SalesTaxScreen> {
           child: Icon(icon, size: 15, color: AppColors.navy),
         ),
         const SizedBox(width: 10),
-        Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+        Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
         const SizedBox(width: 8),
-        Expanded(child: Text(note, style: const TextStyle(fontSize: 11.5, color: AppColors.muted), overflow: TextOverflow.ellipsis)),
+        Expanded(child: Text(note, style: TextStyle(fontSize: 11.5, color: AppColors.muted), overflow: TextOverflow.ellipsis)),
       ]);
 
   Widget _empty(IconData icon, String title, String text) => Padding(
@@ -319,9 +319,9 @@ class _SalesTaxScreenState extends State<SalesTaxScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 38, color: AppColors.muted),
           const SizedBox(height: 10),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+          Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 4),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
         ]),
       );
 }

@@ -10,6 +10,7 @@ import 'package:an_agency/core/export/excel_export.dart';
 import 'package:an_agency/features/receivables/screens/add_shop_dialog.dart';
 import 'package:an_agency/features/receivables/data/opening_data.dart';
 import 'package:an_agency/features/receivables/screens/opening_parts.dart';
+import 'package:an_agency/core/ui/app_theme.dart';
 
 class OpeningBalancesScreen extends StatefulWidget {
   /// Reads the shops (tests give their own).
@@ -78,7 +79,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
         body: _data == null
             ? Center(
                 child: _error == null
-                    ? const CircularProgressIndicator(color: CrmTokens.navy)
+                    ? CircularProgressIndicator(color: CrmTokens.navy)
                     : Column(mainAxisSize: MainAxisSize.min, children: [
                         Text("Couldn't load the shops", style: CrmTokens.body(color: CrmTokens.red)),
                         TextButton(onPressed: _load, child: const Text('Try again')),
@@ -119,7 +120,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
                       const SizedBox(height: 12),
                       Wrap(spacing: 10, runSpacing: 8, children: [
                         ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
                           onPressed: _upload,
                           icon: const Icon(Icons.upload_file, color: Colors.white, size: 18),
                           label: Text('Upload Excel', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
@@ -183,7 +184,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
               Text(owesText(openingAmount(o)), style: CrmTokens.body(w: FontWeight.w700)),
               Text('on ${openingDay.format(o.date)}', style: CrmTokens.body(size: 11.5, color: CrmTokens.muted)),
             ]),
-          const Icon(Icons.chevron_right, size: 20, color: CrmTokens.muted),
+          Icon(Icons.chevron_right, size: 20, color: CrmTokens.muted),
         ]),
       ),
     );
@@ -450,7 +451,7 @@ class _OpeningUploadScreenState extends State<OpeningUploadScreen> {
               label: const Text('Download demo Excel'),
             ),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
               onPressed: _reading || _saving ? null : _pick,
               icon: const Icon(Icons.upload_file, color: Colors.white, size: 18),
               label: Text(_reading ? 'Reading…' : _sheet == null ? 'Choose file' : 'Choose another file',

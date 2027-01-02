@@ -12,14 +12,14 @@ import 'package:pdf/widgets.dart' as pw;
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
-  static const error = AppColors.red;
+  static Color get navy => AppColors.navy;
+  static Color get navyDark => AppColors.navyDark;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
+  static Color get error => AppColors.red;
 }
 
 class DsrReportsPage extends StatefulWidget {
@@ -102,14 +102,14 @@ class _DsrReportsPageState extends State<DsrReportsPage> {
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: _Tokens.navy.withOpacity(0.18),
+              color: Brand.navy.withOpacity(0.18),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),
           ],
         ),
         child: FloatingActionButton.extended(
-          backgroundColor: _Tokens.amber,
+          backgroundColor: AppColors.amberFill,
           foregroundColor: _Tokens.navyDark,
           elevation: 0,
           icon: const Icon(Icons.calculate_outlined),
@@ -183,7 +183,7 @@ class _DsrReportsPageState extends State<DsrReportsPage> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _Tokens.border),
         boxShadow: [
@@ -258,7 +258,7 @@ class _DsrReportsPageState extends State<DsrReportsPage> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _Tokens.border),
         boxShadow: [
@@ -427,7 +427,7 @@ class _DsrReportsPageState extends State<DsrReportsPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg, style: GoogleFonts.inter()),
-        backgroundColor: err ? _Tokens.error : _Tokens.navy,
+        backgroundColor: err ? AppColors.redFill : AppColors.navyFill,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),

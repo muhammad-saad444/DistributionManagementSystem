@@ -10,14 +10,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
-  static const error = AppColors.red;
+  static Color get navy => AppColors.navy;
+  static Color get navyDark => AppColors.navyDark;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
+  static Color get error => AppColors.red;
 }
 
 class AddAreaPage extends StatefulWidget {
@@ -93,7 +93,7 @@ class _AddAreaPageState extends State<AddAreaPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg, style: GoogleFonts.inter()),
-        backgroundColor: err ? _Tokens.error : _Tokens.navy,
+        backgroundColor: err ? AppColors.redFill : AppColors.navyFill,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
@@ -120,7 +120,7 @@ class _AddAreaPageState extends State<AddAreaPage> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: _Tokens.border),
                 boxShadow: [
@@ -169,7 +169,7 @@ class _AddAreaPageState extends State<AddAreaPage> {
                         child: ElevatedButton.icon(
                           onPressed: _loading ? null : _saveArea,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: _Tokens.amber,
+                            backgroundColor: AppColors.amberFill,
                             foregroundColor: _Tokens.navyDark,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(vertical: 13),
@@ -266,7 +266,7 @@ class _AddAreaPageState extends State<AddAreaPage> {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: _Tokens.border),
                           boxShadow: [
@@ -303,7 +303,7 @@ class _AddAreaPageState extends State<AddAreaPage> {
                                   showDialog(
                                     context: context,
                                     builder: (ctx) => AlertDialog(
-                                      backgroundColor: Colors.white,
+                                      backgroundColor: AppColors.surface,
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                                       title: Text(
                                         'Confirm Delete',

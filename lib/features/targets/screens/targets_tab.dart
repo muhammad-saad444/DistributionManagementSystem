@@ -148,7 +148,7 @@ class _TargetsTabState extends State<TargetsTab> {
                     Text(
                       'Sales: the month\'s invoices (after discount and returns). Recovery: payments from shops in the khata and office recoveries. '
                       'Pace compares the % done with how much of the month has gone; within 5 points either way is on track.',
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.muted),
                     ),
                   ],
                 ]),
@@ -172,9 +172,9 @@ class _TargetsTabState extends State<TargetsTab> {
           constraints: const BoxConstraints(minWidth: 140),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(DateFormat('MMMM yyyy').format(_month),
-                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
             Text(current ? 'this month' : (_isFuture ? 'next month' : 'past month'),
-                style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                style: TextStyle(fontSize: 11, color: AppColors.muted)),
           ]),
         ),
         // One month ahead is allowed, so next month's targets can be set before it starts.
@@ -243,12 +243,12 @@ class _TargetsTabState extends State<TargetsTab> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(color: AppColors.brandSoft, borderRadius: BorderRadius.circular(8)),
-                child: const Icon(Icons.flag_outlined, size: 15, color: AppColors.navy),
+                child: Icon(Icons.flag_outlined, size: 15, color: AppColors.navy),
               ),
               const SizedBox(width: 10),
-              const Text('Bookers', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+              Text('Bookers', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text('tap Set to give a booker their targets', style: TextStyle(fontSize: 11.5, color: AppColors.muted), overflow: TextOverflow.ellipsis),
               ),
             ]),
@@ -275,13 +275,13 @@ class _TargetsTabState extends State<TargetsTab> {
         radius: 16,
         backgroundColor: AppColors.brandSoft,
         child: Text(b.name.isEmpty ? 'B' : b.name[0].toUpperCase(),
-            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy, fontSize: 13)),
+            style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy, fontSize: 13)),
       ),
       const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(b.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.text)),
-          Text('${b.invoices} invoice${b.invoices == 1 ? '' : 's'}', style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+          Text(b.name, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.text)),
+          Text('${b.invoices} invoice${b.invoices == 1 ? '' : 's'}', style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
         ]),
       ),
     ]);
@@ -323,13 +323,13 @@ class _TargetsTabState extends State<TargetsTab> {
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+        Text(label, style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             has ? '${dashRs(p.achieved)} of ${dashRs(p.target)}' : '${dashRs(p.achieved)} · no target',
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.text),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.text),
           ),
         ),
         if (has) Text('${p.pct.toStringAsFixed(0)}%', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: color)),
@@ -381,9 +381,9 @@ class _TargetsTabState extends State<TargetsTab> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 36, color: AppColors.muted),
           const SizedBox(height: 10),
-          Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+          Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 4),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
         ]),
       );
 }
@@ -456,12 +456,12 @@ class _TargetDialogState extends State<_TargetDialog> {
           if (s > 0)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text('About Rs ${_money.format(s / days)} a day', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+              child: Text('About Rs ${_money.format(s / days)} a day', style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ),
           const SizedBox(height: 14),
           field(_recovery, 'Recovery target', 'e.g. 1200000'),
           const SizedBox(height: 10),
-          const Text('Leave a box empty for no target. Achieved so far is worked out from invoices and payments.',
+          Text('Leave a box empty for no target. Achieved so far is worked out from invoices and payments.',
               style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
       ),

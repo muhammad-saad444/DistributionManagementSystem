@@ -20,14 +20,14 @@ import 'package:printing/printing.dart';
 // class per file.
 // ---------------------------------------------------------------------------
 class _Tokens {
-  static const navyDark = AppColors.navy;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const textPrimary = AppColors.text;
-  static const textSecondary = AppColors.muted;
-  static const border = AppColors.border;
-  static const error = AppColors.red;
-  static const green = AppColors.green;
+  static Color get navyDark => AppColors.navy;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get textPrimary => AppColors.text;
+  static Color get textSecondary => AppColors.muted;
+  static Color get border => AppColors.border;
+  static Color get error => AppColors.red;
+  static Color get green => AppColors.green;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w600}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textPrimary, height: 1.2);
@@ -45,8 +45,8 @@ class _Tokens {
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: border)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: amber, width: 1.5)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: border)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: amber, width: 1.5)),
     );
   }
 }
@@ -185,7 +185,7 @@ class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportS
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: _Tokens.amber,
+              backgroundColor: AppColors.amberFill,
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -225,7 +225,7 @@ class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportS
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       builder: (context) => DraggableScrollableSheet(
         initialChildSize: 0.85,
@@ -263,12 +263,12 @@ class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportS
                   children: [
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _Tokens.amber,
+                        backgroundColor: AppColors.amberFill,
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
-                      icon: const Icon(Icons.print_outlined, color: _Tokens.navyDark),
+                      icon: Icon(Icons.print_outlined, color: _Tokens.navyDark),
                       label: Text("Print Ledger Document", style: _Tokens.body(color: _Tokens.navyDark, w: FontWeight.w700)),
                       onPressed: () async {
                         final pdfData = await _generateLedgerPdfDocument(bookerName);
@@ -277,7 +277,7 @@ class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportS
                     ),
                     OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: _Tokens.border),
+                        side: BorderSide(color: _Tokens.border),
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -391,7 +391,7 @@ class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportS
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: _Tokens.amber,
+              backgroundColor: AppColors.amberFill,
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),

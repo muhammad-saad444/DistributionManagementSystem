@@ -7,20 +7,20 @@ import 'package:intl/intl.dart';
 import 'package:an_agency/features/crm/data/crm_data.dart';
 
 class CrmTokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const amberBg = AppColors.amberBg;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
-  static const red = AppColors.red;
-  static const redBg = AppColors.redBg;
-  static const green = AppColors.green;
-  static const greenBg = AppColors.greenBg;
-  static const blue = AppColors.blue;
-  static const blueBg = AppColors.blueBg;
+  static Color get navy => AppColors.navy;
+  static Color get navyDark => AppColors.navyDark;
+  static Color get amber => AppColors.amber;
+  static Color get amberBg => AppColors.amberBg;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
+  static Color get red => AppColors.red;
+  static Color get redBg => AppColors.redBg;
+  static Color get green => AppColors.green;
+  static Color get greenBg => AppColors.greenBg;
+  static Color get blue => AppColors.blue;
+  static Color get blueBg => AppColors.blueBg;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w700}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textDark);
@@ -87,21 +87,21 @@ IconData outcomeIcon(VisitOutcome o) {
 
 class CrmPill extends StatelessWidget {
   final String text;
-  final Color color;
-  final Color background;
+  final Color? color; // navy unless given
+  final Color? background;
   final IconData? icon;
-  const CrmPill(this.text, {super.key, this.color = CrmTokens.navy, this.background = CrmTokens.bg, this.icon});
+  const CrmPill(this.text, {super.key, this.color, this.background, this.icon});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: background ?? CrmTokens.bg, borderRadius: BorderRadius.circular(20)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 12, color: color), const SizedBox(width: 4)],
-          Text(text, style: CrmTokens.body(size: 11, color: color, w: FontWeight.w600)),
+          if (icon != null) ...[Icon(icon, size: 12, color: color ?? CrmTokens.navy), const SizedBox(width: 4)],
+          Text(text, style: CrmTokens.body(size: 11, color: color ?? CrmTokens.navy, w: FontWeight.w600)),
         ],
       ),
     );
@@ -117,7 +117,7 @@ class CrmCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -209,16 +209,16 @@ InputDecoration crmInput(String label, {IconData? icon, String? hint}) => InputD
       labelStyle: CrmTokens.body(color: CrmTokens.muted),
       prefixIcon: icon == null ? null : Icon(icon, size: 20, color: CrmTokens.muted),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppColors.surface,
       isDense: true,
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: CrmTokens.border)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: CrmTokens.amber, width: 1.5)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: CrmTokens.border)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: CrmTokens.amber, width: 1.5)),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
     );
 
 void crmSnack(BuildContext context, String text, {bool error = false}) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content: Text(text),
-    backgroundColor: error ? CrmTokens.red : CrmTokens.navy,
+    backgroundColor: error ? AppColors.redFill : AppColors.navyFill,
   ));
 }

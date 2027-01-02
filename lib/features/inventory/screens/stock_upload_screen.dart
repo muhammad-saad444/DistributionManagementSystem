@@ -121,7 +121,7 @@ class _StockUploadScreenState extends State<StockUploadScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
             onPressed: () => Navigator.pop(d, true),
             child: Text('Update stock', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
           ),
@@ -173,14 +173,14 @@ class _StockUploadScreenState extends State<StockUploadScreen> {
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: CrmTokens.amber,
+                    backgroundColor: AppColors.amberFill,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: _saving || plan.lines.isEmpty ? null : _save,
                   child: _saving
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
+                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
                       : Text('Update stock', style: CrmTokens.body(size: 14, color: CrmTokens.navyDark, w: FontWeight.w700)),
                 ),
               ),
@@ -188,7 +188,7 @@ class _StockUploadScreenState extends State<StockUploadScreen> {
       body: _products == null
           ? Center(
               child: _error == null
-                  ? const CircularProgressIndicator(color: CrmTokens.navy)
+                  ? CircularProgressIndicator(color: CrmTokens.navy)
                   : OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy))),
             )
           : ListView(
@@ -219,7 +219,7 @@ class _StockUploadScreenState extends State<StockUploadScreen> {
                     const SizedBox(height: 12),
                     Row(children: [
                       ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
                         onPressed: _reading || _saving ? null : _pick,
                         icon: _reading
                             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))

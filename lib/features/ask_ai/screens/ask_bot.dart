@@ -114,7 +114,7 @@ class _AskBotState extends State<AskBot> with SingleTickerProviderStateMixin {
           IconButton(
             tooltip: 'Hide',
             onPressed: _close,
-            icon: const Icon(Icons.close, size: 16, color: AppColors.muted),
+            icon: Icon(Icons.close, size: 16, color: AppColors.muted),
           ),
         ]),
       );
@@ -134,10 +134,10 @@ class BotPainter extends CustomPainter {
     final beat = p * AskBot.dance.inMilliseconds / 1000 * 2 * pi; // one turn a second
     final sway = sin(beat) * .11 * on, hop = sin(beat).abs() * 7 * on;
 
-    final navy = Paint()..color = AppColors.navy;
-    final dark = Paint()..color = AppColors.navyDark;
+    final navy = Paint()..color = AppColors.navyFill;
+    final dark = Paint()..color = Brand.navyDark;
     final brass = Paint()..color = AppColors.amber;
-    final face = Paint()..color = AppColors.brandSoft;
+    final face = Paint()..color = const Color(0xFFEDF2F8);
     Paint line(Color c, double w) => Paint()
       ..color = c
       ..style = PaintingStyle.stroke
@@ -185,7 +185,7 @@ class BotPainter extends CustomPainter {
     for (final x in const [41.0, 59.0]) {
       canvas.drawOval(Rect.fromCenter(center: Offset(x, 38), width: 6, height: 8 * blink), dark);
     }
-    canvas.drawArc(Rect.fromCenter(center: const Offset(50, 43), width: 16, height: 10), .25, pi - .5, false, line(AppColors.navyDark, 2.4));
+    canvas.drawArc(Rect.fromCenter(center: const Offset(50, 43), width: 16, height: 10), .25, pi - .5, false, line(Brand.navyDark, 2.4));
   }
 
   @override

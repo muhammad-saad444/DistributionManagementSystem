@@ -55,7 +55,7 @@ class _StaffTabState extends State<StaffTab> {
         padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
         decoration: BoxDecoration(color: CrmTokens.amberBg, borderRadius: BorderRadius.circular(10)),
         child: Row(children: [
-          const Icon(Icons.person_search_outlined, color: CrmTokens.navy),
+          Icon(Icons.person_search_outlined, color: CrmTokens.navy),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -66,7 +66,7 @@ class _StaffTabState extends State<StaffTab> {
             ),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
             onPressed: () => _import(staff),
             child: Text('Import', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
           ),
@@ -92,7 +92,7 @@ class _StaffTabState extends State<StaffTab> {
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: picked.contains(u.uid),
-                      activeColor: CrmTokens.navy,
+                      activeColor: AppColors.navyFill,
                       onChanged: (v) => set(() => v == true ? picked.add(u.uid) : picked.remove(u.uid)),
                       title: Text(u.name.isEmpty ? u.email : u.name, style: CrmTokens.body(w: FontWeight.w600)),
                       subtitle: Text('${u.email}  ·  ${u.role.name}', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
@@ -104,7 +104,7 @@ class _StaffTabState extends State<StaffTab> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
               onPressed: picked.isEmpty ? null : () => Navigator.pop(d, true),
               child: Text('Add ${picked.length}', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
             ),
@@ -147,7 +147,7 @@ class _StaffTabState extends State<StaffTab> {
     return Scaffold(
       backgroundColor: CrmTokens.bg,
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: CrmTokens.amber,
+        backgroundColor: AppColors.amberFill,
         foregroundColor: CrmTokens.navyDark,
         onPressed: () => _open(EmployeeFormScreen(existing: staff)),
         icon: const Icon(Icons.person_add_alt_1),
@@ -174,7 +174,7 @@ class _StaffTabState extends State<StaffTab> {
             Row(children: [
               Checkbox(
                   value: _showLeft,
-                  activeColor: CrmTokens.navy,
+                  activeColor: AppColors.navyFill,
                   onChanged: (v) => setState(() => _showLeft = v ?? false)),
               Text('Show people who have left', style: CrmTokens.body(color: CrmTokens.muted)),
             ]),
@@ -204,7 +204,7 @@ class _StaffTabState extends State<StaffTab> {
                             Flexible(child: Text(e.name, style: CrmTokens.display(size: 15), overflow: TextOverflow.ellipsis)),
                             if (e.hasApp) ...[
                               const SizedBox(width: 6),
-                              const CrmPill('App', icon: Icons.phone_android, color: CrmTokens.blue, background: CrmTokens.blueBg),
+                              CrmPill('App', icon: Icons.phone_android, color: CrmTokens.blue, background: CrmTokens.blueBg),
                             ],
                           ]),
                           const SizedBox(height: 2),
@@ -518,14 +518,14 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
                               flex: 2,
                               child: HrField(_allowances[i].$2, 'Rs. a month', number: true, onChanged: (_) => setState(() {}))),
                           IconButton(
-                            icon: const Icon(Icons.close, color: CrmTokens.muted),
+                            icon: Icon(Icons.close, color: CrmTokens.muted),
                             onPressed: () => setState(() => _allowances.removeAt(i)),
                           ),
                         ]),
                       ),
                     TextButton.icon(
                       onPressed: () => setState(() => _allowances.add((TextEditingController(), TextEditingController()))),
-                      icon: const Icon(Icons.add, color: CrmTokens.navy),
+                      icon: Icon(Icons.add, color: CrmTokens.navy),
                       label: Text('Add allowance', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
                     ),
                     if (_salaryType == 'monthly' && _n(_basic) > 0)
@@ -595,14 +595,14 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
                   height: 48,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                        backgroundColor: CrmTokens.amber,
+                        backgroundColor: AppColors.amberFill,
                         elevation: 0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
-                        : const Icon(Icons.check, color: CrmTokens.navyDark),
+                        : Icon(Icons.check, color: CrmTokens.navyDark),
                     label: Text(_editing ? 'Save changes' : 'Add staff member',
                         style: CrmTokens.body(size: 14, color: CrmTokens.navyDark, w: FontWeight.w700)),
                   ),
@@ -702,7 +702,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
               onPressed: () => Navigator.pop(d, true),
               child: Text('Save', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
             ),
@@ -738,7 +738,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
           if (e != null)
             IconButton(
               tooltip: 'Edit',
-              icon: const Icon(Icons.edit_outlined, color: AppColors.text),
+              icon: Icon(Icons.edit_outlined, color: AppColors.text),
               onPressed: () async {
                 await Navigator.push(context,
                     MaterialPageRoute(builder: (_) => EmployeeFormScreen(employee: e, existing: _all)));
@@ -767,7 +767,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                   if (!e.isActive)
                     CrmPill(e.status == 'terminated' ? 'Terminated' : 'Resigned', color: CrmTokens.red, background: CrmTokens.redBg)
                   else
-                    const CrmPill('Active', color: CrmTokens.green, background: CrmTokens.greenBg),
+                    CrmPill('Active', color: CrmTokens.green, background: CrmTokens.greenBg),
                 ]),
                 const SizedBox(height: 4),
                 Text([e.code, e.designation, e.department].where((s) => s.isNotEmpty).join('  ·  '),
@@ -825,7 +825,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                 trailing: e.isActive
                     ? TextButton.icon(
                         onPressed: () => _giveAdvance(e),
-                        icon: const Icon(Icons.add, size: 18, color: CrmTokens.navy),
+                        icon: Icon(Icons.add, size: 18, color: CrmTokens.navy),
                         label: Text('Give advance', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
                       )
                     : null),
@@ -849,11 +849,11 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                       ),
                       a.remaining > 0
                           ? Text('${crmRs(a.remaining)} left', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.red))
-                          : const CrmPill('Repaid', color: CrmTokens.green, background: CrmTokens.greenBg),
+                          : CrmPill('Repaid', color: CrmTokens.green, background: CrmTokens.greenBg),
                       if (a.repaid == 0)
                         IconButton(
                           tooltip: 'Delete (nothing repaid yet)',
-                          icon: const Icon(Icons.delete_outline, color: CrmTokens.muted, size: 20),
+                          icon: Icon(Icons.delete_outline, color: CrmTokens.muted, size: 20),
                           onPressed: () async {
                             if (!await hrConfirm(context, 'Delete advance?', 'Only if it was entered by mistake.', 'Delete',
                                 danger: true)) {
@@ -873,7 +873,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: CrmTokens.red,
-                  side: const BorderSide(color: CrmTokens.red),
+                  side: BorderSide(color: CrmTokens.red),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 onPressed: () => _leave(e),
@@ -1055,7 +1055,7 @@ class _SettlementScreenState extends State<SettlementScreen> {
                 SizedBox(
                   height: 48,
                   child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.red, elevation: 0),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.redFill, elevation: 0),
                     onPressed: _saving ? null : _save,
                     icon: const Icon(Icons.check, color: Colors.white),
                     label: Text('Save settlement and print', style: CrmTokens.body(color: Colors.white, w: FontWeight.w700)),

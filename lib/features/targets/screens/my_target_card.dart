@@ -60,14 +60,14 @@ class _MyTargetCardState extends State<MyTargetCard> {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(color: AppColors.brandSoft, borderRadius: BorderRadius.circular(8)),
-            child: const Icon(Icons.flag_outlined, size: 15, color: AppColors.navy),
+            child: Icon(Icons.flag_outlined, size: 15, color: AppColors.navy),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text('${DateFormat('MMMM').format(now)} target',
-                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
           ),
-          Text('$left day${left == 1 ? '' : 's'} left', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text('$left day${left == 1 ? '' : 's'} left', style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
         if (t.sales > 0) ...[const SizedBox(height: 12), _line('Sales', sales, left)],
         if (t.recovery > 0) ...[const SizedBox(height: 12), _line('Recovery', rec, left)],
@@ -91,11 +91,11 @@ class _MyTargetCardState extends State<MyTargetCard> {
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+        Text(label, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
         const SizedBox(width: 8),
         Expanded(
           child: Text('Rs ${_money.format(p.achieved.round())} of Rs ${_money.format(p.target.round())}',
-              overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
+              overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
         ),
         Text('${p.pct.toStringAsFixed(0)}%', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: color)),
       ]),

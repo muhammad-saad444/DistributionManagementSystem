@@ -151,7 +151,7 @@ class _UsersScreenState extends State<UsersScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: CrmTokens.body())),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
               onPressed: to == null ? null : () => Navigator.pop(ctx, true),
               child: Text('Hand over', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
             ),
@@ -230,7 +230,7 @@ class _UsersScreenState extends State<UsersScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: CrmTokens.red),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.redFill),
             onPressed: () => Navigator.pop(d, true),
             child: const Text('Delete'),
           ),
@@ -421,7 +421,7 @@ class _UsersScreenState extends State<UsersScreen> {
       body = Center(
         child: _error != null
             ? OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy)))
-            : const CircularProgressIndicator(color: CrmTokens.navy),
+            : CircularProgressIndicator(color: CrmTokens.navy),
       );
     } else {
       body = RefreshIndicator(
@@ -436,7 +436,7 @@ class _UsersScreenState extends State<UsersScreen> {
             CrmSectionTitle(Account.company?.name ?? 'Your company',
                 trailing: TextButton.icon(
                   onPressed: _addUser,
-                  icon: const Icon(Icons.person_add_alt, size: 18, color: CrmTokens.navy),
+                  icon: Icon(Icons.person_add_alt, size: 18, color: CrmTokens.navy),
                   label: Text('Add user', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
                 )),
             for (final u in users.where((u) => !u.isDeleted))
@@ -453,7 +453,7 @@ class _UsersScreenState extends State<UsersScreen> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(child: _who(u, you: u.uid == me)),
-                    if (!u.isActive) const CrmPill('Switched off', color: CrmTokens.red, background: CrmTokens.redBg),
+                    if (!u.isActive) CrmPill('Switched off', color: CrmTokens.red, background: CrmTokens.redBg),
                     const SizedBox(width: 8),
                     // The owner and your own account can't be changed here.
                     if (u.role == Role.owner || u.uid == me)
@@ -507,7 +507,7 @@ class _UsersScreenState extends State<UsersScreen> {
                         ],
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           CrmPill(roleLabel(u.role), color: CrmTokens.navy, background: CrmTokens.blueBg),
-                          const Icon(Icons.arrow_drop_down, color: CrmTokens.muted),
+                          Icon(Icons.arrow_drop_down, color: CrmTokens.muted),
                         ]),
                       ),
                   ]),
@@ -530,7 +530,7 @@ class _UsersScreenState extends State<UsersScreen> {
         backgroundColor: CrmTokens.bg,
         appBar: AppBar(
           title: Text('Users', style: CrmTokens.display(size: 18, color: AppColors.text, w: FontWeight.w600)),
-          bottom: const TabBar(
+          bottom: TabBar(
             labelColor: CrmTokens.navy,
             indicatorColor: CrmTokens.navy,
             tabs: [

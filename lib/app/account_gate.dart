@@ -11,6 +11,7 @@ import 'package:an_agency/app/app_splash.dart';
 import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/core/account/saved_account.dart';
 import 'package:an_agency/app/screens_loader.dart';
+import 'package:an_agency/core/ui/app_theme.dart';
 
 class AccountGate extends StatefulWidget {
   final DateTime expiresAt;
@@ -217,7 +218,7 @@ class _Message extends StatelessWidget {
               Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
                 if (onRetry != null)
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                     onPressed: onRetry,
                     child: Text(retryLabel, style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
                   ),

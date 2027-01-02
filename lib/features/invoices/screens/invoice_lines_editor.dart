@@ -133,7 +133,7 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
         labelText: label,
         suffixText: suffix,
         helperText: helper,
-        suffixStyle: const TextStyle(fontSize: 12, color: AppColors.green, fontWeight: FontWeight.w700),
+        suffixStyle: TextStyle(fontSize: 12, color: AppColors.green, fontWeight: FontWeight.w700),
       );
 
   @override
@@ -142,8 +142,8 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
       for (final it in widget.items) _line(it),
       const SizedBox(height: 4),
       OutlinedButton.icon(
-        icon: const Icon(Icons.add, color: AppColors.navy),
-        label: const Text('Add product', style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w600)),
+        icon: Icon(Icons.add, color: AppColors.navy),
+        label: Text('Add product', style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w600)),
         onPressed: () {
           widget.items.add({'Product Name': '', 'Size': '', 'TP': '', 'QTY': '', 'BNS': '0', 'Gross Total': '0'});
           setState(() {});
@@ -187,7 +187,7 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
           ),
           IconButton(
             tooltip: 'Remove this line',
-            icon: const Icon(Icons.delete_outline, color: AppColors.red),
+            icon: Icon(Icons.delete_outline, color: AppColors.red),
             onPressed: () {
               widget.items.remove(it);
               _schemes.remove(it);
@@ -243,7 +243,7 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
         const SizedBox(height: 6),
         Text(
           'Gross: Rs ${it['Gross Total'] ?? '0'}${returned > 0 ? '  ·  ${_q(returned)} returned' : ''}',
-          style: const TextStyle(fontSize: 13, color: AppColors.green, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: 13, color: AppColors.green, fontWeight: FontWeight.w700),
         ),
       ]),
     );

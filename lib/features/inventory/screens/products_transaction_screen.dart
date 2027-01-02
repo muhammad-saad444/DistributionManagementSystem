@@ -11,14 +11,13 @@ import 'package:intl/intl.dart';
 // class per file.
 // ---------------------------------------------------------------------------
 class _Tokens {
-  static const navyDark = AppColors.navy;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const textPrimary = AppColors.text;
-  static const textSecondary = AppColors.muted;
-  static const border = AppColors.border;
-  static const error = AppColors.red;
-  static const green = AppColors.green;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get textPrimary => AppColors.text;
+  static Color get textSecondary => AppColors.muted;
+  static Color get border => AppColors.border;
+  static Color get error => AppColors.red;
+  static Color get green => AppColors.green;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w600}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textPrimary, height: 1.2);
@@ -164,7 +163,7 @@ class _ProductTransactionsScreenState extends State<ProductTransactionsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
               decoration: BoxDecoration(
-                color: _Tokens.navyDark,
+                color: AppColors.navyFill,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -210,7 +209,7 @@ class _ProductTransactionsScreenState extends State<ProductTransactionsScreen> {
                     margin: const EdgeInsets.symmetric(vertical: 4.0),
                     padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surface,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: _Tokens.border),
                       boxShadow: [

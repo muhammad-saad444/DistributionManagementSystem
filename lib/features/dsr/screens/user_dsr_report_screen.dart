@@ -18,15 +18,15 @@ import 'package:an_agency/core/export/excel_export.dart';
 // stock_and_sales_screen.dart, user_invoices_screen.dart). Delete this block
 // and import your shared _Tokens file if you already have one.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
-  static const error = AppColors.red;
-  static const green = AppColors.green;
+  static Color get navy => AppColors.navy;
+  static Color get navyDark => AppColors.navyDark;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
+  static Color get error => AppColors.red;
+  static Color get green => AppColors.green;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w700}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textDark);
@@ -44,8 +44,8 @@ class _Tokens {
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: border)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: amber, width: 1.5)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: border)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: amber, width: 1.5)),
     );
   }
 }
@@ -181,7 +181,7 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.floating,
-            backgroundColor: _Tokens.error,
+            backgroundColor: AppColors.redFill,
             content: Text("Showing saved data — couldn't reach server", style: _Tokens.body(color: Colors.white)),
           ),
         );
@@ -601,7 +601,7 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     border: Border.all(color: _Tokens.border),
                     borderRadius: BorderRadius.circular(12),
                     boxShadow: [
@@ -739,7 +739,7 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         border: Border.all(color: _Tokens.border),
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
@@ -777,7 +777,7 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       builder: (context) => DraggableScrollableSheet(
         initialChildSize: 0.85,
@@ -825,12 +825,12 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
                   children: [
                     ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                            backgroundColor: _Tokens.amber,
+                            backgroundColor: AppColors.amberFill,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
                         ),
-                        icon: const Icon(Icons.print_outlined, color: _Tokens.navyDark),
+                        icon: Icon(Icons.print_outlined, color: _Tokens.navyDark),
                         label: Text("Print Document", style: _Tokens.body(color: _Tokens.navyDark, w: FontWeight.w700)),
                         onPressed: () => _printSingle(data)
                     ),
@@ -840,7 +840,7 @@ class _AdminDSRReportsScreenState extends State<AdminDSRReportsScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
                       ),
-                      icon: const Icon(Icons.grid_on_outlined, size: 18, color: _Tokens.navy),
+                      icon: Icon(Icons.grid_on_outlined, size: 18, color: _Tokens.navy),
                       label: Text("Excel", style: _Tokens.body(color: _Tokens.navy, w: FontWeight.w600)),
                       onPressed: () => _exportExcel([data]),
                     ),

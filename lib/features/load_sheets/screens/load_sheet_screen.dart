@@ -14,14 +14,13 @@ import 'package:pdf/widgets.dart' as pw;
 // If you already have a shared _Tokens class (as used in your other screens),
 // delete this block and just import that file instead — keep the same names.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
-  static const error = AppColors.red;
+  static Color get navy => AppColors.navy;
+  static Color get navyDark => AppColors.navyDark;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
 }
 
 class LoadSheetPage extends StatefulWidget {
@@ -105,14 +104,14 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: _Tokens.navy.withOpacity(0.18),
+              color: Brand.navy.withOpacity(0.18),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),
           ],
         ),
         child: FloatingActionButton.extended(
-          backgroundColor: _Tokens.amber,
+          backgroundColor: AppColors.amberFill,
           foregroundColor: _Tokens.navyDark,
           elevation: 0,
           onPressed: _computeToday,
@@ -182,7 +181,7 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _Tokens.border),
         boxShadow: [
@@ -239,7 +238,7 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _Tokens.border),
         boxShadow: [
@@ -437,7 +436,7 @@ class _LoadSheetPageState extends State<LoadSheetPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg, style: GoogleFonts.inter()),
-        backgroundColor: err ? _Tokens.error : _Tokens.navy,
+        backgroundColor: err ? AppColors.redFill : AppColors.navyFill,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),

@@ -112,12 +112,12 @@ class _AdminCrmScreenState extends State<AdminCrmScreen> {
                 const CrmEmpty(icon: Icons.cloud_off, text: "Couldn't load the CRM. Check your connection."),
                 OutlinedButton.icon(
                   onPressed: _load,
-                  icon: const Icon(Icons.refresh, color: CrmTokens.navy),
+                  icon: Icon(Icons.refresh, color: CrmTokens.navy),
                   label: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
                 ),
               ]),
             )
-          : const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
+          : Center(child: CircularProgressIndicator(color: CrmTokens.navy));
     }
     if (bookers.isEmpty) {
       return ListView(children: const [CrmEmpty(icon: Icons.people_outline, text: 'No bookers found.')]);
@@ -151,13 +151,13 @@ class _AdminCrmScreenState extends State<AdminCrmScreen> {
               ),
             ),
             if (pending > 0)
-              const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy))
+              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy))
             else
               IconButton(
                 tooltip: 'Refresh',
                 visualDensity: VisualDensity.compact,
                 onPressed: _load,
-                icon: const Icon(Icons.refresh, size: 18, color: CrmTokens.navy),
+                icon: Icon(Icons.refresh, size: 18, color: CrmTokens.navy),
               ),
           ],
         ),
@@ -241,18 +241,18 @@ class _AdminCrmScreenState extends State<AdminCrmScreen> {
             Expanded(child: Text(b.name, style: CrmTokens.body(size: 14, w: FontWeight.w600))),
             failed
                 ? Text("Couldn't load", style: CrmTokens.body(size: 12, color: CrmTokens.red))
-                : const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy)),
+                : SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy)),
           ],
         ),
       );
     }
     final inactive = book.customers.where((c) => c.isInactive).length;
     final overdue = book.overdueFollowUps.length;
-    Widget figure(String label, String value, {Color color = CrmTokens.navy}) => Expanded(
+    Widget figure(String label, String value, {Color? color}) => Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(value, style: CrmTokens.body(size: 14, w: FontWeight.w700, color: color)),
+              Text(value, style: CrmTokens.body(size: 14, w: FontWeight.w700, color: color ?? CrmTokens.navy)),
               Text(label, style: CrmTokens.body(size: 10, color: CrmTokens.muted)),
             ],
           ),
@@ -267,7 +267,7 @@ class _AdminCrmScreenState extends State<AdminCrmScreen> {
             children: [
               Expanded(child: Text(b.name, style: CrmTokens.body(size: 14, w: FontWeight.w600))),
               Text(crmRs(book.totalDue), style: CrmTokens.body(size: 13, w: FontWeight.w700, color: book.totalDue > 0 ? CrmTokens.red : CrmTokens.green)),
-              const Icon(Icons.chevron_right, color: CrmTokens.muted),
+              Icon(Icons.chevron_right, color: CrmTokens.muted),
             ],
           ),
           const SizedBox(height: 8),

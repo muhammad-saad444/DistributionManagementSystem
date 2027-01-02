@@ -20,7 +20,7 @@ class AddSupplierScreen extends StatelessWidget {
         actions: [
           TextButton.icon(
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ViewSuppliersScreen())),
-            icon: const Icon(Icons.list_alt_outlined, color: AppColors.text, size: 18),
+            icon: Icon(Icons.list_alt_outlined, color: AppColors.text, size: 18),
             label: Text('All suppliers', style: CrmTokens.body(color: AppColors.text, w: FontWeight.w600)),
           ),
         ],

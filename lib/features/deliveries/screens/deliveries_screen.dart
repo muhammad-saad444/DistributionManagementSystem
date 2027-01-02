@@ -155,8 +155,8 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
             constraints: const BoxConstraints(minWidth: 150),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(DateFormat('EEE, d MMM yyyy').format(_day),
-                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
-              Text(isToday ? 'today · invoices by sales date' : 'invoices by sales date', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+              Text(isToday ? 'today · invoices by sales date' : 'invoices by sales date', style: TextStyle(fontSize: 11, color: AppColors.muted)),
             ]),
           ),
         ),
@@ -254,10 +254,10 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
               contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               value: _picked.contains(i.id),
               onChanged: (v) => setState(() => v == true ? _picked.add(i.id) : _picked.remove(i.id)),
-              title: Text('#${i.number} · ${i.shop}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
+              title: Text('#${i.number} · ${i.shop}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
               subtitle: Text('${i.area.isEmpty ? '-' : i.area} · ${i.items.length} item${i.items.length == 1 ? '' : 's'}',
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
-              secondary: Text(_rs(i.amount), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
+                  style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+              secondary: Text(_rs(i.amount), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
             ),
           const SizedBox(height: 10),
           Padding(
@@ -329,7 +329,7 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
         Row(children: [
           Expanded(
             child: Text('Trip ${t.number}${t.vehicle.isEmpty ? '' : ' · ${t.vehicle}'}',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text)),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text)),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -344,7 +344,7 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
             '${inv.length} invoice${inv.length == 1 ? '' : 's'} · ${_rs(value)}',
             if (settled) '$delivered delivered · ${_rs(cash)} collected',
           ].join(' · '),
-          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          style: TextStyle(fontSize: 12, color: AppColors.muted),
         ),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -389,7 +389,7 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
         content: const Text('Its invoices go back to "To dispatch" so they can go on another trip.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep it')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.red), onPressed: () => Navigator.pop(c, true), child: const Text('Cancel trip')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.redFill), onPressed: () => Navigator.pop(c, true), child: const Text('Cancel trip')),
         ],
       ),
     );
@@ -415,9 +415,9 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
           child: Icon(icon, size: 15, color: AppColors.navy),
         ),
         const SizedBox(width: 10),
-        Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+        Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
         const SizedBox(width: 8),
-        Expanded(child: Text(note, style: const TextStyle(fontSize: 11.5, color: AppColors.muted), overflow: TextOverflow.ellipsis)),
+        Expanded(child: Text(note, style: TextStyle(fontSize: 11.5, color: AppColors.muted), overflow: TextOverflow.ellipsis)),
       ]);
 
   Widget _empty(IconData icon, String title, String text) => Padding(
@@ -425,9 +425,9 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 34, color: AppColors.muted),
           const SizedBox(height: 8),
-          Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+          Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 4),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
       );
 }
@@ -574,7 +574,7 @@ class _SettleTripScreenState extends State<SettleTripScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 820),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text(
+                Text(
                   'For each invoice: was it delivered? Enter the cash collected at the door; it goes into the shop\'s khata. '
                   'For a partly delivered invoice, record the goods that came back first.',
                   style: TextStyle(fontSize: 12.5, color: AppColors.muted),
@@ -589,7 +589,7 @@ class _SettleTripScreenState extends State<SettleTripScreen> {
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppColors.border))),
+          decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
           child: Center(
             heightFactor: 1, // a plain Center fills the whole screen in a bottom bar
             child: ConstrainedBox(
@@ -598,7 +598,7 @@ class _SettleTripScreenState extends State<SettleTripScreen> {
                 Expanded(
                   child: Text(
                     '${s.delivered} delivered · ${s.partial} partly · ${s.returned} not delivered\nCash collected ${_rs(s.cash)} of ${_rs(s.value)}',
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.text, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 12.5, color: AppColors.text, fontWeight: FontWeight.w600),
                   ),
                 ),
                 FilledButton.icon(
@@ -626,8 +626,8 @@ class _SettleTripScreenState extends State<SettleTripScreen> {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('#${i.number} · ${i.shop}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text)),
-              Text('${i.area.isEmpty ? '-' : i.area} · bill ${_rs(i.amount)}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+              Text('#${i.number} · ${i.shop}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text)),
+              Text('${i.area.isEmpty ? '-' : i.area} · bill ${_rs(i.amount)}', style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ]),
           ),
         ]),
@@ -647,13 +647,13 @@ class _SettleTripScreenState extends State<SettleTripScreen> {
               DeliveryOutcome.partial => AppColors.amberBg,
               DeliveryOutcome.returned => AppColors.redBg,
             },
-            side: const BorderSide(color: AppColors.border),
+            side: BorderSide(color: AppColors.border),
             visualDensity: VisualDensity.compact,
           ),
         ),
         const SizedBox(height: 10),
         if (o == DeliveryOutcome.returned)
-          const Text('All goods come back into stock and the bill is cancelled (recorded as a return).',
+          Text('All goods come back into stock and the bill is cancelled (recorded as a return).',
               style: TextStyle(fontSize: 12, color: AppColors.red))
         else
           Row(children: [

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import 'package:an_agency/core/ui/crm_ui.dart';
+import 'package:an_agency/core/ui/app_theme.dart';
 
 final hrMonthLabel = DateFormat('MMMM yyyy');
 final hrTime = DateFormat('hh:mm a');
@@ -15,7 +16,7 @@ Color attendanceColor(String status) => switch (status) {
       'late' => CrmTokens.amber,
       'half' => CrmTokens.blue,
       'absent' => CrmTokens.red,
-      'leave' => const Color(0xFF7C4DBA),
+      'leave' => AppColors.purple,
       'off' => CrmTokens.muted,
       _ => CrmTokens.muted,
     };
@@ -25,7 +26,7 @@ Color attendanceBg(String status) => switch (status) {
       'late' => CrmTokens.amberBg,
       'half' => CrmTokens.blueBg,
       'absent' => CrmTokens.redBg,
-      'leave' => const Color(0xFFF0E8FA),
+      'leave' => AppColors.purpleBg,
       _ => CrmTokens.bg,
     };
 
@@ -131,7 +132,7 @@ Future<bool> hrConfirm(BuildContext context, String title, String text, String y
       actions: [
         TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: danger ? CrmTokens.red : CrmTokens.navy, elevation: 0),
+          style: ElevatedButton.styleFrom(backgroundColor: danger ? AppColors.redFill : AppColors.navyFill, elevation: 0),
           onPressed: () => Navigator.pop(d, true),
           child: Text(yes, style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
         ),
@@ -143,7 +144,7 @@ Future<bool> hrConfirm(BuildContext context, String title, String text, String y
 
 /// Loading / error / content for a screen part that loads once.
 Widget hrLoading(Object? error, VoidCallback retry, {String what = 'HR data'}) {
-  if (error == null) return const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
+  if (error == null) return Center(child: CircularProgressIndicator(color: CrmTokens.navy));
   return Center(
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       CrmEmpty(icon: Icons.cloud_off, text: "Couldn't load $what. Check your connection."),

@@ -8,6 +8,7 @@ import 'package:an_agency/core/export/print_preview.dart';
 import 'package:an_agency/features/hr/data/hr_data.dart';
 import 'package:an_agency/features/hr/data/hr_pdf.dart';
 import 'package:an_agency/features/hr/screens/hr_ui.dart';
+import 'package:an_agency/core/ui/app_theme.dart';
 
 class PayrollTab extends StatefulWidget {
   const PayrollTab({super.key});
@@ -109,7 +110,7 @@ class _PayrollTabState extends State<PayrollTab> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.green, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.greenFill, elevation: 0),
               onPressed: () => Navigator.pop(d, true),
               child: Text('Paid', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
             ),
@@ -142,7 +143,7 @@ class _PayrollTabState extends State<PayrollTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
             onPressed: () => Navigator.pop(d, true),
             child: Text('Save', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
           ),
@@ -174,7 +175,7 @@ class _PayrollTabState extends State<PayrollTab> {
             setState(() => _month = m);
             _load();
           }),
-          if (_busy) const LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
+          if (_busy) LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
           const SizedBox(height: 12),
           if (!_loaded)
             SizedBox(height: 200, child: hrLoading(_error, _load, what: 'the salary sheet'))
@@ -189,7 +190,7 @@ class _PayrollTabState extends State<PayrollTab> {
 
   Widget _empty() => CrmCard(
         child: Column(children: [
-          const Icon(Icons.request_quote_outlined, size: 40, color: CrmTokens.muted),
+          Icon(Icons.request_quote_outlined, size: 40, color: CrmTokens.muted),
           const SizedBox(height: 8),
           Text('No salary sheet for ${hrMonthLabel.format(monthStart(_month))} yet.', style: CrmTokens.body()),
           const SizedBox(height: 4),
@@ -201,9 +202,9 @@ class _PayrollTabState extends State<PayrollTab> {
           ),
           const SizedBox(height: 12),
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
             onPressed: _busy ? null : _prepare,
-            icon: const Icon(Icons.calculate_outlined, color: CrmTokens.navyDark),
+            icon: Icon(Icons.calculate_outlined, color: CrmTokens.navyDark),
             label: Text('Prepare salary sheet', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
           ),
         ]),
@@ -228,7 +229,7 @@ class _PayrollTabState extends State<PayrollTab> {
                   title: 'Payslips ${hrMonthLabel.format(monthStart(run.month))}',
                   buildPdf: () => payslipsPdf(run.month, run.lines),
                   fileName: 'Payslips_${run.month}.pdf'),
-          icon: const Icon(Icons.print_outlined, color: CrmTokens.navy),
+          icon: Icon(Icons.print_outlined, color: CrmTokens.navy),
         ),
       ]),
       const SizedBox(height: 8),
@@ -254,11 +255,11 @@ class _PayrollTabState extends State<PayrollTab> {
         if (run.isDraft) ...[
           OutlinedButton.icon(
             onPressed: _busy ? null : _prepare,
-            icon: const Icon(Icons.refresh, color: CrmTokens.navy),
+            icon: Icon(Icons.refresh, color: CrmTokens.navy),
             label: Text('Recalculate', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
           ),
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
             onPressed: _busy || run.lines.isEmpty ? null : _finalise,
             icon: const Icon(Icons.lock_outline, color: Colors.white),
             label: Text('Finalise and issue payslips', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
@@ -266,14 +267,14 @@ class _PayrollTabState extends State<PayrollTab> {
         ] else ...[
           if (run.status == 'final')
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.green, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.greenFill, elevation: 0),
               onPressed: _busy ? null : _paid,
               icon: const Icon(Icons.payments_outlined, color: Colors.white),
               label: Text('Mark salaries paid', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
             ),
           OutlinedButton.icon(
             onPressed: _busy ? null : _reopen,
-            icon: const Icon(Icons.lock_open, color: CrmTokens.muted),
+            icon: Icon(Icons.lock_open, color: CrmTokens.muted),
             label: Text('Reopen', style: CrmTokens.body(color: CrmTokens.muted)),
           ),
         ],
@@ -311,7 +312,7 @@ class _PayrollTabState extends State<PayrollTab> {
           Text(crmRs(l.net), style: CrmTokens.body(size: 14, w: FontWeight.w700)),
           IconButton(
             tooltip: 'Payslip',
-            icon: const Icon(Icons.receipt_long_outlined, color: CrmTokens.navy, size: 20),
+            icon: Icon(Icons.receipt_long_outlined, color: CrmTokens.navy, size: 20),
             onPressed: () => showPrintPreview(context,
                 title: 'Payslip — ${l.name}',
                 buildPdf: () => payslipPdf(run.month, l),

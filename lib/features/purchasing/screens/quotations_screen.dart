@@ -86,7 +86,7 @@ class _QuotationsTabState extends State<QuotationsTab> {
           ]),
         );
       }
-      return const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
+      return Center(child: CircularProgressIndicator(color: CrmTokens.navy));
     }
     return RefreshIndicator(
       color: CrmTokens.navy,
@@ -108,7 +108,7 @@ class _QuotationsTabState extends State<QuotationsTab> {
             ),
             const SizedBox(width: 10),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
               onPressed: () => _edit(),
               icon: const Icon(Icons.add, color: Colors.white, size: 18),
               label: Text('Quotation', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
@@ -200,7 +200,7 @@ class _QuotationsTabState extends State<QuotationsTab> {
               ),
               if (isBest) ...[
                 const SizedBox(width: 6),
-                const CrmPill('Best price', color: CrmTokens.green, background: Colors.white),
+                CrmPill('Best price', color: CrmTokens.green, background: AppColors.surface),
               ],
             ]),
             const SizedBox(height: 2),
@@ -253,19 +253,19 @@ class _QuotationsTabState extends State<QuotationsTab> {
       ];
 
   Widget _status(Quotation q) {
-    if (q.isUsed) return const CrmPill('Bought', color: CrmTokens.blue, background: CrmTokens.blueBg);
-    if (q.isExpired) return const CrmPill('Expired', color: CrmTokens.muted, background: CrmTokens.bg);
+    if (q.isUsed) return CrmPill('Bought', color: CrmTokens.blue, background: CrmTokens.blueBg);
+    if (q.isExpired) return CrmPill('Expired', color: CrmTokens.muted, background: CrmTokens.bg);
     if (q.validUntil != null) {
       return CrmPill('Till ${crmDay.format(q.validUntil!)}', color: CrmTokens.green, background: CrmTokens.greenBg);
     }
-    return const CrmPill('Open', color: CrmTokens.green, background: CrmTokens.greenBg);
+    return CrmPill('Open', color: CrmTokens.green, background: CrmTokens.greenBg);
   }
 
   Future<void> _details(Quotation q) async {
     final action = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (sheet) => SafeArea(
         child: Padding(
@@ -312,12 +312,12 @@ class _QuotationsTabState extends State<QuotationsTab> {
               IconButton(
                 tooltip: 'Delete',
                 onPressed: () => Navigator.pop(sheet, 'delete'),
-                icon: const Icon(Icons.delete_outline, color: CrmTokens.red),
+                icon: Icon(Icons.delete_outline, color: CrmTokens.red),
               ),
               IconButton(
                 tooltip: 'Edit',
                 onPressed: () => Navigator.pop(sheet, 'edit'),
-                icon: const Icon(Icons.edit_outlined, color: CrmTokens.navy),
+                icon: Icon(Icons.edit_outlined, color: CrmTokens.navy),
               ),
               const Spacer(),
               if (Account.has('purchaseorders')) ...[
@@ -328,9 +328,9 @@ class _QuotationsTabState extends State<QuotationsTab> {
                 const SizedBox(width: 6),
               ],
               ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                 onPressed: () => Navigator.pop(sheet, 'buy'),
-                icon: const Icon(Icons.add_shopping_cart, color: CrmTokens.navyDark, size: 18),
+                icon: Icon(Icons.add_shopping_cart, color: CrmTokens.navyDark, size: 18),
                 label: Text('Make purchase', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
               ),
             ]),
@@ -372,7 +372,7 @@ class _QuotationsTabState extends State<QuotationsTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
             onPressed: () => Navigator.pop(d, true),
             child: Text(yes, style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
           ),
@@ -558,7 +558,7 @@ class _QuotationFormScreenState extends State<QuotationFormScreen> {
         ]),
       );
     } else if (_suppliers == null || _products == null) {
-      body = const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
+      body = Center(child: CircularProgressIndicator(color: CrmTokens.navy));
     } else {
       body = _form();
     }
@@ -641,7 +641,7 @@ class _QuotationFormScreenState extends State<QuotationFormScreen> {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => setState(() => _lines.add(_QLine())),
-                icon: const Icon(Icons.add, color: CrmTokens.navy),
+                icon: Icon(Icons.add, color: CrmTokens.navy),
                 label: Text('Add product', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
               ),
             ),
@@ -652,14 +652,14 @@ class _QuotationFormScreenState extends State<QuotationFormScreen> {
               height: 48,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: CrmTokens.amber,
+                  backgroundColor: AppColors.amberFill,
                   elevation: 0,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: _saving || suppliers.isEmpty ? null : _save,
                 icon: _saving
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
-                    : const Icon(Icons.check, color: CrmTokens.navyDark),
+                    ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
+                    : Icon(Icons.check, color: CrmTokens.navyDark),
                 label: Text('Save quotation', style: CrmTokens.body(size: 14, color: CrmTokens.navyDark, w: FontWeight.w700)),
               ),
             ),
@@ -702,7 +702,7 @@ class _QuotationFormScreenState extends State<QuotationFormScreen> {
               IconButton(
                 tooltip: 'Remove line',
                 onPressed: () => setState(() => _lines.remove(line)),
-                icon: const Icon(Icons.close, color: CrmTokens.muted),
+                icon: Icon(Icons.close, color: CrmTokens.muted),
               ),
           ]),
           const SizedBox(height: 8),

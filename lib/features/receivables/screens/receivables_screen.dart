@@ -21,7 +21,7 @@ final _money = NumberFormat('#,##0');
 String _rs(num v) => 'Rs ${_money.format(v.round())}';
 
 // One colour per age bucket: fresh to worrying.
-const _bucketColors = [AppColors.green, AppColors.blue, AppColors.amber, AppColors.red];
+List<Color> get _bucketColors => [AppColors.green, AppColors.blue, AppColors.amber, AppColors.red];
 
 enum _View { shops, bookers, areas }
 
@@ -212,7 +212,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
                     margin: EdgeInsets.zero,
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
-                      leading: const Icon(Icons.flag_outlined, color: AppColors.navy),
+                      leading: Icon(Icons.flag_outlined, color: AppColors.navy),
                       title: const Text('Opening balances', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                       subtitle: Text('Set what each shop already owed, by hand or from Excel', style: _small()),
                       trailing: const Icon(Icons.chevron_right),
@@ -361,9 +361,9 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
       showSelectedIcon: false,
       onSelectionChanged: (s) => setState(() => _view = s.first),
       style: SegmentedButton.styleFrom(
-        selectedBackgroundColor: AppColors.navy,
+        selectedBackgroundColor: AppColors.navyFill,
         selectedForegroundColor: Colors.white,
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
     );
     Widget drop<T>(String label, T? value, Map<T, String> items, void Function(T?) on) => SizedBox(
@@ -422,7 +422,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
   Widget _shopList(List<ShopReceivable> rows, bool wide) {
     final head = wide ? 1 : 0;
     return DecoratedSliver(
-      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(AppRadius.card)),
+      decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(AppRadius.card)),
       sliver: SliverList.builder(
         itemCount: rows.length + head * 2,
         itemBuilder: (context, n) {
@@ -621,16 +621,16 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 40, color: AppColors.muted),
           const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.text)),
+          Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 4),
           Text(text, textAlign: TextAlign.center, style: _small()),
           if (action != null) ...[const SizedBox(height: 12), action],
         ]),
       );
 
-  TextStyle _caps() => const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: AppColors.muted);
-  TextStyle _small({Color color = AppColors.muted, FontWeight w = FontWeight.w400, double size = 12.5}) =>
-      TextStyle(fontSize: size, fontWeight: w, color: color);
+  TextStyle _caps() => TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: AppColors.muted);
+  TextStyle _small({Color? color, FontWeight w = FontWeight.w400, double size = 12.5}) =>
+      TextStyle(fontSize: size, fontWeight: w, color: color ?? AppColors.muted);
 }
 
 // =============================================================================

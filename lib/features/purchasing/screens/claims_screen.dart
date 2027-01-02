@@ -101,7 +101,7 @@ class _ClaimsTabState extends State<ClaimsTab> {
     if (_unclaimedFailed) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       CrmSectionTitle('Not claimed yet',
-          trailing: u == null ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy)) : null),
+          trailing: u == null ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy)) : null),
       if (u != null && u.isEmpty)
         Text('Nothing waiting: every free good and damaged return so far is in a claim.',
             style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
@@ -155,7 +155,7 @@ class _ClaimsTabState extends State<ClaimsTab> {
           ]),
         );
       }
-      return const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
+      return Center(child: CircularProgressIndicator(color: CrmTokens.navy));
     }
     final open = claims.where((c) => !c.isClosed).toList();
     final year = DateTime(DateTime.now().year);
@@ -197,7 +197,7 @@ class _ClaimsTabState extends State<ClaimsTab> {
           Align(
             alignment: Alignment.centerLeft,
             child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
               onPressed: _new,
               icon: const Icon(Icons.add, color: Colors.white, size: 18),
               label: Text('New claim', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
@@ -232,10 +232,10 @@ class _ClaimsTabState extends State<ClaimsTab> {
                 label: Text('$label ($count)',
                     style: CrmTokens.body(size: 12, w: FontWeight.w600, color: _show == label ? Colors.white : CrmTokens.navy)),
                 selected: _show == label,
-                selectedColor: CrmTokens.navy,
-                backgroundColor: Colors.white,
+                selectedColor: AppColors.navyFill,
+                backgroundColor: AppColors.surface,
                 showCheckmark: false,
-                side: const BorderSide(color: CrmTokens.border),
+                side: BorderSide(color: CrmTokens.border),
                 onSelected: (_) => setState(() => _show = label),
               ),
           ]),
@@ -321,7 +321,7 @@ Future<void> showClaim(BuildContext context, Claim c, {required VoidCallback onC
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(
@@ -391,7 +391,7 @@ Future<void> showClaim(BuildContext context, Claim c, {required VoidCallback onC
                   ),
                   trailing: IconButton(
                     tooltip: 'Remove (recorded by mistake)',
-                    icon: const Icon(Icons.close, size: 18, color: CrmTokens.muted),
+                    icon: Icon(Icons.close, size: 18, color: CrmTokens.muted),
                     onPressed: () async {
                       final ok = await _confirm(ctx, 'Remove this receipt?',
                           '${crmRs(s.amount)} on ${crmDay.format(s.date)} will no longer count against the claim.');
@@ -405,12 +405,12 @@ Future<void> showClaim(BuildContext context, Claim c, {required VoidCallback onC
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 12)),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 12)),
                   onPressed: () async {
                     final s = await _askSettlement(ctx, c);
                     if (s != null && ctx.mounted) await run(ctx, () => addClaimSettlement(c, s), 'Recorded ${crmRs(s.amount)} against the claim');
                   },
-                  icon: const Icon(Icons.call_received, color: CrmTokens.navyDark),
+                  icon: Icon(Icons.call_received, color: CrmTokens.navyDark),
                   label: Text('Record what they gave', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
                 ),
               ),
@@ -432,7 +432,7 @@ Future<void> showClaim(BuildContext context, Claim c, {required VoidCallback onC
                   final ok = await _confirm(ctx, 'Delete this claim?', 'Nothing has been received against it.');
                   if (ok && ctx.mounted) await run(ctx, () => deleteClaim(c), 'Claim deleted');
                 },
-                icon: const Icon(Icons.delete_outline, color: CrmTokens.red, size: 18),
+                icon: Icon(Icons.delete_outline, color: CrmTokens.red, size: 18),
                 label: Text('Delete claim', style: CrmTokens.body(color: CrmTokens.red)),
               ),
           ],
@@ -523,10 +523,10 @@ class _SettlementDialogState extends State<_SettlementDialog> {
                 label: Text(m == claimAdjusted ? 'Credit note (lowers our bill)' : m,
                     style: CrmTokens.body(size: 12, w: FontWeight.w600, color: _how == m ? Colors.white : CrmTokens.navy)),
                 selected: _how == m,
-                selectedColor: CrmTokens.navy,
-                backgroundColor: Colors.white,
+                selectedColor: AppColors.navyFill,
+                backgroundColor: AppColors.surface,
                 showCheckmark: false,
-                side: const BorderSide(color: CrmTokens.border),
+                side: BorderSide(color: CrmTokens.border),
                 onSelected: (_) => setState(() => _how = m),
               ),
           ]),
@@ -748,10 +748,10 @@ class _ClaimFormScreenState extends State<ClaimFormScreen> {
                   ChoiceChip(
                     label: Text(k.label, style: CrmTokens.body(size: 12, w: FontWeight.w600, color: _kind == k ? Colors.white : CrmTokens.navy)),
                     selected: _kind == k,
-                    selectedColor: CrmTokens.navy,
-                    backgroundColor: Colors.white,
+                    selectedColor: AppColors.navyFill,
+                    backgroundColor: AppColors.surface,
                     showCheckmark: false,
-                    side: const BorderSide(color: CrmTokens.border),
+                    side: BorderSide(color: CrmTokens.border),
                     onSelected: (_) => setState(() {
                       _kind = k;
                       _workedOut = false;
@@ -787,11 +787,11 @@ class _ClaimFormScreenState extends State<ClaimFormScreen> {
                 Expanded(child: Text('Lines', style: CrmTokens.display(size: 14, w: FontWeight.w600))),
                 if (_kind.fromSales)
                   ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                     onPressed: _working ? null : _workOut,
                     icon: _working
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
-                        : const Icon(Icons.calculate_outlined, color: CrmTokens.navyDark, size: 18),
+                        ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
+                        : Icon(Icons.calculate_outlined, color: CrmTokens.navyDark, size: 18),
                     label: Text('Work out from sales', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
                   ),
               ]),
@@ -843,7 +843,7 @@ class _ClaimFormScreenState extends State<ClaimFormScreen> {
                     IconButton(
                       tooltip: 'Remove line',
                       onPressed: () => setState(() => _lines.removeAt(i)),
-                      icon: const Icon(Icons.close, size: 18, color: CrmTokens.muted),
+                      icon: Icon(Icons.close, size: 18, color: CrmTokens.muted),
                     ),
                   ]),
                 ),
@@ -878,7 +878,7 @@ class _ClaimFormScreenState extends State<ClaimFormScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14)),
               onPressed: _saving ? null : _save,
               child: Text(_saving ? 'Saving…' : 'Save claim', style: CrmTokens.body(color: Colors.white, w: FontWeight.w700)),
             ),

@@ -8,14 +8,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
-  static const error = AppColors.red;
+  static Color get navy => AppColors.navy;
+  static Color get navyDark => AppColors.navyDark;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
+  static Color get error => AppColors.red;
 }
 
 class AllocateCustomerPage extends StatefulWidget {
@@ -110,7 +110,7 @@ class _AllocateCustomerPageState extends State<AllocateCustomerPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg, style: GoogleFonts.inter()),
-        backgroundColor: err ? _Tokens.error : _Tokens.navy,
+        backgroundColor: err ? AppColors.redFill : AppColors.navyFill,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
@@ -169,7 +169,7 @@ class _AllocateCustomerPageState extends State<AllocateCustomerPage> {
                   onChanged: (val) => setState(() => _selectedUser = val),
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: AppColors.surface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
                       borderSide: BorderSide(color: _Tokens.border),
@@ -211,7 +211,7 @@ class _AllocateCustomerPageState extends State<AllocateCustomerPage> {
 
                   return Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surface,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: _Tokens.border),
                       boxShadow: [
@@ -239,7 +239,7 @@ class _AllocateCustomerPageState extends State<AllocateCustomerPage> {
                             style: GoogleFonts.inter(fontSize: 12.5, color: _Tokens.muted),
                           ),
                           value: _isCustomerSelected(name),
-                          activeColor: _Tokens.amber,
+                          activeColor: AppColors.amberFill,
                           checkColor: _Tokens.navyDark,
                           onChanged: (_) => _toggleCustomerSelection(name),
                         );
@@ -257,7 +257,7 @@ class _AllocateCustomerPageState extends State<AllocateCustomerPage> {
               child: ElevatedButton.icon(
                 onPressed: _loading ? null : _allocateCustomers,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _Tokens.amber,
+                  backgroundColor: AppColors.amberFill,
                   foregroundColor: _Tokens.navyDark,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 14),
@@ -315,7 +315,7 @@ class _AllocateCustomerPageState extends State<AllocateCustomerPage> {
 
                       return Container(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: _Tokens.border),
                           boxShadow: [

@@ -20,7 +20,7 @@ class SavedNote extends StatelessWidget {
           Expanded(
             child: Text(
               failed ? "Couldn't get the newest figures. These were saved earlier." : 'Saved figures. Getting the newest…',
-              style: const TextStyle(fontSize: 12.5, color: AppColors.navy, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 12.5, color: AppColors.navy, fontWeight: FontWeight.w600),
             ),
           ),
         ]),

@@ -66,7 +66,7 @@ class _ViewSuppliersScreenState extends State<ViewSuppliersScreen> {
       body = Center(
         child: _error != null
             ? OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy)))
-            : const CircularProgressIndicator(color: CrmTokens.navy),
+            : CircularProgressIndicator(color: CrmTokens.navy),
       );
     } else {
       final list = _visible;
@@ -138,7 +138,7 @@ class _ViewSuppliersScreenState extends State<ViewSuppliersScreen> {
               Flexible(child: Text(s.display, style: CrmTokens.body(size: 14.5, w: FontWeight.w700), overflow: TextOverflow.ellipsis)),
               if (!s.active) ...[
                 const SizedBox(width: 8),
-                const CrmPill('Inactive', color: CrmTokens.muted),
+                CrmPill('Inactive', color: CrmTokens.muted),
               ],
             ]),
             const SizedBox(height: 3),
@@ -151,7 +151,7 @@ class _ViewSuppliersScreenState extends State<ViewSuppliersScreen> {
             ]),
           ]),
         ),
-        const Icon(Icons.edit_outlined, color: CrmTokens.muted, size: 20),
+        Icon(Icons.edit_outlined, color: CrmTokens.muted, size: 20),
       ]),
     );
   }

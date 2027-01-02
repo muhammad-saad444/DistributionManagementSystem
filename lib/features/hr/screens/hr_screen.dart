@@ -206,7 +206,7 @@ class _HrSettingsTabState extends State<HrSettingsTab> {
                         onSelected: (v) => setState(() => _leave[i] = (_leave[i].$1, _leave[i].$2, v)),
                       ),
                       IconButton(
-                          icon: const Icon(Icons.close, color: CrmTokens.muted),
+                          icon: Icon(Icons.close, color: CrmTokens.muted),
                           onPressed: () => setState(() => _leave.removeAt(i))),
                     ]),
                   ),
@@ -214,7 +214,7 @@ class _HrSettingsTabState extends State<HrSettingsTab> {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: () => setState(() => _leave.add((TextEditingController(), TextEditingController(), true))),
-                    icon: const Icon(Icons.add, color: CrmTokens.navy),
+                    icon: Icon(Icons.add, color: CrmTokens.navy),
                     label: Text('Add leave type', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
                   ),
                 ),
@@ -260,14 +260,14 @@ class _HrSettingsTabState extends State<HrSettingsTab> {
                       const SizedBox(width: 6),
                       SizedBox(width: 90, child: HrField(_slabs[i].$3, '%', number: true)),
                       IconButton(
-                          icon: const Icon(Icons.close, color: CrmTokens.muted),
+                          icon: Icon(Icons.close, color: CrmTokens.muted),
                           onPressed: () => setState(() => _slabs.removeAt(i))),
                     ]),
                   ),
                 Row(children: [
                   TextButton.icon(
                     onPressed: () => setState(() => _slabs.add((TextEditingController(), TextEditingController(), TextEditingController()))),
-                    icon: const Icon(Icons.add, color: CrmTokens.navy),
+                    icon: Icon(Icons.add, color: CrmTokens.navy),
                     label: Text('Add slab', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
                   ),
                   const Spacer(),
@@ -295,9 +295,9 @@ class _HrSettingsTabState extends State<HrSettingsTab> {
             SizedBox(
               height: 48,
               child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                 onPressed: _saving ? null : _save,
-                icon: const Icon(Icons.check, color: CrmTokens.navyDark),
+                icon: Icon(Icons.check, color: CrmTokens.navyDark),
                 label: Text('Save settings', style: CrmTokens.body(size: 14, color: CrmTokens.navyDark, w: FontWeight.w700)),
               ),
             ),

@@ -284,7 +284,7 @@ Future<bool> ensureOpenPeriod(BuildContext context, DateTime? day) async {
   await showDialog<void>(
     context: context,
     builder: (c) => AlertDialog(
-      icon: const Icon(Icons.lock_outline, color: AppColors.navy),
+      icon: Icon(Icons.lock_outline, color: AppColors.navy),
       title: const Text('Books are closed'),
       content: Text(
         'The books are closed up to ${_day.format(until!)}, so records dated ${_day.format(day!)} can\'t be '
@@ -323,13 +323,13 @@ Future<String?> askLockReason(BuildContext context, InvoiceLock lock, {required 
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, set) => AlertDialog(
-        icon: const Icon(Icons.lock_outline, color: AppColors.amberDark),
+        icon: Icon(Icons.lock_outline, color: AppColors.amberDark),
         title: Text('This invoice $why'),
         content: SizedBox(
           width: 420,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('To $doing it, write why. The reason is kept in the audit log with your name.',
-                style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                style: TextStyle(fontSize: 13, color: AppColors.muted)),
             const SizedBox(height: 12),
             TextField(
               controller: ctrl,

@@ -104,12 +104,12 @@ class _ReturnSheetState extends State<_ReturnSheet> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('Return goods · Invoice #${widget.invoice['invoiceNumber'] ?? ''}',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.text)),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.text)),
               const SizedBox(height: 2),
               Text(
                 '${widget.invoice['customer'] ?? ''}'
                 '${factor < 0.999 ? ' · this invoice had ${((1 - factor) * 100).toStringAsFixed(1)}% discount, so the refund is after discount' : ''}',
-                style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                style: TextStyle(fontSize: 12.5, color: AppColors.muted),
               ),
               const SizedBox(height: 14),
               for (var i = 0; i < _items.length; i++) ...[
@@ -128,19 +128,19 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Refund to the shop', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                      Text('Refund to the shop', style: TextStyle(fontSize: 12, color: AppColors.muted)),
                       Text(refund == null ? '—' : 'Rs ${_money.format(refund.round())}',
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.text)),
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.text)),
                     ]),
                   ),
                   if (damaged > 0)
                     Text('${_money.format(damaged)} unit${damaged == 1 ? '' : 's'} written off\n(not back in stock)',
-                        textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: AppColors.amberDark, fontWeight: FontWeight.w600)),
+                        textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: AppColors.amberDark, fontWeight: FontWeight.w600)),
                 ]),
               ),
               if ((_error ?? problem) != null) ...[
                 const SizedBox(height: 8),
-                Text(_error ?? problem!, style: const TextStyle(fontSize: 12.5, color: AppColors.red)),
+                Text(_error ?? problem!, style: TextStyle(fontSize: 12.5, color: AppColors.red)),
               ],
               const SizedBox(height: 16),
               Row(children: [
@@ -170,7 +170,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: done ? AppColors.bg : Colors.white,
+        color: done ? AppColors.bg : AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.border),
       ),
@@ -179,10 +179,10 @@ class _ReturnSheetState extends State<_ReturnSheet> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text((it['Product Name'] ?? 'Item').toString(),
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.text)),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.text)),
               Text(
                 'Sold ${_money.format(sold)} · returned ${_money.format(back)} · ${done ? 'nothing left to return' : '${_money.format(left)} can come back'} · TP ${it['TP'] ?? '-'}',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                style: TextStyle(fontSize: 11.5, color: AppColors.muted),
               ),
             ]),
           ),
@@ -213,7 +213,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
             style: SegmentedButton.styleFrom(
               selectedBackgroundColor: _cond[i].backToStock ? AppColors.greenBg : AppColors.amberBg,
               selectedForegroundColor: _cond[i].backToStock ? AppColors.green : AppColors.amberDark,
-              side: const BorderSide(color: AppColors.border),
+              side: BorderSide(color: AppColors.border),
               visualDensity: VisualDensity.compact,
               textStyle: const TextStyle(fontSize: 12),
             ),

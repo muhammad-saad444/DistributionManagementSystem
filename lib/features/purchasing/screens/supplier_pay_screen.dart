@@ -102,18 +102,18 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
   Future<void> _attach() async {
     final pdf = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
-            leading: const Icon(Icons.photo_camera_outlined, color: CrmTokens.navy),
+            leading: Icon(Icons.photo_camera_outlined, color: CrmTokens.navy),
             title: Text('Photo or screenshot', style: CrmTokens.body(w: FontWeight.w600)),
             subtitle: Text('Take a photo, or choose one from the gallery', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
             onTap: () => Navigator.pop(ctx, false),
           ),
           ListTile(
-            leading: const Icon(Icons.picture_as_pdf_outlined, color: CrmTokens.navy),
+            leading: Icon(Icons.picture_as_pdf_outlined, color: CrmTokens.navy),
             title: Text('PDF file', style: CrmTokens.body(w: FontWeight.w600)),
             subtitle: Text('A bank receipt saved as PDF (up to 900 KB)', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
             onTap: () => Navigator.pop(ctx, true),
@@ -207,7 +207,7 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
           ? Center(
               child: _error != null
                   ? OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy)))
-                  : const CircularProgressIndicator(color: CrmTokens.navy),
+                  : CircularProgressIndicator(color: CrmTokens.navy),
             )
           : _form(book),
     );
@@ -240,7 +240,7 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
               dense: true,
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              activeColor: CrmTokens.navy,
+              activeColor: AppColors.navyFill,
               value: _payOpening,
               onChanged: (v) => setState(() {
                 _payOpening = v == true;
@@ -256,7 +256,7 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
               dense: true,
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              activeColor: CrmTokens.navy,
+              activeColor: AppColors.navyFill,
               value: _picked.contains(p.id),
               onChanged: (v) => setState(() {
                 v == true ? _picked.add(p.id) : _picked.remove(p.id);
@@ -299,10 +299,10 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
             ChoiceChip(
               label: Text(m, style: CrmTokens.body(w: FontWeight.w600, color: _method == m ? Colors.white : CrmTokens.navy)),
               selected: _method == m,
-              selectedColor: CrmTokens.navy,
-              backgroundColor: Colors.white,
+              selectedColor: AppColors.navyFill,
+              backgroundColor: AppColors.surface,
               showCheckmark: false,
-              side: const BorderSide(color: CrmTokens.border),
+              side: BorderSide(color: CrmTokens.border),
               onSelected: (_) => setState(() => _method = m),
             ),
         ]),
@@ -317,14 +317,14 @@ class _SupplierPayScreenState extends State<SupplierPayScreen> {
           height: 48,
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: CrmTokens.amber,
+              backgroundColor: AppColors.amberFill,
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: _saving ? null : _save,
             icon: _saving
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
-                : const Icon(Icons.verified_outlined, color: CrmTokens.navyDark),
+                ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
+                : Icon(Icons.verified_outlined, color: CrmTokens.navyDark),
             label: Text('Save payment', style: CrmTokens.body(size: 14, color: CrmTokens.navyDark, w: FontWeight.w700)),
           ),
         ),
@@ -468,7 +468,7 @@ Future<void> showSupplierPayment(BuildContext context, SupplierPayment p, {requi
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(
@@ -508,7 +508,7 @@ Future<void> showSupplierPayment(BuildContext context, SupplierPayment p, {requi
               Row(children: [
                 Expanded(
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.green, elevation: 0),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.greenFill, elevation: 0),
                     onPressed: () async {
                       try {
                         await setSupplierChequeStatus(p, cleared: true);
@@ -534,7 +534,7 @@ Future<void> showSupplierPayment(BuildContext context, SupplierPayment p, {requi
                           actions: [
                             TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
                             ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.red, elevation: 0),
+                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.redFill, elevation: 0),
                               onPressed: () => Navigator.pop(d, true),
                               child: Text('Bounced', style: CrmTokens.body(color: Colors.white, w: FontWeight.w700)),
                             ),
@@ -563,7 +563,7 @@ Future<void> showSupplierPayment(BuildContext context, SupplierPayment p, {requi
                   Navigator.pop(ctx);
                   await onDelete();
                 },
-                icon: const Icon(Icons.delete_outline, color: CrmTokens.red),
+                icon: Icon(Icons.delete_outline, color: CrmTokens.red),
                 label: Text('Delete payment', style: CrmTokens.body(color: CrmTokens.red, w: FontWeight.w600)),
               ),
             ),

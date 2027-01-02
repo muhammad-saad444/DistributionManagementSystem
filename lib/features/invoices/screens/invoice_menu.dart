@@ -12,14 +12,14 @@ import 'package:an_agency/features/invoices/screens/invoice_detail.dart';
 // class per file.
 // ---------------------------------------------------------------------------
 class _Tokens {
-  static const navySlate = AppColors.navyMid;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const textPrimary = AppColors.text;
-  static const textSecondary = AppColors.muted;
-  static const border = AppColors.border;
-  static const error = AppColors.red;
-  static const navySlateBg = AppColors.blueBg;
+  static Color get navySlate => AppColors.navyMid;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get textPrimary => AppColors.text;
+  static Color get textSecondary => AppColors.muted;
+  static Color get border => AppColors.border;
+  static Color get error => AppColors.red;
+  static Color get navySlateBg => AppColors.blueBg;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w600}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textPrimary, height: 1.2);
@@ -137,7 +137,7 @@ class _InvoiceMenuPageState extends State<InvoiceMenuPage> {
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _Tokens.border),
                   boxShadow: [

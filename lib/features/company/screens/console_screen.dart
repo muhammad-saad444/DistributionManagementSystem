@@ -5,6 +5,7 @@ import 'package:an_agency/core/ui/app_theme.dart';
 import 'package:flutter/material.dart';
 
 import 'package:an_agency/app/admin_home.dart';
+import 'package:an_agency/core/ui/appearance_picker.dart';
 import 'package:an_agency/core/ui/crm_ui.dart';
 import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/features/users/screens/add_user_dialog.dart';
@@ -60,21 +61,22 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Row(children: [
-          const Icon(Icons.hub_outlined, color: CrmTokens.amber),
+          Icon(Icons.hub_outlined, color: CrmTokens.amber),
           const SizedBox(width: 10),
           Text('depotOS Console', style: CrmTokens.display(size: 18, color: AppColors.text, w: FontWeight.w600)),
         ]),
         actions: [
-          IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh, color: AppColors.text)),
+          const AppearanceButton(),
+          IconButton(tooltip: 'Refresh', onPressed: _load, icon: Icon(Icons.refresh, color: AppColors.text)),
           TextButton.icon(
             onPressed: widget.onSignOut,
-            icon: const Icon(Icons.logout, color: AppColors.text, size: 18),
+            icon: Icon(Icons.logout, color: AppColors.text, size: 18),
             label: Text('Sign out', style: CrmTokens.body(color: AppColors.text)),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: CrmTokens.amber,
+        backgroundColor: AppColors.amberFill,
         foregroundColor: CrmTokens.navyDark,
         onPressed: _create,
         icon: const Icon(Icons.add_business),
@@ -87,7 +89,7 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
                       const CrmEmpty(icon: Icons.cloud_off, text: "Couldn't load companies."),
                       OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy))),
                     ])
-                  : const CircularProgressIndicator(color: CrmTokens.navy),
+                  : CircularProgressIndicator(color: CrmTokens.navy),
             )
           : Center(
               child: ConstrainedBox(
@@ -124,12 +126,12 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
                                 ]),
                               ),
                               if (c.legacyData)
-                                const Padding(
+                                Padding(
                                   padding: EdgeInsets.only(right: 6),
                                   child: CrmPill('Data not moved yet', color: CrmTokens.amber, background: CrmTokens.amberBg),
                                 ),
-                              if (c.suspended) const CrmPill('Suspended', color: CrmTokens.red, background: CrmTokens.redBg),
-                              const Icon(Icons.chevron_right, color: CrmTokens.muted),
+                              if (c.suspended) CrmPill('Suspended', color: CrmTokens.red, background: CrmTokens.redBg),
+                              Icon(Icons.chevron_right, color: CrmTokens.muted),
                             ]),
                           ),
                         ),
@@ -222,7 +224,7 @@ class _NewCompanyDialogState extends State<_NewCompanyDialog> {
               CheckboxListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                activeColor: CrmTokens.navy,
+                activeColor: AppColors.navyFill,
                 value: _modules.contains(m),
                 onChanged: (v) => setState(() => v == true ? _modules.add(m) : _modules.remove(m)),
                 title: Text(moduleLabel(m), style: CrmTokens.body()),
@@ -234,7 +236,7 @@ class _NewCompanyDialogState extends State<_NewCompanyDialog> {
       actions: [
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text('Cancel', style: CrmTokens.body())),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
           onPressed: _saving ? null : _save,
           child: Text(_saving ? 'Creating…' : 'Create', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
         ),
@@ -313,7 +315,7 @@ class _CompanyDetailScreenState extends State<CompanyDetailScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: suspend ? CrmTokens.red : CrmTokens.amber, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: suspend ? AppColors.redFill : AppColors.amberFill, elevation: 0),
             onPressed: () => Navigator.pop(d, true),
             child: Text(suspend ? 'Suspend' : 'Reactivate',
                 style: CrmTokens.body(w: FontWeight.w700, color: suspend ? Colors.white : CrmTokens.navyDark)),
@@ -358,7 +360,7 @@ class _CompanyDetailScreenState extends State<CompanyDetailScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
             onPressed: () => Navigator.pop(d, true),
             child: Text('Move data', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
           ),
@@ -389,13 +391,13 @@ class _CompanyDetailScreenState extends State<CompanyDetailScreen> {
       MaterialPageRoute(
         builder: (_) => Column(children: [
           Material(
-            color: CrmTokens.amber,
+            color: AppColors.amberFill,
             child: SafeArea(
               bottom: false,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: Row(children: [
-                  const Icon(Icons.visibility_outlined, size: 18, color: CrmTokens.navyDark),
+                  Icon(Icons.visibility_outlined, size: 18, color: CrmTokens.navyDark),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text('Super admin: viewing ${_c.name}',
@@ -404,7 +406,7 @@ class _CompanyDetailScreenState extends State<CompanyDetailScreen> {
                   Builder(
                     builder: (ctx) => TextButton.icon(
                       onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.arrow_back, size: 18, color: CrmTokens.navyDark),
+                      icon: Icon(Icons.arrow_back, size: 18, color: CrmTokens.navyDark),
                       label: Text('Back to console', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
                     ),
                   ),
@@ -434,9 +436,9 @@ class _CompanyDetailScreenState extends State<CompanyDetailScreen> {
             children: [
               Wrap(spacing: 8, runSpacing: 8, children: [
                 ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                   onPressed: _openAdminPanel,
-                  icon: const Icon(Icons.dashboard_outlined, color: CrmTokens.navyDark, size: 18),
+                  icon: Icon(Icons.dashboard_outlined, color: CrmTokens.navyDark, size: 18),
                   label: Text('Open admin panel', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
                 ),
                 OutlinedButton.icon(
@@ -459,13 +461,13 @@ class _CompanyDetailScreenState extends State<CompanyDetailScreen> {
                     const SizedBox(height: 10),
                     if (_moveProgress != null)
                       Row(children: [
-                        const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy)),
+                        SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navy)),
                         const SizedBox(width: 10),
                         Expanded(child: Text(_moveProgress!, style: CrmTokens.body(color: CrmTokens.muted))),
                       ])
                     else
                       ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
                         onPressed: _moveData,
                         icon: const Icon(Icons.drive_file_move_outline, color: Colors.white, size: 18),
                         label: Text('Move data into ${_c.name}', style: CrmTokens.body(color: Colors.white, w: FontWeight.w700)),
@@ -480,7 +482,7 @@ class _CompanyDetailScreenState extends State<CompanyDetailScreen> {
                   for (final m in allModules)
                     CheckboxListTile(
                       dense: true,
-                      activeColor: CrmTokens.navy,
+                      activeColor: AppColors.navyFill,
                       value: _modules.contains(m),
                       onChanged: (v) => setState(() => v == true ? _modules.add(m) : _modules.remove(m)),
                       title: Text(moduleLabel(m), style: CrmTokens.body()),
@@ -498,7 +500,7 @@ class _CompanyDetailScreenState extends State<CompanyDetailScreen> {
                     ),
                     const Spacer(),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                       onPressed: _saving ? null : _saveSettings,
                       child: Text('Save', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
                     ),
@@ -508,11 +510,11 @@ class _CompanyDetailScreenState extends State<CompanyDetailScreen> {
               CrmSectionTitle('People',
                   trailing: TextButton.icon(
                     onPressed: _addUser,
-                    icon: const Icon(Icons.person_add_alt, size: 18, color: CrmTokens.navy),
+                    icon: Icon(Icons.person_add_alt, size: 18, color: CrmTokens.navy),
                     label: Text('Add user', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
                   )),
               if (users == null)
-                const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: CrmTokens.navy)))
+                Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: CrmTokens.navy)))
               else ...[
                 if (users.isEmpty)
                   const CrmEmpty(icon: Icons.people_outline, text: "Nobody yet. Add the company admin's login (role: Owner)."),
@@ -528,13 +530,13 @@ class _CompanyDetailScreenState extends State<CompanyDetailScreen> {
                             Text(u.email, style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
                           ]),
                         ),
-                        if (!u.isActive) const CrmPill('Switched off', color: CrmTokens.red, background: CrmTokens.redBg),
+                        if (!u.isActive) CrmPill('Switched off', color: CrmTokens.red, background: CrmTokens.redBg),
                         const SizedBox(width: 6),
                         CrmPill(roleLabel(u.role), color: CrmTokens.navy, background: CrmTokens.blueBg),
                         IconButton(
                           tooltip: 'Send password reset email',
                           onPressed: () => _resetPassword(u),
-                          icon: const Icon(Icons.lock_reset, size: 18, color: CrmTokens.muted),
+                          icon: Icon(Icons.lock_reset, size: 18, color: CrmTokens.muted),
                         ),
                       ]),
                     ),

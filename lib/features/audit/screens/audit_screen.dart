@@ -92,7 +92,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        icon: const Icon(Icons.lock_outline, color: AppColors.navy),
+        icon: Icon(Icons.lock_outline, color: AppColors.navy),
         title: Text('Close the books up to ${_dayShort.format(day)}?'),
         content: const SizedBox(
           width: 440,
@@ -121,7 +121,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.redFill),
             onPressed: () => Navigator.pop(c, true),
             child: const Text('Reopen'),
           ),
@@ -239,7 +239,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
             : closed == null
                 ? 'The books are open'
                 : 'Books closed up to ${_dayShort.format(closed)}',
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text),
+        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text),
       ),
       const SizedBox(height: 3),
       Text(
@@ -247,7 +247,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
             ? 'Close a month once its figures are checked: nothing dated in it can be changed after that.'
             : 'Nothing dated on or before this day can be added, changed or deleted. Paid and delivered invoices '
                 'need a reason to change, which shows below.',
-        style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+        style: TextStyle(fontSize: 12.5, color: AppColors.muted),
       ),
     ]);
     final buttons = Wrap(spacing: 8, runSpacing: 8, children: [
@@ -343,7 +343,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
           color: AppColors.bg,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
           child: Text(_dayHead.format(d).toUpperCase(),
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: .4)),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: .4)),
         ));
       } else {
         rows.add(const Divider(height: 1, indent: 20, endIndent: 20));
@@ -361,7 +361,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
               DropdownButton<String?>(
                 value: _person,
                 underline: const SizedBox(),
-                style: const TextStyle(fontSize: 13, color: AppColors.text),
+                style: TextStyle(fontSize: 13, color: AppColors.text),
                 items: [
                   const DropdownMenuItem(value: null, child: Text('Everyone')),
                   for (final p in people) DropdownMenuItem(value: p, child: Text(p)),
@@ -423,12 +423,12 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text(e.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.text)),
+              Text(e.title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.text)),
               _pill(AuditAction.label(e.action), fg, bg),
             ]),
             const SizedBox(height: 3),
             Text('${e.byName.isEmpty ? 'Unknown' : e.byName} · ${_time.format(e.at)} · ${e.area.label}',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
             if (e.changes.isNotEmpty) ...[
               const SizedBox(height: 5),
               for (final c in e.changes)
@@ -445,7 +445,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                 child: Text.rich(TextSpan(children: [
                   const TextSpan(text: 'Reason: ', style: TextStyle(fontWeight: FontWeight.w700)),
                   TextSpan(text: e.reason),
-                ]), style: const TextStyle(fontSize: 12, color: AppColors.amberDark)),
+                ]), style: TextStyle(fontSize: 12, color: AppColors.amberDark)),
               ),
             ],
           ]),
@@ -466,16 +466,16 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
 
   /// "Soap qty: 10 → 12", with the old value struck through.
   Widget _change(AuditChange c) {
-    const base = TextStyle(fontSize: 12, color: AppColors.text);
+    final base = TextStyle(fontSize: 12, color: AppColors.text);
     return Text.rich(
       TextSpan(style: base, children: [
-        TextSpan(text: '${c.field}: ', style: const TextStyle(color: AppColors.muted)),
+        TextSpan(text: '${c.field}: ', style: TextStyle(color: AppColors.muted)),
         if (c.from.isNotEmpty)
           TextSpan(
             text: c.from,
-            style: c.to.isEmpty ? null : const TextStyle(color: AppColors.muted, decoration: TextDecoration.lineThrough),
+            style: c.to.isEmpty ? null : TextStyle(color: AppColors.muted, decoration: TextDecoration.lineThrough),
           ),
-        if (c.from.isNotEmpty && c.to.isNotEmpty) const TextSpan(text: '  →  ', style: TextStyle(color: AppColors.muted)),
+        if (c.from.isNotEmpty && c.to.isNotEmpty) TextSpan(text: '  →  ', style: TextStyle(color: AppColors.muted)),
         if (c.to.isNotEmpty) TextSpan(text: c.to, style: const TextStyle(fontWeight: FontWeight.w600)),
       ]),
     );
@@ -497,9 +497,9 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
           child: Icon(icon, size: 15, color: AppColors.navy),
         ),
         const SizedBox(width: 10),
-        Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
+        Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.text)),
         const SizedBox(width: 8),
-        Expanded(child: Text(note, style: const TextStyle(fontSize: 11.5, color: AppColors.muted), overflow: TextOverflow.ellipsis)),
+        Expanded(child: Text(note, style: TextStyle(fontSize: 11.5, color: AppColors.muted), overflow: TextOverflow.ellipsis)),
       ]);
 
   Widget _empty(IconData icon, String title, String text) => Padding(
@@ -507,9 +507,9 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 38, color: AppColors.muted),
           const SizedBox(height: 10),
-          Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+          Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 4),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
         ]),
       );
 }

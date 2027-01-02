@@ -143,7 +143,7 @@ class _ChequesScreenState extends State<ChequesScreen> {
           width: 400,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('${c.title} · Rs ${_money.format(c.amount)}. Nothing changes in the khata.',
-                style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                style: TextStyle(fontSize: 13, color: AppColors.muted)),
             const SizedBox(height: 12),
             TextField(controller: ctrl, decoration: const InputDecoration(labelText: 'Why (e.g. paid in cash instead)')),
           ]),
@@ -173,7 +173,7 @@ class _ChequesScreenState extends State<ChequesScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
             FilledButton(
-              style: danger ? FilledButton.styleFrom(backgroundColor: AppColors.red) : null,
+              style: danger ? FilledButton.styleFrom(backgroundColor: AppColors.redFill) : null,
               onPressed: () => Navigator.pop(d, true),
               child: Text(yes),
             ),
@@ -359,7 +359,7 @@ class _ChequesScreenState extends State<ChequesScreen> {
         ],
         if (c.status == ChequeStatus.deposited) ...[
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.green),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.greenFill),
             onPressed: () => _clear(c),
             child: const Text('Cleared'),
           ),
@@ -370,13 +370,13 @@ class _ChequesScreenState extends State<ChequesScreen> {
           ),
         ],
         if (c.status == ChequeStatus.inHand || c.status == ChequeStatus.returned)
-          IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline, size: 19, color: AppColors.muted), onPressed: () => _delete(c)),
+          IconButton(tooltip: 'Delete', icon: Icon(Icons.delete_outline, size: 19, color: AppColors.muted), onPressed: () => _delete(c)),
       ],
     ];
     final info = Expanded(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text(c.customer, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.text)),
+          Text(c.customer, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.text)),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
@@ -384,7 +384,7 @@ class _ChequesScreenState extends State<ChequesScreen> {
           ),
         ]),
         const SizedBox(height: 2),
-        Text('${c.title}${c.userEmail.isEmpty ? '' : ' · ${c.userEmail}'}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+        Text('${c.title}${c.userEmail.isEmpty ? '' : ' · ${c.userEmail}'}', style: TextStyle(fontSize: 12, color: AppColors.muted)),
         Text(when,
             style: TextStyle(
               fontSize: 12,
@@ -435,9 +435,9 @@ class _ChequesScreenState extends State<ChequesScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 38, color: AppColors.muted),
           const SizedBox(height: 10),
-          Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+          Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 4),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
         ]),
       );
 }
@@ -471,13 +471,13 @@ class _BounceDialogState extends State<_BounceDialog> {
   Widget build(BuildContext context) {
     final c = widget.cheque;
     return AlertDialog(
-      icon: const Icon(Icons.report_gmailerrorred_outlined, color: AppColors.red),
+      icon: Icon(Icons.report_gmailerrorred_outlined, color: AppColors.red),
       title: const Text('Cheque bounced'),
       content: SizedBox(
         width: 440,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('${c.title} · ${c.customer} · Rs ${_money.format(c.amount)}. Nothing comes off the khata: the shop still owes it.',
-              style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+              style: TextStyle(fontSize: 13, color: AppColors.muted)),
           const SizedBox(height: 14),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final r in [..._reasons, 'Other'])
@@ -519,7 +519,7 @@ class _BounceDialogState extends State<_BounceDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.redFill),
           onPressed: () {
             final reason = _reason == 'Other' ? _other.text.trim() : _reason;
             Navigator.pop(context, (_day, reason, double.tryParse(_charge.text.trim()) ?? 0));
@@ -657,7 +657,7 @@ class _AddChequeDialogState extends State<_AddChequeDialog> {
               const SizedBox(height: 12),
               TextFormField(controller: _note, decoration: const InputDecoration(labelText: 'Note (optional)')),
               const SizedBox(height: 10),
-              const Text('It counts in the shop\'s khata only once it clears.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              Text('It counts in the shop\'s khata only once it clears.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ]),
           ),
         ),

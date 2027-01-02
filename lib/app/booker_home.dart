@@ -11,10 +11,10 @@ import 'package:an_agency/features/crm/screens/crm_customers_page.dart';
 
 // Delete this block and import your shared _Tokens file if you already have one.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const muted = AppColors.muted;
+  static Color get navy => AppColors.navy;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get muted => AppColors.muted;
 }
 
 class HomeScreen extends StatefulWidget {
@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: _screens[_selectedIndex],
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.06),

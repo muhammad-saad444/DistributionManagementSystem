@@ -29,13 +29,13 @@ import 'package:flutter/services.dart';
 // at some point instead of duplicating this class per file.
 // ---------------------------------------------------------------------------
 class _Tokens {
-  static const navyDark = AppColors.navy;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const textPrimary = AppColors.text;
-  static const textSecondary = AppColors.muted;
-  static const border = AppColors.border;
-  static const error = AppColors.red;
+  static Color get navyDark => AppColors.navy;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get textPrimary => AppColors.text;
+  static Color get textSecondary => AppColors.muted;
+  static Color get border => AppColors.border;
+  static Color get error => AppColors.red;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w600}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textPrimary, height: 1.2);
@@ -551,7 +551,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text("Go back", style: _Tokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _Tokens.amber, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text("Save anyway", style: _Tokens.body(w: FontWeight.w700, color: _Tokens.navyDark)),
           ),
@@ -566,7 +566,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: error ? _Tokens.error : _Tokens.navyDark,
+        backgroundColor: error ? AppColors.redFill : AppColors.navyFill,
         content: Text(message, style: _Tokens.body(color: Colors.white)),
       ),
     );
@@ -876,15 +876,15 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: _Tokens.border),
+        borderSide: BorderSide(color: _Tokens.border),
       ),
       disabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: _Tokens.border),
+        borderSide: BorderSide(color: _Tokens.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: _Tokens.amber, width: 1.5),
+        borderSide: BorderSide(color: _Tokens.amber, width: 1.5),
       ),
     );
   }
@@ -929,7 +929,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
                 width: double.infinity,
                 padding: EdgeInsets.all(16 * sw),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _Tokens.border),
                   boxShadow: [
@@ -1030,7 +1030,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MySalesOrdersPage())),
-                    icon: const Icon(Icons.assignment_outlined, color: _Tokens.navyDark, size: 18),
+                    icon: Icon(Icons.assignment_outlined, color: _Tokens.navyDark, size: 18),
                     label: Text('My sales orders', style: _Tokens.body(color: _Tokens.navyDark, w: FontWeight.w600)),
                   ),
                 ),
@@ -1047,10 +1047,10 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
                     await _previewInvoice(); // check it, then print from the preview
                     _generateNewInvoice();
                   },
-                  icon: const Icon(Icons.receipt_long_outlined, color: _Tokens.navyDark, size: 18),
+                  icon: Icon(Icons.receipt_long_outlined, color: _Tokens.navyDark, size: 18),
                   label: Text(_ordersNeedApproval ? "Send order for approval" : "Generate Invoice", style: _Tokens.body(w: FontWeight.w600, color: _Tokens.navyDark, size: 14 * sw)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _Tokens.amber,
+                    backgroundColor: AppColors.amberFill,
                     elevation: 0,
                     padding: EdgeInsets.symmetric(vertical: 14 * sh, horizontal: 20 * sw),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1062,7 +1062,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
               Container(
                 padding: EdgeInsets.all(4 * sw),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _Tokens.border),
                   boxShadow: [
@@ -1124,11 +1124,11 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton.icon(
                   onPressed: _addRow,
-                  icon: const Icon(Icons.add, color: _Tokens.navyDark, size: 18),
+                  icon: Icon(Icons.add, color: _Tokens.navyDark, size: 18),
                   label: Text("Add Row", style: _Tokens.body(w: FontWeight.w600, color: _Tokens.navyDark, size: 14 * sw)),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: _Tokens.border),
-                    backgroundColor: Colors.white,
+                    side: BorderSide(color: _Tokens.border),
+                    backgroundColor: AppColors.surface,
                     padding: EdgeInsets.symmetric(vertical: 12 * sh, horizontal: 16 * sw),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -1140,7 +1140,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
                 width: double.infinity,
                 padding: EdgeInsets.all(16 * sw),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _Tokens.border),
                   boxShadow: [
@@ -1218,7 +1218,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
                     Container(
                       padding: EdgeInsets.symmetric(horizontal: 16 * sw, vertical: 10 * sh),
                       decoration: BoxDecoration(
-                        color: _Tokens.navyDark,
+                        color: Brand.navy,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
@@ -1278,7 +1278,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
@@ -1392,7 +1392,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
         disabledBorder: InputBorder.none,
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: AppColors.navy, width: 1.4),
+          borderSide: BorderSide(color: AppColors.navy, width: 1.4),
         ),
       );
 
@@ -1414,6 +1414,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       _schemeOf(row)?.label,
       _cartonOf(row),
       _cartonOf(row) > 1 ? cells[3].text : '', // shown as cartons + pieces
+      AppColors.dark,
     );
     final built = _builtRows[cells[0]];
     if (built != null && built.$1 == key) return built.$2;
@@ -1455,7 +1456,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       padding: pad,
       decoration: BoxDecoration(
         border: Border.all(color: _Tokens.border),
-        color: isHeader ? _Tokens.navyDark : (isAlternateRow ? _Tokens.bg : Colors.white),
+        color: isHeader ? AppColors.navyFill : (isAlternateRow ? _Tokens.bg : AppColors.surface),
       ),
       child: isHeader
           ? Align(
@@ -1515,7 +1516,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text('$name has no price yet. Ask the office to set its TP.'),
-                backgroundColor: _Tokens.error,
+                backgroundColor: AppColors.redFill,
               ));
             }
             return;

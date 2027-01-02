@@ -131,7 +131,7 @@ class _SupplierFormState extends State<SupplierForm> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Go back', style: CrmTokens.body())),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                 onPressed: () => Navigator.pop(d, true),
                 child: Text('Save anyway', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
               ),
@@ -339,14 +339,14 @@ class _SupplierFormState extends State<SupplierForm> {
           height: 50,
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: CrmTokens.amber,
+              backgroundColor: AppColors.amberFill,
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: _saving ? null : _save,
             icon: _saving
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
-                : const Icon(Icons.save_outlined, color: CrmTokens.navyDark),
+                ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
+                : Icon(Icons.save_outlined, color: CrmTokens.navyDark),
             label: Text(_saving ? 'Saving…' : (_editing ? 'Save changes' : 'Save supplier'),
                 style: CrmTokens.body(size: 15, w: FontWeight.w700, color: CrmTokens.navyDark)),
           ),
@@ -390,7 +390,7 @@ class EditSupplierScreen extends StatelessWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.red, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.redFill, elevation: 0),
             onPressed: () => Navigator.pop(d, true),
             child: Text('Delete', style: CrmTokens.body(color: Colors.white, w: FontWeight.w700)),
           ),
@@ -416,7 +416,7 @@ class EditSupplierScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Delete supplier',
             onPressed: () => _delete(context),
-            icon: const Icon(Icons.delete_outline, color: AppColors.text),
+            icon: Icon(Icons.delete_outline, color: AppColors.text),
           ),
         ],
       ),

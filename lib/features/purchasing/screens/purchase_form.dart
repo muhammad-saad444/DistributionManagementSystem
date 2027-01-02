@@ -242,7 +242,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Not yet', style: CrmTokens.body())),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                 onPressed: () => Navigator.pop(d, true),
                 child: Text('Record payment', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
               ),
@@ -284,7 +284,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Go back', style: CrmTokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
             onPressed: () => Navigator.pop(d, true),
             child: Text('Save anyway', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
           ),
@@ -308,7 +308,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
         ]),
       );
     } else if (_suppliers == null || _products == null) {
-      body = const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
+      body = Center(child: CircularProgressIndicator(color: CrmTokens.navy));
     } else {
       body = _form();
     }
@@ -398,7 +398,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => setState(() => _lines.add(_Line())),
-                icon: const Icon(Icons.add, color: CrmTokens.navy),
+                icon: Icon(Icons.add, color: CrmTokens.navy),
                 label: Text('Add product', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
               ),
             ),
@@ -431,13 +431,13 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
               height: 48,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: CrmTokens.amber,
+                  backgroundColor: AppColors.amberFill,
                   elevation: 0,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: _saving || suppliers.isEmpty ? null : _save,
                 icon: _saving
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
+                    ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
                     : Icon(widget.isReturn ? Icons.assignment_return_outlined : Icons.inventory_2_outlined, color: CrmTokens.navyDark),
                 label: Text(widget.isReturn ? 'Save return (stock out)' : 'Save purchase (stock in)',
                     style: CrmTokens.body(size: 14, color: CrmTokens.navyDark, w: FontWeight.w700)),
@@ -501,7 +501,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
                 IconButton(
                   tooltip: 'Remove line',
                   onPressed: () => setState(() => _lines.removeAt(i).dispose()),
-                  icon: const Icon(Icons.close, color: CrmTokens.muted),
+                  icon: Icon(Icons.close, color: CrmTokens.muted),
                 ),
             ]),
             if (p != null)

@@ -278,7 +278,7 @@ class _PasswordRequestsCardState extends State<PasswordRequestsCard> {
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.lock_reset, size: 20, color: CrmTokens.amber),
+            Icon(Icons.lock_reset, size: 20, color: CrmTokens.amber),
             const SizedBox(width: 8),
             Expanded(
               child: Text('Login help requests (${list.length})', style: CrmTokens.body(size: 14, w: FontWeight.w700)),

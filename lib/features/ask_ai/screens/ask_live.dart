@@ -105,7 +105,7 @@ class _AskLiveScreenState extends State<AskLiveScreen> {
     if (_records == null || _products == null) {
       return Scaffold(
         appBar: titleBar ? AppBar(title: const Text('Ask depotOS AI')) : null,
-        body: const Center(
+        body: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             CircularProgressIndicator(),
             SizedBox(height: 14),

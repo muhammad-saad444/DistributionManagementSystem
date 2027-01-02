@@ -17,13 +17,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 // of duplicating this class per file.
 // ---------------------------------------------------------------------------
 class _Tokens {
-  static const navyDark = AppColors.navy;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const textPrimary = AppColors.text;
-  static const textSecondary = AppColors.muted;
-  static const border = AppColors.border;
-  static const error = AppColors.red;
+  static Color get navyDark => AppColors.navy;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get textPrimary => AppColors.text;
+  static Color get textSecondary => AppColors.muted;
+  static Color get border => AppColors.border;
+  static Color get error => AppColors.red;
 
   static TextStyle display({double size = 20, Color? color, FontWeight w = FontWeight.w600}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textPrimary, height: 1.2);
@@ -186,7 +186,7 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: error ? _Tokens.error : _Tokens.navyDark,
+        backgroundColor: error ? AppColors.redFill : AppColors.navyFill,
         content: Text(message, style: _Tokens.body(color: Colors.white)),
       ),
     );
@@ -216,7 +216,7 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
             child: Container(
               padding: const EdgeInsets.all(28.0),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: _Tokens.border),
                 boxShadow: [
@@ -274,13 +274,13 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
                       child: ElevatedButton(
                         onPressed: _isSubmitting ? null : _submitForm,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _Tokens.amber,
+                          backgroundColor: AppColors.amberFill,
                           disabledBackgroundColor: _Tokens.amber.withOpacity(0.6),
                           elevation: 0,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         child: _isSubmitting
-                            ? const SizedBox(
+                            ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2.4, color: _Tokens.navyDark),
@@ -288,7 +288,7 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
                             : Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.person_add_alt_1, color: _Tokens.navyDark, size: 20),
+                            Icon(Icons.person_add_alt_1, color: _Tokens.navyDark, size: 20),
                             const SizedBox(width: 8),
                             Text(
                               'Add Customer',
@@ -324,19 +324,19 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: _Tokens.border),
+        borderSide: BorderSide(color: _Tokens.border),
       ),
       disabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: _Tokens.border),
+        borderSide: BorderSide(color: _Tokens.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: _Tokens.amber, width: 1.5),
+        borderSide: BorderSide(color: _Tokens.amber, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: _Tokens.error),
+        borderSide: BorderSide(color: _Tokens.error),
       ),
     );
   }

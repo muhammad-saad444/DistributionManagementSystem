@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'package:an_agency/core/ui/crm_ui.dart';
 import 'package:an_agency/core/account/account.dart';
+import 'package:an_agency/core/ui/app_theme.dart';
 
 /// Shows the form and creates the account. Returns true if one was created.
 Future<bool> showAddUserDialog(
@@ -153,7 +154,7 @@ class _AddUserDialogState extends State<_AddUserDialog> {
       actions: [
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text('Cancel', style: CrmTokens.body())),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
           onPressed: _saving ? null : _save,
           child: Text(_saving ? 'Creating…' : 'Create account', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
         ),
@@ -203,11 +204,11 @@ class _CredentialsDialog extends StatelessWidget {
             await Clipboard.setData(ClipboardData(text: _message));
             if (context.mounted) crmSnack(context, 'Copied. Paste it into WhatsApp or SMS.');
           },
-          icon: const Icon(Icons.copy, size: 18, color: CrmTokens.navy),
+          icon: Icon(Icons.copy, size: 18, color: CrmTokens.navy),
           label: Text('Copy details', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
         ),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
           onPressed: () => Navigator.pop(context),
           child: Text('Done', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
         ),

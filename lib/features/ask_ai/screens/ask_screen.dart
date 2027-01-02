@@ -114,7 +114,7 @@ class _AskScreenState extends State<AskScreen> {
               width: double.infinity,
               color: AppColors.amberBg,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-              child: Text(widget.notice!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.amberDark, fontSize: 13)),
+              child: Text(widget.notice!, textAlign: TextAlign.center, style: TextStyle(color: AppColors.amberDark, fontSize: 13)),
             ),
           Expanded(
             child: SingleChildScrollView(
@@ -138,9 +138,9 @@ class _AskScreenState extends State<AskScreen> {
         const SizedBox(height: 12),
         Text('What do you want to know?', style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-        const Text('Ask in English or Roman Urdu.', style: TextStyle(color: AppColors.muted, fontSize: 14)),
+        Text('Ask in English or Roman Urdu.', style: TextStyle(color: AppColors.muted, fontSize: 14)),
         if (widget.advise != null)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 4),
             child: Text('Questions are read by Claude, an AI. For suggestions it also gets your sales figures, with codes in place of names.',
                 style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4)),
@@ -162,7 +162,7 @@ class _AskScreenState extends State<AskScreen> {
             child: Container(
               margin: const EdgeInsets.only(left: 48, bottom: 10),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(AppRadius.sheet)),
+              decoration: BoxDecoration(color: AppColors.navyFill, borderRadius: BorderRadius.circular(AppRadius.sheet)),
               child: Text(t.question, style: const TextStyle(color: Colors.white, fontSize: 14)),
             ),
           ),
@@ -172,7 +172,7 @@ class _AskScreenState extends State<AskScreen> {
               child: Row(children: [
                 const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                 if (t.advising)
-                  const Expanded(
+                  Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(left: 12),
                       child: Text('Studying your sales history. This takes a few seconds…', style: TextStyle(color: AppColors.muted, fontSize: 14)),
@@ -199,7 +199,7 @@ class _AskScreenState extends State<AskScreen> {
           for (final (n, p) in a.points.indexed) _point(n + 1, p),
           for (final r in a.rows) _row(r),
           if (a.basis.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 12), child: Text(a.basis, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
+            Padding(padding: const EdgeInsets.only(top: 12), child: Text(a.basis, style: TextStyle(fontSize: 12, color: AppColors.muted))),
         ]),
       );
 
@@ -207,7 +207,7 @@ class _AskScreenState extends State<AskScreen> {
         padding: const EdgeInsets.only(top: 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SelectableText('$n. ${p.title}', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35)),
-          Padding(padding: const EdgeInsets.only(top: 4), child: SelectableText(p.why, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.muted))),
+          Padding(padding: const EdgeInsets.only(top: 4), child: SelectableText(p.why, style: TextStyle(fontSize: 14, height: 1.45, color: AppColors.muted))),
           Container(
             width: double.infinity,
             margin: const EdgeInsets.only(top: 8),
@@ -227,7 +227,7 @@ class _AskScreenState extends State<AskScreen> {
             Text(r.value, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600)),
           ]),
           if (r.sub.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 2), child: Text(r.sub, style: const TextStyle(fontSize: 12.5, color: AppColors.muted))),
+            Padding(padding: const EdgeInsets.only(top: 2), child: Text(r.sub, style: TextStyle(fontSize: 12.5, color: AppColors.muted))),
           if (r.share > 0)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -238,7 +238,7 @@ class _AskScreenState extends State<AskScreen> {
       );
 
   Widget _askBar() => Container(
-        decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
+        decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: _centred(Row(children: [
           Expanded(

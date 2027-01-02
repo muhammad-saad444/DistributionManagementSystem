@@ -78,7 +78,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: CrmTokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
             onPressed: () => Navigator.pop(d, true),
             child: Text('Start', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
           ),
@@ -116,7 +116,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
               child: _error != null
                   ? OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy)))
                   : Column(mainAxisSize: MainAxisSize.min, children: [
-                      const CircularProgressIndicator(color: CrmTokens.navy),
+                      CircularProgressIndicator(color: CrmTokens.navy),
                       const SizedBox(height: 14),
                       Text('Adding up everything sold so far…', style: CrmTokens.body(color: CrmTokens.muted)),
                     ]),
@@ -186,11 +186,11 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
       floatingActionButton: rows == null
           ? null
           : FloatingActionButton.extended(
-              backgroundColor: CrmTokens.amber,
+              backgroundColor: AppColors.amberFill,
               foregroundColor: CrmTokens.navyDark,
               onPressed: _saving ? null : _start,
               icon: _saving
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
+                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CrmTokens.navyDark))
                   : const Icon(Icons.check),
               label: Text('Start tracking ${rows.length} products',
                   style: CrmTokens.body(size: 13, color: CrmTokens.navyDark, w: FontWeight.w700)),
@@ -265,7 +265,7 @@ class _ProductStockScreenState extends State<ProductStockScreen> {
       body = Center(
         child: _error != null
             ? OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy)))
-            : const CircularProgressIndicator(color: CrmTokens.navy),
+            : CircularProgressIndicator(color: CrmTokens.navy),
       );
     } else {
       final inQty =
@@ -303,7 +303,7 @@ class _ProductStockScreenState extends State<ProductStockScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(children: [
-                          const Icon(Icons.warehouse_outlined, size: 18, color: CrmTokens.navy),
+                          Icon(Icons.warehouse_outlined, size: 18, color: CrmTokens.navy),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(w.active ? w.name : '${w.name} (inactive)', style: CrmTokens.body(w: FontWeight.w600)),
@@ -316,7 +316,7 @@ class _ProductStockScreenState extends State<ProductStockScreen> {
                           IconButton(
                             tooltip: 'Adjust ${w.name}',
                             onPressed: () => _adjust(w.id),
-                            icon: const Icon(Icons.tune, size: 18, color: CrmTokens.muted),
+                            icon: Icon(Icons.tune, size: 18, color: CrmTokens.muted),
                           ),
                         ]),
                       ),
@@ -328,13 +328,13 @@ class _ProductStockScreenState extends State<ProductStockScreen> {
               Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(
                   onPressed: () => _adjust(),
-                  icon: const Icon(Icons.tune, color: CrmTokens.navy, size: 18),
+                  icon: Icon(Icons.tune, color: CrmTokens.navy, size: 18),
                   label: Text('Adjust stock', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
                 ),
                 if (_many)
                   OutlinedButton.icon(
                     onPressed: _transfer,
-                    icon: const Icon(Icons.swap_horiz, color: CrmTokens.navy, size: 18),
+                    icon: Icon(Icons.swap_horiz, color: CrmTokens.navy, size: 18),
                     label: Text('Transfer between warehouses', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
                   ),
               ]),
@@ -462,7 +462,7 @@ Future<bool> showAdjustStockDialog(
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: CrmTokens.body())),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
               onPressed: diff == null || diff == 0 || newCount! < 0 ? null : () => Navigator.pop(ctx, true),
               child: Text('Save', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
             ),
@@ -528,7 +528,7 @@ Future<bool> showTransferDialog(BuildContext context, StockProduct p, List<Wareh
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: CrmTokens.body())),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
             onPressed: n <= 0 || problem != null ? null : () => Navigator.pop(ctx, true),
             child: Text('Transfer', style: CrmTokens.body(w: FontWeight.w700, color: CrmTokens.navyDark)),
           ),

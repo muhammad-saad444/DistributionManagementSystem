@@ -26,15 +26,15 @@ import 'package:intl/intl.dart';
 // stock_and_sales_screen.dart). Delete this block and import your shared
 // _Tokens file if you already have one.
 class _Tokens {
-  static const navy = AppColors.navy;
-  static const navyDark = AppColors.navyDark;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const border = AppColors.border;
-  static const textDark = AppColors.text;
-  static const muted = AppColors.muted;
-  static const error = AppColors.red;
-  static const green = AppColors.green;
+  static Color get navy => AppColors.navy;
+  static Color get navyDark => AppColors.navyDark;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get border => AppColors.border;
+  static Color get textDark => AppColors.text;
+  static Color get muted => AppColors.muted;
+  static Color get error => AppColors.red;
+  static Color get green => AppColors.green;
 
   static TextStyle display({double size = 18, Color? color, FontWeight w = FontWeight.w700}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textDark);
@@ -52,8 +52,8 @@ class _Tokens {
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: border)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: amber, width: 1.5)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: border)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: amber, width: 1.5)),
     );
   }
 }
@@ -303,7 +303,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: err ? _Tokens.error : _Tokens.green,
+        backgroundColor: err ? AppColors.redFill : AppColors.greenFill,
         content: Text(msg, style: _Tokens.body(color: Colors.white)),
       ),
     );
@@ -367,7 +367,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       builder: (context) => DraggableScrollableSheet(
         initialChildSize: 0.85,
@@ -481,7 +481,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: _Tokens.error,
+              backgroundColor: AppColors.redFill,
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -708,7 +708,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _Tokens.amber,
+                  backgroundColor: AppColors.amberFill,
                   elevation: 0,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -888,7 +888,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             margin: const EdgeInsets.all(12),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               border: Border.all(color: _Tokens.border),
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
@@ -1036,7 +1036,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         border: Border.all(color: _Tokens.border),
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
@@ -1046,7 +1046,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         leading: CircleAvatar(
-          backgroundColor: _Tokens.navy,
+          backgroundColor: AppColors.navyFill,
           child: Text(
             data['invoiceNumber'] ?? '',
             style: _Tokens.body(color: Colors.white, size: 12, w: FontWeight.w700),

@@ -23,17 +23,17 @@ import 'package:an_agency/core/providers/shared_lists.dart';
 // everywhere instead of duplicating it per file.
 // ---------------------------------------------------------------------------
 class _Tokens {
-  static const navyDark = AppColors.navy;
-  static const navySlate = AppColors.navyMid;
-  static const amber = AppColors.amber;
-  static const bg = AppColors.bg;
-  static const textPrimary = AppColors.text;
-  static const textSecondary = AppColors.muted;
-  static const border = AppColors.border;
-  static const green = AppColors.green;
-  static const greenBg = AppColors.greenBg;
-  static const amberBg = AppColors.amberBg;
-  static const navySlateBg = AppColors.blueBg;
+  static Color get navyDark => AppColors.navy;
+  static Color get navySlate => AppColors.navyMid;
+  static Color get amber => AppColors.amber;
+  static Color get bg => AppColors.bg;
+  static Color get textPrimary => AppColors.text;
+  static Color get textSecondary => AppColors.muted;
+  static Color get border => AppColors.border;
+  static Color get green => AppColors.green;
+  static Color get greenBg => AppColors.greenBg;
+  static Color get amberBg => AppColors.amberBg;
+  static Color get navySlateBg => AppColors.blueBg;
 
   static TextStyle display({double size = 20, Color? color, FontWeight w = FontWeight.w600}) =>
       GoogleFonts.inter(fontSize: size, fontWeight: w, color: color ?? textPrimary, height: 1.2);
@@ -221,7 +221,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: CircleAvatar(
-              backgroundColor: _Tokens.amber,
+              backgroundColor: AppColors.amberFill,
               foregroundColor: _Tokens.navyDark,
               child: Text(
                 (Account.user?.display ?? 'U').isEmpty ? 'U' : Account.user!.display[0].toUpperCase(),
@@ -232,13 +232,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       ),
       drawer: Drawer(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             Container(
               width: double.infinity,
-              color: _Tokens.navyDark,
+              color: Brand.navy,
               padding: const EdgeInsets.fromLTRB(20, 56, 20, 24),
               child: Row(
                 children: [
@@ -246,10 +246,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: _Tokens.amber,
+                      color: AppColors.amberFill,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.route_outlined, color: _Tokens.navyDark, size: 20),
+                    child: Icon(Icons.route_outlined, color: _Tokens.navyDark, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Text('Menu', style: _Tokens.display(size: 18, color: Colors.white)),
@@ -351,7 +351,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ]),
       );
     }
-    return const Center(child: CircularProgressIndicator(color: _Tokens.navySlate));
+    return Center(child: CircularProgressIndicator(color: _Tokens.navySlate));
   }
 
   Widget _buildDashboardBody() {
@@ -432,7 +432,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             width: cardWidth,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: _Tokens.border),
               boxShadow: [
@@ -505,7 +505,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       width: width,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _Tokens.border),
         boxShadow: [
@@ -559,7 +559,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           show: true,
           drawVerticalLine: false,
           horizontalInterval: maxY / 4,
-          getDrawingHorizontalLine: (_) => const FlLine(color: _Tokens.border, strokeWidth: 1),
+          getDrawingHorizontalLine: (_) => FlLine(color: _Tokens.border, strokeWidth: 1),
         ),
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
@@ -604,7 +604,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [_Tokens.navySlate.withValues(alpha: 0.16), _Tokens.navySlate.withValues(alpha: 0.0)],
+                colors: [Brand.navyMid.withValues(alpha: 0.16), Brand.navyMid.withValues(alpha: 0.0)],
               ),
             ),
           ),
@@ -622,7 +622,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     final ranked = units.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
     if (ranked.isEmpty) return _empty('No products sold this month yet');
-    const colors = [_Tokens.navySlate, _Tokens.amber, _Tokens.green, Color(0xFF6172F3), Color(0xFF94A3B8)];
+    final colors = [_Tokens.navySlate, _Tokens.amber, _Tokens.green, Color(0xFF6172F3), Color(0xFF94A3B8)];
     final slices = <(String, num)>[
       for (final e in ranked.take(4)) (e.key, e.value),
       if (ranked.length > 4) ('Other', ranked.skip(4).fold<num>(0, (s, e) => s + e.value)),
@@ -678,7 +678,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _Tokens.border),
         boxShadow: [
@@ -719,7 +719,7 @@ Widget _orderTile(_Order o) {
           CircleAvatar(
             radius: 18,
             backgroundColor: _Tokens.navySlateBg,
-            child: const Icon(Icons.receipt_long_outlined, size: 18, color: _Tokens.navySlate),
+            child: Icon(Icons.receipt_long_outlined, size: 18, color: _Tokens.navySlate),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -796,7 +796,7 @@ class _MyOrdersState extends State<_MyOrders> {
                 Text("Couldn't load your orders.", style: _Tokens.body(color: _Tokens.textSecondary)),
                 TextButton(onPressed: _load, child: Text('Try again', style: _Tokens.body(color: _Tokens.navySlate))),
               ])
-            : const CircularProgressIndicator(color: _Tokens.navySlate),
+            : CircularProgressIndicator(color: _Tokens.navySlate),
       );
     }
     final shown = 'Rs. ${_rs.format(orders.fold<num>(0, (s, o) => s + o.total))}';

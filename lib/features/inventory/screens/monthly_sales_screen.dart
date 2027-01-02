@@ -114,18 +114,18 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
           if (report != null && report.products.isNotEmpty)
             IconButton(
               tooltip: 'Print',
-              icon: const Icon(Icons.print_outlined, color: AppColors.text),
+              icon: Icon(Icons.print_outlined, color: AppColors.text),
               onPressed: () => _print(report),
             ),
           IconButton(
             tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh, color: AppColors.text),
+            icon: Icon(Icons.refresh, color: AppColors.text),
             onPressed: _load,
           ),
         ],
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.navy))
+          ? Center(child: CircularProgressIndicator(color: AppColors.navy))
           : _error != null
               ? _errorState()
               : RefreshIndicator(
@@ -190,7 +190,7 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
           decoration: _card(),
           padding: const EdgeInsets.all(28),
           child: Column(children: [
-            const Icon(Icons.bar_chart, size: 40, color: AppColors.muted),
+            Icon(Icons.bar_chart, size: 40, color: AppColors.muted),
             const SizedBox(height: 8),
             Text('No sales in ${_monthName.format(_month)}', style: _T.body(color: AppColors.muted)),
           ]),
@@ -221,14 +221,14 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
           prefixIcon: const Icon(Icons.search, size: 20),
           isDense: true,
           filled: true,
-          fillColor: Colors.white,
+          fillColor: AppColors.surface,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.field),
-            borderSide: const BorderSide(color: AppColors.border),
+            borderSide: BorderSide(color: AppColors.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.field),
-            borderSide: const BorderSide(color: AppColors.border),
+            borderSide: BorderSide(color: AppColors.border),
           ),
         ),
       ),
@@ -254,7 +254,7 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
                 Chip(
                   label: Text(p.name, style: _T.body(size: 12)),
                   backgroundColor: AppColors.bg,
-                  side: const BorderSide(color: AppColors.border),
+                  side: BorderSide(color: AppColors.border),
                   visualDensity: VisualDensity.compact,
                 ),
             ],
@@ -305,7 +305,7 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                const Icon(Icons.emoji_events, size: 16, color: AppColors.amberDark),
+                Icon(Icons.emoji_events, size: 16, color: AppColors.amberDark),
                 const SizedBox(width: 6),
                 Flexible(child: Text(label, style: _T.body(size: 12, color: AppColors.amberDark, w: FontWeight.w600))),
               ]),
@@ -326,9 +326,9 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
   Widget _sortChip(String label, _SortBy by) => ChoiceChip(
         label: Text(label, style: _T.body(size: 12, color: _sortBy == by ? Colors.white : AppColors.text)),
         selected: _sortBy == by,
-        selectedColor: AppColors.navy,
-        backgroundColor: Colors.white,
-        side: const BorderSide(color: AppColors.border),
+        selectedColor: AppColors.navyFill,
+        backgroundColor: AppColors.surface,
+        side: BorderSide(color: AppColors.border),
         showCheckmark: false,
         visualDensity: VisualDensity.compact,
         onSelected: (_) => setState(() => _sortBy = by),
@@ -348,7 +348,7 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
             height: 26,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: rank <= 3 ? AppColors.amber : AppColors.bg,
+              color: rank <= 3 ? AppColors.amberFill : AppColors.bg,
               borderRadius: BorderRadius.circular(13),
             ),
             child: Text('$rank', style: _T.body(size: 12, w: FontWeight.w700, color: rank <= 3 ? Colors.white : AppColors.text)),
@@ -391,7 +391,7 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
       ]));
 
   BoxDecoration _card() => BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.border),
       );

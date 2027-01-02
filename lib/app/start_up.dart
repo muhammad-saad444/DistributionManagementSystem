@@ -84,7 +84,7 @@ class ProblemPage extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.cloud_off, size: 48, color: CrmTokens.navy),
+              Icon(Icons.cloud_off, size: 48, color: CrmTokens.navy),
               const SizedBox(height: 16),
               Text(title, textAlign: TextAlign.center, style: CrmTokens.display(size: 20)),
               const SizedBox(height: 10),

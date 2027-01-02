@@ -124,7 +124,7 @@ class _HrCheckInCardState extends State<HrCheckInCard> {
           ),
           if (canIn || canOut)
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: canIn ? CrmTokens.amber : CrmTokens.navy, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: canIn ? AppColors.amberFill : AppColors.navyFill, elevation: 0),
               onPressed: _busy ? null : () => _check(canIn),
               child: _busy
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
@@ -215,7 +215,7 @@ class _MyHrPageState extends State<MyHrPage> {
       floatingActionButton: _link == null
           ? null
           : FloatingActionButton.extended(
-              backgroundColor: CrmTokens.amber,
+              backgroundColor: AppColors.amberFill,
               foregroundColor: CrmTokens.navyDark,
               onPressed: _apply,
               icon: const Icon(Icons.event_busy),
@@ -308,7 +308,7 @@ class _MyHrPageState extends State<MyHrPage> {
                 if (r.status == 'pending')
                   IconButton(
                     tooltip: 'Cancel request',
-                    icon: const Icon(Icons.close, size: 18, color: CrmTokens.muted),
+                    icon: Icon(Icons.close, size: 18, color: CrmTokens.muted),
                     onPressed: () async {
                       await cancelMyLeave(r);
                       _load();
@@ -328,7 +328,7 @@ class _MyHrPageState extends State<MyHrPage> {
                   buildPdf: () => payslipPdf(month, l),
                   fileName: 'Payslip_$month.pdf'),
               child: Row(children: [
-                const Icon(Icons.receipt_long_outlined, color: CrmTokens.navy),
+                Icon(Icons.receipt_long_outlined, color: CrmTokens.navy),
                 const SizedBox(width: 10),
                 Expanded(child: Text(hrMonthLabel.format(monthStart(month)), style: CrmTokens.body(w: FontWeight.w600))),
                 Text(crmRs(l.net), style: CrmTokens.body(w: FontWeight.w700)),

@@ -78,7 +78,7 @@ class _PurchaseOrdersTabState extends State<PurchaseOrdersTab> {
   Widget build(BuildContext context) {
     final all = _orders;
     if (all == null) {
-      if (_error == null) return const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
+      if (_error == null) return Center(child: CircularProgressIndicator(color: CrmTokens.navy));
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const CrmEmpty(icon: Icons.cloud_off, text: "Couldn't load purchase orders. Check your connection."),
@@ -102,11 +102,11 @@ class _PurchaseOrdersTabState extends State<PurchaseOrdersTab> {
           ]),
           const SizedBox(height: 10),
           Row(children: [
-            Checkbox(value: _openOnly, activeColor: CrmTokens.navy, onChanged: (v) => setState(() => _openOnly = v ?? true)),
+            Checkbox(value: _openOnly, activeColor: AppColors.navyFill, onChanged: (v) => setState(() => _openOnly = v ?? true)),
             Text('Open only', style: CrmTokens.body(color: CrmTokens.muted)),
             const Spacer(),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.navy, elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.navyFill, elevation: 0),
               onPressed: () => _edit(),
               icon: const Icon(Icons.add, color: Colors.white, size: 18),
               label: Text('Purchase order', style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
@@ -174,7 +174,7 @@ class _PurchaseOrdersTabState extends State<PurchaseOrdersTab> {
     final action = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (sheet) => SafeArea(
         child: Padding(
@@ -228,25 +228,25 @@ class _PurchaseOrdersTabState extends State<PurchaseOrdersTab> {
               IconButton(
                 tooltip: 'Print / share with supplier',
                 onPressed: () => Navigator.pop(sheet, 'print'),
-                icon: const Icon(Icons.print_outlined, color: CrmTokens.navy),
+                icon: Icon(Icons.print_outlined, color: CrmTokens.navy),
               ),
               if (po.isOpen && po.nothingReceived)
                 IconButton(
                   tooltip: 'Edit',
                   onPressed: () => Navigator.pop(sheet, 'edit'),
-                  icon: const Icon(Icons.edit_outlined, color: CrmTokens.navy),
+                  icon: Icon(Icons.edit_outlined, color: CrmTokens.navy),
                 ),
               if (po.isOpen)
                 IconButton(
                   tooltip: po.nothingReceived ? 'Cancel order' : 'Close (nothing more is coming)',
                   onPressed: () => Navigator.pop(sheet, 'cancel'),
-                  icon: const Icon(Icons.block, color: CrmTokens.red),
+                  icon: Icon(Icons.block, color: CrmTokens.red),
                 ),
               if (po.isOpen)
                 ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                   onPressed: () => Navigator.pop(sheet, 'receive'),
-                  icon: const Icon(Icons.move_to_inbox_outlined, color: CrmTokens.navyDark, size: 18),
+                  icon: Icon(Icons.move_to_inbox_outlined, color: CrmTokens.navyDark, size: 18),
                   label: Text('Receive goods', style: CrmTokens.body(color: CrmTokens.navyDark, w: FontWeight.w700)),
                 ),
             ]),
@@ -276,7 +276,7 @@ class _PurchaseOrdersTabState extends State<PurchaseOrdersTab> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Back', style: CrmTokens.body())),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.red, elevation: 0),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.redFill, elevation: 0),
                 onPressed: () => Navigator.pop(d, true),
                 child: Text(po.nothingReceived ? 'Cancel order' : 'Close order',
                     style: CrmTokens.body(color: Colors.white, w: FontWeight.w600)),
@@ -455,7 +455,7 @@ class _PurchaseOrderFormScreenState extends State<PurchaseOrderFormScreen> {
         child: OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy))),
       );
     } else if (_suppliers == null || _products == null) {
-      body = const Center(child: CircularProgressIndicator(color: CrmTokens.navy));
+      body = Center(child: CircularProgressIndicator(color: CrmTokens.navy));
     } else {
       body = _form();
     }
@@ -540,7 +540,7 @@ class _PurchaseOrderFormScreenState extends State<PurchaseOrderFormScreen> {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => setState(() => _lines.add(_Line())),
-                icon: const Icon(Icons.add, color: CrmTokens.navy),
+                icon: Icon(Icons.add, color: CrmTokens.navy),
                 label: Text('Add product', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
               ),
             ),
@@ -550,9 +550,9 @@ class _PurchaseOrderFormScreenState extends State<PurchaseOrderFormScreen> {
             SizedBox(
               height: 48,
               child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: CrmTokens.amber, elevation: 0),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberFill, elevation: 0),
                 onPressed: _saving || suppliers.isEmpty ? null : _save,
-                icon: const Icon(Icons.check, color: CrmTokens.navyDark),
+                icon: Icon(Icons.check, color: CrmTokens.navyDark),
                 label: Text('Save purchase order', style: CrmTokens.body(size: 14, color: CrmTokens.navyDark, w: FontWeight.w700)),
               ),
             ),
@@ -593,7 +593,7 @@ class _PurchaseOrderFormScreenState extends State<PurchaseOrderFormScreen> {
             ),
             if (_lines.length > 1)
               IconButton(
-                  icon: const Icon(Icons.close, color: CrmTokens.muted), onPressed: () => setState(() => _lines.remove(line))),
+                  icon: Icon(Icons.close, color: CrmTokens.muted), onPressed: () => setState(() => _lines.remove(line))),
           ]),
           if (p != null)
             Padding(

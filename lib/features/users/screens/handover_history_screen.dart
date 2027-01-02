@@ -261,7 +261,7 @@ class _HandoversTabState extends State<HandoversTab> {
       return Center(
         child: _error != null
             ? OutlinedButton(onPressed: _load, child: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy)))
-            : const CircularProgressIndicator(color: CrmTokens.navy),
+            : CircularProgressIndicator(color: CrmTokens.navy),
       );
     }
     return RefreshIndicator(
@@ -303,8 +303,8 @@ class _HandoversTabState extends State<HandoversTab> {
           Expanded(
             child: Text('$fromLabel  →  ${_holderName(r)}', style: CrmTokens.body(size: 15, w: FontWeight.w700)),
           ),
-          if (r.undone) const CrmPill('Given back', color: CrmTokens.green, background: CrmTokens.greenBg),
-          if (!r.saved) const CrmPill('Activity log only', color: CrmTokens.navyDark, background: CrmTokens.amberBg),
+          if (r.undone) CrmPill('Given back', color: CrmTokens.green, background: CrmTokens.greenBg),
+          if (!r.saved) CrmPill('Activity log only', color: CrmTokens.navyDark, background: CrmTokens.amberBg),
         ]),
         const SizedBox(height: 4),
         Text([if (date.isNotEmpty) date, if (r.byName.isNotEmpty) 'by ${r.byName}'].join('  ·  '),
@@ -341,7 +341,7 @@ class _HandoversTabState extends State<HandoversTab> {
         ],
         const SizedBox(height: 10),
         if (busy)
-          const LinearProgressIndicator(color: CrmTokens.navy)
+          LinearProgressIndicator(color: CrmTokens.navy)
         else if (!r.saved)
           Align(
             alignment: Alignment.centerLeft,

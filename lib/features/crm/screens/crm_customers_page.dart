@@ -51,7 +51,7 @@ class _CrmCustomersPageState extends State<CrmCustomersPage> {
           : _nameFailed
               ? _retry("Couldn't reach the server. Check your connection.", _loadName)
               : _bookerName == null
-              ? const Center(child: CircularProgressIndicator(color: CrmTokens.navy))
+              ? Center(child: CircularProgressIndicator(color: CrmTokens.navy))
               : _bookerName!.isEmpty
                   ? Center(child: Text('Your session has no username. Log in again.', style: CrmTokens.body(color: CrmTokens.muted)))
                   : CrmCustomersView(userId: uid, bookerName: _bookerName!),
@@ -218,7 +218,7 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(color: CrmTokens.navy),
+            CircularProgressIndicator(color: CrmTokens.navy),
             const SizedBox(height: 14),
             Text('Loading shops, sales and balances…', style: CrmTokens.body(color: CrmTokens.muted)),
           ],
@@ -232,14 +232,14 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
       body: Column(
         children: [
           // refreshing behind data that is already shown
-          if (_refreshing && !_saved && book != null) const LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
+          if (_refreshing && !_saved && book != null) LinearProgressIndicator(minHeight: 2, color: CrmTokens.amber),
           Expanded(child: body),
         ],
       ),
       floatingActionButton: widget.readOnly
           ? null
           : FloatingActionButton.extended(
-              backgroundColor: CrmTokens.amber,
+              backgroundColor: AppColors.amberFill,
               foregroundColor: CrmTokens.navyDark,
               onPressed: _addShop,
               icon: const Icon(Icons.add_business),
@@ -284,7 +284,7 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
                       selected: _filter == f,
                       showCheckmark: false,
                       selectedColor: CrmTokens.amberBg,
-                      backgroundColor: Colors.white,
+                      backgroundColor: AppColors.surface,
                       side: BorderSide(color: _filter == f ? CrmTokens.amber : CrmTokens.border),
                       onSelected: (_) => setState(() => _filter = f),
                     ),
@@ -297,7 +297,7 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
                       selected: _tag == t,
                       showCheckmark: false,
                       selectedColor: CrmTokens.amberBg,
-                      backgroundColor: Colors.white,
+                      backgroundColor: AppColors.surface,
                       side: BorderSide(color: _tag == t ? CrmTokens.amber : CrmTokens.border),
                       onSelected: (on) => setState(() => _tag = on ? t : null),
                     ),
@@ -317,7 +317,7 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
                 tooltip: 'Refresh',
                 visualDensity: VisualDensity.compact,
                 onPressed: _refreshing ? null : _load,
-                icon: const Icon(Icons.refresh, size: 18, color: CrmTokens.navy),
+                icon: Icon(Icons.refresh, size: 18, color: CrmTokens.navy),
               ),
               PopupMenuButton<_Sort>(
                 initialValue: _sort,
@@ -326,7 +326,7 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.sort, size: 18, color: CrmTokens.navy),
+                    Icon(Icons.sort, size: 18, color: CrmTokens.navy),
                     const SizedBox(width: 4),
                     Text('Sort: ${_sort.label}', style: CrmTokens.body(size: 12, color: CrmTokens.navy, w: FontWeight.w600)),
                   ],
@@ -447,8 +447,8 @@ class _CrmCustomersViewState extends State<CrmCustomersView> {
                     spacing: 4,
                     runSpacing: 4,
                     children: [
-                      if (overdue) const CrmPill('Overdue follow-up', color: CrmTokens.red, background: CrmTokens.redBg),
-                      if (c.needsVisit) const CrmPill('Needs visit', background: CrmTokens.amberBg),
+                      if (overdue) CrmPill('Overdue follow-up', color: CrmTokens.red, background: CrmTokens.redBg),
+                      if (c.needsVisit) CrmPill('Needs visit', background: CrmTokens.amberBg),
                       ...c.tags.map((t) => CrmPill(t)),
                     ],
                   ),
@@ -478,7 +478,7 @@ Widget _retry(String text, VoidCallback onRetry) => Center(
           CrmEmpty(icon: Icons.cloud_off, text: text),
           OutlinedButton.icon(
             onPressed: onRetry,
-            icon: const Icon(Icons.refresh, color: CrmTokens.navy),
+            icon: Icon(Icons.refresh, color: CrmTokens.navy),
             label: Text('Try again', style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
           ),
         ],

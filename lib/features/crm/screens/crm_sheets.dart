@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:an_agency/features/khata/data/khata_data.dart';
 import 'package:an_agency/features/crm/data/crm_data.dart';
 import 'package:an_agency/core/ui/crm_ui.dart';
+import 'package:an_agency/core/ui/app_theme.dart';
 
 Future<bool?> _sheet(BuildContext context, Widget child) => showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       builder: (sheetContext) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
@@ -40,7 +41,7 @@ Widget _saveButton({required String label, required bool saving, required VoidCa
       height: 48,
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
-          backgroundColor: CrmTokens.navy,
+          backgroundColor: AppColors.navyFill,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
@@ -148,7 +149,7 @@ class _LogVisitSheetState extends State<_LogVisitSheet> {
               label: Text(o.label),
               labelStyle: CrmTokens.body(size: 12, color: selected ? fg : CrmTokens.textDark, w: FontWeight.w600),
               selectedColor: bg == CrmTokens.bg ? CrmTokens.amberBg : bg,
-              backgroundColor: Colors.white,
+              backgroundColor: AppColors.surface,
               side: BorderSide(color: selected ? fg : CrmTokens.border),
               onSelected: (_) => setState(() => _outcome = o),
             );
@@ -372,7 +373,7 @@ class _TagsSheetState extends State<_TagsSheet> {
                     selected: _tags.contains(t),
                     selectedColor: CrmTokens.amberBg,
                     checkmarkColor: CrmTokens.navy,
-                    backgroundColor: Colors.white,
+                    backgroundColor: AppColors.surface,
                     side: BorderSide(color: _tags.contains(t) ? CrmTokens.amber : CrmTokens.border),
                     onSelected: (on) => setState(() => on ? _tags.add(t) : _tags.remove(t)),
                   ))

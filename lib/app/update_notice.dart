@@ -138,7 +138,7 @@ class _UpdateNoticeState extends State<UpdateNotice> with WidgetsBindingObserver
             padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
             child: Row(
               children: [
-                const Icon(Icons.system_update_alt, size: 18, color: AppColors.amberDark),
+                Icon(Icons.system_update_alt, size: 18, color: AppColors.amberDark),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -147,7 +147,7 @@ class _UpdateNoticeState extends State<UpdateNotice> with WidgetsBindingObserver
                         : _newApp!.isEmpty
                             ? 'A new version of the app is out. Ask your office for it.'
                             : 'A new version of the app is out. Please install it.',
-                    style: const TextStyle(color: AppColors.text, fontSize: 13),
+                    style: TextStyle(color: AppColors.text, fontSize: 13),
                   ),
                 ),
                 TextButton(onPressed: _later, child: const Text('Later')),

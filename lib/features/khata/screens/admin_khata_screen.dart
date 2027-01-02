@@ -14,11 +14,11 @@ class AdminKhataScreen extends StatefulWidget {
 }
 
 class _AdminKhataScreenState extends State<AdminKhataScreen> {
-  static const _navy = AppColors.navy;
-  static const _bg = AppColors.bg;
-  static const _border = AppColors.border;
-  static const _amber = AppColors.amber;
-  static const _muted = AppColors.muted;
+  static Color get _navy => AppColors.navy;
+  static Color get _bg => AppColors.bg;
+  static Color get _border => AppColors.border;
+  static Color get _amber => AppColors.amber;
+  static Color get _muted => AppColors.muted;
 
   List<Map<String, String>> _bookers = [];
   bool _loading = true;
@@ -65,7 +65,7 @@ class _AdminKhataScreenState extends State<AdminKhataScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
             child: _loading
-                ? const LinearProgressIndicator(color: _navy)
+                ? LinearProgressIndicator(color: _navy)
                 : DropdownButtonFormField<String>(
                     initialValue: _selectedUid,
                     isExpanded: true,
@@ -74,10 +74,10 @@ class _AdminKhataScreenState extends State<AdminKhataScreen> {
                       labelText: 'Booker',
                       labelStyle: GoogleFonts.inter(color: _muted),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.surface,
                       isDense: true,
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _border)),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _amber, width: 1.5)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _border)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _amber, width: 1.5)),
                     ),
                     items: _bookers
                         .map((b) => DropdownMenuItem(

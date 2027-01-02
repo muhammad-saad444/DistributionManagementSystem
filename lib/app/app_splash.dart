@@ -14,7 +14,7 @@ class AppSplash extends StatelessWidget {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [AppColors.navyDark, AppColors.navy, AppColors.navyMid],
+            colors: [Brand.navyDark, Brand.navy, Brand.navyMid],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -24,7 +24,7 @@ class AppSplash extends StatelessWidget {
             Container(
               width: 64,
               height: 64,
-              decoration: BoxDecoration(color: AppColors.amber, borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: AppColors.amberFill, borderRadius: BorderRadius.circular(18)),
               child: const Icon(Icons.local_shipping_rounded, color: Colors.white, size: 34),
             ),
             const SizedBox(height: 18),
