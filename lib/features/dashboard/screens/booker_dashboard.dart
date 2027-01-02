@@ -170,7 +170,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (kept.fresh) return;
     }
     try {
-      show(await readBookerShops(uid, source: Source.serverAndCache, knownName: kept?.username ?? ''));
+      show(await readBookerShops(uid, knownName: kept?.username ?? ''));
     } catch (e) {
       debugPrint('Shop count: $e');
     }

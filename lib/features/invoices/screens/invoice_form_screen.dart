@@ -1,26 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:an_agency/core/ui/app_theme.dart';
-import 'package:an_agency/core/account/account.dart';
+import 'package:an_agency/core/account/account.dart' show Account;
+import 'package:an_agency/core/account/signed_in.dart';
 import 'package:an_agency/features/audit/data/audit.dart';
 import 'package:an_agency/features/company/data/company_profile.dart';
 import 'package:an_agency/features/invoices/data/invoice_pdf.dart';
+import 'package:an_agency/features/invoices/data/invoice_lines.dart';
 import 'package:an_agency/features/invoices/data/invoice_tax.dart';
+import 'package:an_agency/features/invoices/data/invoices_data.dart';
+import 'package:an_agency/features/users/data/logins.dart';
 import 'package:an_agency/core/export/print_preview.dart';
 import 'package:an_agency/features/customers/data/booker_shops.dart';
 import 'package:an_agency/features/inventory/data/inventory_data.dart';
 import 'package:an_agency/features/schemes/data/schemes.dart';
 import 'package:an_agency/features/products/data/packs.dart';
 import 'package:an_agency/features/customers/data/credit_limits.dart';
-import 'package:an_agency/features/khata/screens/khata.dart' show KhataBook, loadShopKhata;
-import 'package:an_agency/features/khata/data/khata_revision.dart';
-import 'package:an_agency/core/data/fast_firestore.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart' show KhataBook, loadShopKhata;
 import 'package:an_agency/features/orders/data/orders_data.dart';
 import 'package:an_agency/features/orders/screens/my_orders_page.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:flutter_typeahead/flutter_typeahead.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 
 // ---------------------------------------------------------------------------
@@ -207,26 +207,18 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
 
   void _prefetchShopKhata() {
     final shop = (selectedCustomer ?? '').trim();
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = signedIn?.uid;
     if (shop.isEmpty || uid == null || (_shopCredit[shop] ?? const CreditTerms()).none) return;
     _shopKhata(uid, shop);
   }
 
   // ⭐ Fetches the last invoice for the user and increments it
   Future<void> _fetchNextInvoiceNumber() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = signedIn;
     if (user == null) return;
 
     try {
-      final snap = await companyCol('invoices')
-          .where('userId', isEqualTo: user.uid)
-          .orderBy('createdAt', descending: true)
-          .limit(1)
-          .get();
-
-      final lastInvoiceNum = snap.docs.isEmpty
-          ? 0
-          : int.tryParse(snap.docs.first.data()['invoiceNumber']?.toString() ?? "0") ?? 0;
+      final lastInvoiceNum = await lastInvoiceNumber(user.uid);
       final current = int.tryParse(_invoiceNumber) ?? 1;
       if (!mounted) return;
       setState(() {
@@ -240,7 +232,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
   /// Areas and shops: kept from earlier in this session (at once), else this phone's copy and the
   /// server at the same time — the phone's copy shows first, the server's replaces it.
   Future<void> _loadBooker() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = signedIn;
     if (user == null) {
       debugPrint("User not logged in — cannot fetch areas and customers.");
       if (mounted) setState(() => isLoadingAreas = isLoadingCustomers = false);
@@ -254,11 +246,11 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     var fromServer = false;
     final fromPhone = kept != null
         ? Future<void>.value()
-        : readBookerShops(user.uid, source: Source.cache).then((r) {
+        : readBookerShops(user.uid, onPhone: true).then((r) {
             if (!fromServer && !r.isEmpty) _showBooker(r);
           }, onError: (Object _) {}); // nothing on this phone yet
     try {
-      final r = await readBookerShops(user.uid, source: Source.serverAndCache, knownName: kept?.username ?? _username);
+      final r = await readBookerShops(user.uid, knownName: kept?.username ?? _username);
       fromServer = true;
       _showBooker(r);
       if (r.areas.isEmpty) debugPrint("No areas found for username: ${r.username}");
@@ -381,16 +373,15 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
 
   Future<String> _getUsernameFromSession() async {
     if (_username.isNotEmpty) return _username; // read when the form opened
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = signedIn?.uid;
     if (uid == null) return '';
     try {
-      final snap = await quickDoc(companyCol('sessions').doc(uid));
-      final data = snap.data();
-      final username = (data?['username'] ?? '').toString().trim();
+      final login = await readLogin(uid, quick: true);
+      final username = (login?['username'] ?? '').toString().trim();
       if (username.isNotEmpty) return username;
-      return (FirebaseAuth.instance.currentUser?.displayName ?? '').trim();
+      return (signedIn?.name ?? '').trim();
     } catch (_) {
-      return (FirebaseAuth.instance.currentUser?.displayName ?? '').trim();
+      return (signedIn?.name ?? '').trim();
     }
   }
 
@@ -400,7 +391,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     final shop = (selectedCustomer ?? '').trim();
     final terms = _shopCredit[shop] ?? const CreditTerms();
     if (terms.none) return true;
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = signedIn?.uid;
     if (uid == null) return true;
     String? problem;
     try {
@@ -456,7 +447,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       rows.add(rowData);
     }
 
-    final user = FirebaseAuth.instance.currentUser;
+    final user = signedIn;
     if (user == null) {
       debugPrint("User not logged in. Invoice will not be saved.");
       _showSnack("Please log in to save invoice", error: true);
@@ -466,12 +457,12 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     _prefetchShopKhata();
     await _warmSaveChecks(atSave: true);
     if (!mounted) return false;
-    if (!await ensureOpenPeriod(context, _salesDateToTimestamp(_salesDateController.text).toDate())) return false;
+    if (!await ensureOpenPeriod(context, _salesDay(_salesDateController.text))) return false;
 
-    final invoiceData = {
+    final invoiceData = <String, dynamic>{
       'invoiceNumber': _invoiceNumber,
       'salesDate': _salesDateController.text,
-      'salesDateTs': _salesDateToTimestamp(_salesDateController.text),
+      'salesDateTs': salesDayStamp(_salesDay(_salesDateController.text)),
       'customer': selectedCustomer,
       'area': _invoiceArea,
       'priceTier': _tier,
@@ -486,7 +477,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       if (_taxOn) ..._profile.taxFieldsFor(rows, _net),
       'createdAt': DateTime.now(),
       'userId': user.uid,
-      'userEmail': user.email ?? "",
+      'userEmail': user.email,
     };
 
     // Stock comes out of the warehouse this booker is assigned to (Main if none).
@@ -511,35 +502,8 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       }
     }
 
-    final ref = companyCol('invoices').doc();
     try {
-      // Save the invoice and take its QTY + FOC out of stock together.
-      final batch = FirebaseFirestore.instance.batch();
-      final stock = await addInvoiceStockMoves(
-        batch,
-        afterItems: rows,
-        deleting: false,
-        invoiceId: ref.id,
-        invoiceNo: _invoiceNumber,
-        shop: selectedCustomer ?? '',
-        warehouseId: invoiceData['warehouseId'] as String,
-      );
-      batch.set(ref, {...invoiceData, ...?stock?.fields});
-      // Stored on the phone at once; on a slow signal don't wait for the server (see quickWrite).
-      final reached = await quickWrite(
-        batch.commit(),
-        what: 'Invoice #$_invoiceNumber',
-        retry: () => ref.set(invoiceData), // the server refused the stock part: save the invoice alone
-      );
-      _afterSave(reached);
-      return true;
-    } catch (e) {
-      debugPrint("Saving invoice with stock failed, saving it alone: $e");
-    }
-    try {
-      // Stock couldn't be updated (e.g. offline product list): save the invoice anyway; the
-      // admin's Stock screen takes its stock out later.
-      _afterSave(await quickWrite(ref.set(invoiceData), what: 'Invoice #$_invoiceNumber'));
+      _afterSave(await saveNewInvoice(invoiceData, lines: rows)); // its stock too
       return true;
     } catch (e) {
       debugPrint("Error saving invoice: $e");
@@ -552,7 +516,6 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
   /// khata and the stock have changed).
   void _afterSave(bool reachedServer) {
     _showSnack(reachedServer ? "Invoice saved successfully" : "Invoice saved on this phone. It will sync when the signal allows.");
-    khataChanged(); // the Khata and Customers tabs read their figures again
     _shopBook = null;
     _shopBookFor = null;
     _warmSaveChecks();
@@ -642,7 +605,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     };
     final profile = await loadCompanyProfile(printing: true);
     final buyer = await loadBuyer(selectedCustomer ?? '',
-        userId: FirebaseAuth.instance.currentUser?.uid ?? '', booker: username, area: _invoiceArea);
+        userId: signedIn?.uid ?? '', booker: username, area: _invoiceArea);
     if (!mounted) return;
     await showPrintPreview(
       context,
@@ -685,22 +648,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       final known = (await loadProductIndex()).dataByName(name);
       if (known != null) return known;
     } catch (_) {}
-    try {
-      final lower = await companyCol('products')
-          .where('productName_lower', isEqualTo: name.toLowerCase())
-          .limit(1)
-          .get();
-      if (lower.docs.isNotEmpty) return lower.docs.first.data();
-
-      final snap = await companyCol('products')
-          .where('productName', isEqualTo: name)
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty) return snap.docs.first.data();
-    } catch (e) {
-      debugPrint('getProductByExactName error: $e');
-    }
-    return null;
+    return productNamed(name);
   }
 
   double _toDouble(String s) {
@@ -905,12 +853,12 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     return (h / _baseHeight).clamp(0.75, 1.2);
   }
 
-  Timestamp _salesDateToTimestamp(String ddMMyyyy) {
+  DateTime _salesDay(String ddMMyyyy) {
     final parts = ddMMyyyy.split('-');
     final d = int.parse(parts[0]);
     final m = int.parse(parts[1]);
     final y = int.parse(parts[2]);
-    return Timestamp.fromDate(DateTime(y, m, d));
+    return DateTime(y, m, d);
   }
 
   InputDecoration _fieldDecoration({String? hint, Widget? suffixIcon}) {

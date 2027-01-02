@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:an_agency/core/ui/app_theme.dart';
-import 'package:an_agency/core/account/account.dart';
+import 'package:an_agency/core/account/signed_in.dart';
+import 'package:an_agency/features/invoices/data/invoices_data.dart';
+import 'package:an_agency/features/users/data/logins.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:an_agency/features/invoices/screens/invoice_detail.dart';
 
 // ---------------------------------------------------------------------------
@@ -40,12 +40,8 @@ class _InvoiceMenuPageState extends State<InvoiceMenuPage> {
 
   // The newest first, 50 at a time: a booker can have over a thousand.
   int _limit = 50;
-  Stream<QuerySnapshot>? _list;
-  Stream<QuerySnapshot> get _stream => _list ??= companyCol('invoices')
-      .where("userEmail", isEqualTo: loggedEmail)
-      .orderBy("createdAt", descending: true)
-      .limit(_limit)
-      .snapshots();
+  Stream<List<SavedInvoice>>? _list;
+  Stream<List<SavedInvoice>> get _stream => _list ??= watchInvoicesOf(loggedEmail, limit: _limit);
 
   Widget _showOlder() => Center(
         child: TextButton(
@@ -64,18 +60,12 @@ class _InvoiceMenuPageState extends State<InvoiceMenuPage> {
   }
 
   Future<void> _loadUserSession() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = signedIn;
     if (user == null) return;
 
-    final sessionSnap = await companyCol('sessions')
-        .doc(user.uid)
-        .get();
-
-    if (sessionSnap.exists) {
-      setState(() {
-        loggedEmail = sessionSnap.data()?['email'];
-      });
-    }
+    final login = await readLogin(user.uid);
+    if (login == null || !mounted) return;
+    setState(() => loggedEmail = login['email']);
   }
 
   @override
@@ -98,7 +88,7 @@ class _InvoiceMenuPageState extends State<InvoiceMenuPage> {
         ),
         elevation: 0,
       ),
-      body: StreamBuilder<QuerySnapshot>(
+      body: StreamBuilder<List<SavedInvoice>>(
         stream: _stream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -117,7 +107,7 @@ class _InvoiceMenuPageState extends State<InvoiceMenuPage> {
             return Center(child: CircularProgressIndicator(color: _Tokens.amber));
           }
 
-          final docs = snapshot.data!.docs;
+          final docs = snapshot.data!;
           if (docs.isEmpty) {
             return Center(
               child: Column(
@@ -136,7 +126,7 @@ class _InvoiceMenuPageState extends State<InvoiceMenuPage> {
             itemCount: docs.length + (docs.length >= _limit ? 1 : 0),
             itemBuilder: (context, index) {
               if (index == docs.length) return _showOlder();
-              final data = docs[index].data() as Map<String, dynamic>;
+              final data = docs[index].data;
               final String docId = docs[index].id; // <--- CAPTURE DOC ID
 
               final grandTotal = data['grandTotal'];

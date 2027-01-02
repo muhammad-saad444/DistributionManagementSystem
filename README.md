@@ -25,8 +25,10 @@ lib/
 ## Rules for new code
 
 - Put it in the feature it belongs to. Only code that several features need goes in `core/`.
-- Screens ask providers, providers ask `data/`, and only `data/` talks to Firebase. Some older
-  screens still talk to Firebase directly; they are being moved over one feature at a time.
+- Only `data/` and `providers/` talk to Firebase. Screens get lists that several of them share from
+  providers (`core/providers/shared_lists.dart`), and call `data/` to read or save one thing.
+  Some older screens still talk to Firebase directly and are being moved over one feature at a
+  time; `test/folders_test.dart` has the list, and fails if a new one is added.
 - Import with `package:an_agency/...`, and name files in `small_letters_with_underscores.dart`.
 
 Tests are in `test/`. The server for "Ask depotOS AI" is in `server/ask`.

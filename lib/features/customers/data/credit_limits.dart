@@ -1,6 +1,6 @@
 // A shop's credit terms, set by the office: how much it may owe (credit limit) and for how long an
 // invoice may stay unpaid (credit days). Book Order checks them before saving a new invoice.
-import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart';
 
 num _n(dynamic v) => v is num ? v : num.tryParse((v ?? '').toString().trim()) ?? 0;
 

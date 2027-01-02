@@ -1,5 +1,5 @@
 import 'package:an_agency/features/dashboard/screens/booker_dashboard.dart';
-import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart';
 import 'package:an_agency/features/khata/data/khata_revision.dart';
 import 'package:flutter_test/flutter_test.dart';
 

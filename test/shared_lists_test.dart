@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:an_agency/features/dashboard/screens/booker_dashboard.dart' show recentInvoices;
 import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/features/inventory/data/inventory_data.dart';
-import 'package:an_agency/features/khata/screens/khata.dart' show loadCompanyKhata, loadShopKhata, savedCompanyKhata;
+import 'package:an_agency/features/khata/data/khata_data.dart' show loadCompanyKhata, loadShopKhata, savedCompanyKhata;
 import 'package:an_agency/core/providers/shared_lists.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_async/fake_async.dart';

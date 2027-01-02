@@ -1,7 +1,7 @@
 // Opening balances: the khata starts from them, nothing is counted twice, and the Excel sheet.
 import 'package:an_agency/features/dashboard/data/dashboard_data.dart';
 import 'package:an_agency/features/inventory/data/stock_upload_data.dart' show readSheetCells;
-import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart';
 import 'package:an_agency/features/receivables/data/opening_data.dart';
 import 'package:an_agency/features/receivables/screens/opening_screen.dart';
 import 'package:an_agency/features/receivables/data/receivables_data.dart';

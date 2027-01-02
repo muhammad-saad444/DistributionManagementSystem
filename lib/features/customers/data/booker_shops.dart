@@ -76,8 +76,10 @@ Future<String> _sessionName(String uid, Source source) async {
 }
 
 /// The booker's shops (by their name or by their login, so a renamed booker still sees theirs)
-/// and areas, from [source]. A server read is kept for [keptBookerShops].
-Future<BookerShops> readBookerShops(String uid, {required Source source, String knownName = ''}) async {
+/// and areas: from the server, or [onPhone]: only this phone's own copy. A server read is kept for
+/// [keptBookerShops].
+Future<BookerShops> readBookerShops(String uid, {bool onPhone = false, String knownName = ''}) async {
+  final source = onPhone ? Source.cache : Source.serverAndCache;
   final opts = GetOptions(source: source);
   final name = knownName.trim().isNotEmpty ? knownName.trim() : await _sessionName(uid, source);
   final col = companyCol('customers');

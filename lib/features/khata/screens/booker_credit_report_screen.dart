@@ -2,10 +2,10 @@ import 'dart:typed_data';
 import 'package:an_agency/core/ui/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:an_agency/core/account/account.dart';
-import 'package:an_agency/features/khata/screens/khata.dart' show KhataBook, loadCompanyKhata;
+import 'package:an_agency/features/khata/data/booker_credit_data.dart';
+import 'package:an_agency/features/users/data/logins.dart';
 import 'package:an_agency/core/ui/kpi_card.dart';
 import 'package:an_agency/core/export/excel_export.dart';
 import 'package:an_agency/features/targets/screens/targets_tab.dart';
@@ -98,18 +98,8 @@ class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportS
   // --- FETCH BOOKERS LIST ---
   Future<void> _fetchBookersList() async {
     try {
-      final isBooker = await bookerFilter();
-      final usersSnapshot = await companyCol('sessions').get();
-      setState(() {
-        _userList = usersSnapshot.docs
-            .where((doc) => isBooker((doc.data()['uid'] ?? '').toString(), (doc.data()['email'] ?? '').toString()))
-            .map((doc) => {
-          'uid': doc.data()['uid']?.toString() ?? '',
-          'username': doc.data()['username']?.toString() ?? '',
-          'email': doc.data()['email']?.toString() ?? '',
-        })
-            .toList();
-      });
+      final bookers = await readLogins(bookersOnly: true);
+      setState(() => _userList = bookers);
     } catch (e) {
       debugPrint("Error fetching bookers: $e");
     }
@@ -121,96 +111,13 @@ class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportS
   Future<void> _generateCreditData() async {
     setState(() => _isLoadingSummary = true);
     try {
-      final String formattedTargetDate = DateFormat("yyyy-MM-dd").format(_selectedDate);
-
       // Reuse the booker list already fetched by _fetchBookersList instead of
       // re-querying 'sessions' on every date change — the list of bookers
       // doesn't depend on the selected date.
       if (_userList.isEmpty) {
         await _fetchBookersList();
       }
-      final bookers = _userList;
-
-      // These two queries don't depend on each other — run them concurrently
-      // instead of one after another to cut the wait roughly in half.
-      // The day's sales come straight from that day's invoices, so a day counts even when nobody
-      // computed its DSR.
-      final day = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
-      Future<QuerySnapshot<Map<String, dynamic>>?> orNull(Future<QuerySnapshot<Map<String, dynamic>>> q) =>
-          q.then<QuerySnapshot<Map<String, dynamic>>?>((s) => s, onError: (_) => null);
-      final results = await Future.wait<Object?>([
-        companyCol('invoices')
-            .where('salesDate', isEqualTo: DateFormat("dd-MM-yyyy").format(_selectedDate))
-            .get(),
-        companyCol('booker_credits')
-            .where('dateStr', isEqualTo: formattedTargetDate)
-            .get(),
-        // Recoveries that day: payments in the khata (by the booker, or the office's Receive
-        // Recovery), and older office recoveries.
-        orNull(companyCol('khata_entries')
-            .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(day))
-            .where('date', isLessThan: Timestamp.fromDate(day.add(const Duration(days: 1))))
-            .get()),
-        orNull(companyCol('customer_recoveries').where('dateStr', isEqualTo: formattedTargetDate).get()),
-        // What each booker's shops owe in all (their khata).
-        loadCompanyKhata().then<Map<String, KhataBook>?>((k) => k, onError: (_) => null),
-      ]);
-      final invoiceSnapshot = results[0] as QuerySnapshot<Map<String, dynamic>>;
-      final creditSnapshot = results[1] as QuerySnapshot<Map<String, dynamic>>;
-      final salesByBooker = <String, double>{};
-      for (final d in invoiceSnapshot.docs) {
-        final m = d.data();
-        final uid = (m['userId'] ?? '').toString();
-        salesByBooker[uid] = (salesByBooker[uid] ?? 0) + (num.tryParse('${m['grandTotal'] ?? m['total'] ?? 0}') ?? 0).toDouble();
-      }
-
-      Map<String, double> paymentMap = {};
-      for (var doc in creditSnapshot.docs) {
-        final data = doc.data();
-        paymentMap[data['userId']] = (num.tryParse(data['amountReceived']?.toString() ?? "0") ?? 0).toDouble();
-      }
-
-      final recoveredBy = <String, double>{};
-      for (final d in (results[2] as QuerySnapshot<Map<String, dynamic>>?)?.docs ?? const []) {
-        final m = d.data();
-        if (m['type'] != 'payment') continue;
-        final uid = (m['userId'] ?? '').toString();
-        recoveredBy[uid] = (recoveredBy[uid] ?? 0) + (num.tryParse('${m['amount'] ?? 0}') ?? 0).toDouble();
-      }
-      for (final d in (results[3] as QuerySnapshot<Map<String, dynamic>>?)?.docs ?? const []) {
-        final m = d.data();
-        final uid = (m['userId'] ?? '').toString();
-        recoveredBy[uid] = (recoveredBy[uid] ?? 0) + (num.tryParse('${m['amountPaid'] ?? 0}') ?? 0).toDouble();
-      }
-      final books = results[4] as Map<String, KhataBook>?;
-
-      List<Map<String, dynamic>> computedList = [];
-
-      for (var booker in bookers) {
-        final String uid = booker['uid']!;
-        final double totalSalesAmount = salesByBooker[uid] ?? 0.0;
-
-        double amountReceived = paymentMap[uid] ?? 0.0;
-        double balanceRemaining = totalSalesAmount - amountReceived;
-
-        computedList.add({
-          'userId': uid,
-          'username': booker['username'],
-          'email': booker['email'],
-          'totalSale': totalSalesAmount,
-          'recovered': recoveredBy[uid] ?? 0.0,
-          'amountReceived': amountReceived,
-          'balance': balanceRemaining,
-          'marketDue': books?[uid]?.totalDue ?? 0.0,
-          'shopsOwing': books?[uid]?.shopsOwing ?? 0,
-        });
-      }
-      // Busiest first: the day's sales, then what the market owes.
-      computedList.sort((a, b) {
-        final bySale = (b['totalSale'] as double).compareTo(a['totalSale'] as double);
-        return bySale != 0 ? bySale : (b['marketDue'] as double).compareTo(a['marketDue'] as double);
-      });
-
+      final computedList = await readDayCredit(_selectedDate, _userList);
       setState(() {
         _bookerReportList = computedList;
         _isLoadingSummary = false;
@@ -227,72 +134,9 @@ class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportS
   Future<void> _generateCustomerLedgerData(String userId) async {
     setState(() => _isLoadingLedger = true);
     try {
-      final String targetedInvoiceDate = DateFormat("dd-MM-yyyy").format(_selectedLedgerDate);
-      final String targetedRecoveryDate = DateFormat("yyyy-MM-dd").format(_selectedLedgerDate);
-
-      // Independent queries — run concurrently instead of sequentially.
-      final results = await Future.wait([
-        companyCol('invoices')
-            .where('userId', isEqualTo: userId)
-            .where('salesDate', isEqualTo: targetedInvoiceDate)
-            .get(),
-        companyCol('customer_recoveries')
-            .where('userId', isEqualTo: userId)
-            .where('dateStr', isEqualTo: targetedRecoveryDate)
-            .get(),
-        // Payments in the booker's khata (entered by the booker, or here by the office).
-        companyCol('khata_entries').where('userId', isEqualTo: userId).get(),
-      ]);
-      final invoicesSnap = results[0];
-      final recoverySnap = results[1];
-
-      Map<String, double> recoveryMap = {};
-      for (var doc in recoverySnap.docs) {
-        final d = doc.data();
-        String key = d['customerName'].toString().trim().toLowerCase();
-        recoveryMap[key] = (recoveryMap[key] ?? 0.0) + (num.tryParse(d['amountPaid']?.toString() ?? "0") ?? 0).toDouble();
-      }
-      final day = DateTime(_selectedLedgerDate.year, _selectedLedgerDate.month, _selectedLedgerDate.day);
-      for (var doc in results[2].docs) {
-        final d = doc.data();
-        if (d['type'] != 'payment') continue;
-        final ts = d['date'];
-        if (ts is! Timestamp) continue;
-        final t = ts.toDate();
-        if (DateTime(t.year, t.month, t.day) != day) continue;
-        final key = (d['customer'] ?? '').toString().trim().toLowerCase();
-        recoveryMap[key] = (recoveryMap[key] ?? 0.0) + (num.tryParse(d['amount']?.toString() ?? "0") ?? 0).toDouble();
-      }
-
-      Map<String, Map<String, dynamic>> customerAggregation = {};
-
-      for (var doc in invoicesSnap.docs) {
-        final data = doc.data();
-        String clientName = (data['customer'] ?? 'Unknown Store').toString().trim();
-        String lookupKey = clientName.toLowerCase();
-
-        double netSale = (num.tryParse(data['grandTotal']?.toString() ?? "0") ?? 0).toDouble();
-
-        if (!customerAggregation.containsKey(lookupKey)) {
-          customerAggregation[lookupKey] = {
-            'customerName': clientName,
-            'area': data['area'] ?? '-',
-            'totalSales': 0.0,
-            'recovered': recoveryMap[lookupKey] ?? 0.0,
-            'balance': 0.0
-          };
-        }
-        customerAggregation[lookupKey]!['totalSales'] += netSale;
-      }
-
-      for (var key in customerAggregation.keys) {
-        double sales = customerAggregation[key]!['totalSales'];
-        double collected = customerAggregation[key]!['recovered'];
-        customerAggregation[key]!['balance'] = sales - collected;
-      }
-
+      final ledger = await readShopLedger(userId, _selectedLedgerDate);
       setState(() {
-        _customerLedgerList = customerAggregation.values.toList();
+        _customerLedgerList = ledger;
         _isLoadingLedger = false;
       });
     } catch (e) {
@@ -349,21 +193,14 @@ class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportS
               double paymentAmount = double.tryParse(recoveryCtrl.text.trim()) ?? 0.0;
               if (paymentAmount <= 0) return;
 
-              // Saved as a payment in the booker's khata, so the shop's balance and its invoices'
-              // Closed / Open status count it too.
               final booker = _userList.where((u) => u['uid'] == _selectedDetailedUserId).firstOrNull ?? const <String, String>{};
-              final d = _selectedLedgerDate;
-              await companyCol('khata_entries').add({
-                'userId': _selectedDetailedUserId,
-                'userEmail': booker['email'] ?? '',
-                'customer': ledgerRow['customerName'].toString().trim(),
-                'type': 'payment',
-                'amount': paymentAmount,
-                'method': 'Office recovery',
-                'note': 'Recorded on the Booker Credit Report',
-                'date': Timestamp.fromDate(DateTime(d.year, d.month, d.day)),
-                'createdAt': FieldValue.serverTimestamp(),
-              });
+              await saveOfficeRecovery(
+                userId: _selectedDetailedUserId,
+                userEmail: booker['email'] ?? '',
+                customer: ledgerRow['customerName'].toString(),
+                amount: paymentAmount,
+                date: _selectedLedgerDate,
+              );
 
               if (mounted) Navigator.pop(context);
               if (_selectedDetailedUserId != null) {
@@ -560,17 +397,7 @@ class _AdminBookerCreditReportScreenState extends State<AdminBookerCreditReportS
             ),
             onPressed: () async {
               double enteredAmount = double.tryParse(amountController.text.trim()) ?? 0.0;
-              final String dateId = DateFormat("yyyy-MM-dd").format(_selectedDate);
-              final String docId = "${dateId}__${bookerData['userId']}";
-
-              await companyCol('booker_credits').doc(docId).set({
-                'dateStr': dateId,
-                'userId': bookerData['userId'],
-                'username': bookerData['username'],
-                'userEmail': bookerData['email'],
-                'amountReceived': enteredAmount,
-                'updatedAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
+              await saveBookerPayment(bookerData, _selectedDate, enteredAmount);
 
               if (mounted) Navigator.pop(context);
               _generateCreditData();

@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import 'package:an_agency/core/account/account.dart';
-import 'package:an_agency/features/khata/screens/khata.dart' show KhataKind, KhataLine, compareKhataDays, openingLine, settleOldestFirst, startFromOpening;
+import 'package:an_agency/features/khata/data/khata_data.dart' show KhataKind, KhataLine, compareKhataDays, openingLine, settleOldestFirst, startFromOpening;
 import 'package:an_agency/core/providers/shared_lists.dart';
 
 final _salesDay = DateFormat('dd-MM-yyyy');

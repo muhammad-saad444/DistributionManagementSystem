@@ -2,8 +2,8 @@ import 'package:an_agency/core/ui/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/users/data/logins.dart';
 
 /// Admin panel → Khata: pick a booker by name and see their khata, read-only.
 class AdminKhataScreen extends StatefulWidget {
@@ -32,18 +32,11 @@ class _AdminKhataScreenState extends State<AdminKhataScreen> {
 
   Future<void> _loadBookers() async {
     try {
-      final isBooker = await bookerFilter();
-      final snap = await companyCol('sessions').get();
-      final list = snap.docs
-          .map((d) => d.data())
-          .where((m) => isBooker((m['uid'] ?? '').toString(), (m['email'] ?? '').toString()))
-          .map((m) => {
-                'uid': (m['uid'] ?? '').toString(),
-                'name': (m['username'] ?? m['email'] ?? '').toString(),
-                'email': (m['email'] ?? '').toString(),
-              })
-          .where((m) => m['uid']!.isNotEmpty)
-          .toList()
+      final list = [
+        for (final m in await readLogins(bookersOnly: true))
+          if (m['uid']!.isNotEmpty)
+            {'uid': m['uid']!, 'name': m['username']!.isNotEmpty ? m['username']! : m['email']!, 'email': m['email']!},
+      ]
         ..sort((a, b) => a['name']!.toLowerCase().compareTo(b['name']!.toLowerCase()));
       if (!mounted) return;
       setState(() {

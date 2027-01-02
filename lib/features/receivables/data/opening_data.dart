@@ -19,7 +19,7 @@ import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/features/audit/data/audit.dart';
 import 'package:an_agency/features/customers/data/booker_shops.dart' show forgetBookerShops;
 import 'package:an_agency/features/inventory/data/stock_upload_data.dart' show StockSheetError, pickColumn, sheetNumber, sheetWords;
-import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart';
 import 'package:an_agency/features/products/data/price_tiers.dart' show shopTypes;
 import 'package:an_agency/features/khata/data/khata_revision.dart';
 import 'package:an_agency/core/export/excel_export.dart';

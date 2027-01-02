@@ -1,6 +1,6 @@
 // A shop's credit limit and credit days stop a new invoice.
 import 'package:an_agency/features/customers/data/credit_limits.dart';
-import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ShopKhata _shop(List<KhataLine> lines) {

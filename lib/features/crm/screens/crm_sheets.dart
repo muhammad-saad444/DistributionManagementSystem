@@ -1,7 +1,7 @@
 // Bottom sheets for the booker's CRM actions. Each returns true when something was saved.
 import 'package:flutter/material.dart';
 
-import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart';
 import 'package:an_agency/features/crm/data/crm_data.dart';
 import 'package:an_agency/core/ui/crm_ui.dart';
 

@@ -3,7 +3,7 @@
 // The CRM reads what the app already stores and adds only what was missing:
 //   - shops come from `customers` (salesman == booker's username); CRM `tags` and `notes` are
 //     extra fields on those same documents;
-//   - sales and balances come from the khata (invoices + khata_entries, see khata.dart);
+//   - sales and balances come from the khata (invoices + khata_entries, see khata_data.dart);
 //   - `crm_visits`: one document per shop visit or call the booker logs;
 //   - `crm_followups`: reminders with a due date ("collect payment Thursday").
 // Queries filter on a single field and sort on the device, so no composite indexes are needed.
@@ -12,7 +12,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:an_agency/core/account/account.dart';
-import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart';
 import 'package:an_agency/features/khata/data/khata_revision.dart';
 import 'package:an_agency/features/products/data/price_tiers.dart';
 import 'package:an_agency/core/providers/shared_lists.dart';

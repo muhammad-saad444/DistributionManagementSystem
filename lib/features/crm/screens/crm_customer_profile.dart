@@ -8,6 +8,7 @@ import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/features/products/data/price_tiers.dart';
 import 'package:an_agency/features/company/data/company_profile.dart';
 import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart';
 import 'package:an_agency/features/crm/data/crm_data.dart';
 import 'package:an_agency/features/crm/screens/crm_sheets.dart';
 import 'package:an_agency/core/ui/crm_ui.dart';

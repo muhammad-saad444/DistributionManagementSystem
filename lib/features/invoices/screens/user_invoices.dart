@@ -3,17 +3,20 @@ import 'package:an_agency/features/returns/screens/return_sheet.dart';
 import 'package:an_agency/features/returns/screens/returns_screen.dart';
 import 'package:an_agency/core/export/excel_export.dart';
 import 'package:an_agency/core/ui/app_theme.dart';
-import 'package:an_agency/core/account/account.dart';
 import 'package:an_agency/features/audit/data/audit.dart';
 import 'package:an_agency/features/invoices/data/invoice_pdf.dart';
 import 'package:an_agency/features/company/data/company_profile.dart';
+import 'package:an_agency/features/dsr/data/day_reports.dart';
+import 'package:an_agency/features/invoices/data/invoice_lines.dart';
+import 'package:an_agency/features/invoices/data/invoices_data.dart';
 import 'package:an_agency/features/invoices/screens/invoice_lines_editor.dart';
+import 'package:an_agency/features/users/data/logins.dart';
 import 'package:an_agency/features/invoices/data/invoice_tax.dart';
 import 'package:an_agency/features/invoices/screens/sales_tax_screen.dart';
 import 'package:an_agency/features/areas/data/report_areas.dart';
-import 'package:an_agency/features/khata/screens/khata.dart' show loadKhata, KhataBook, KhataLine, KhataStatusPill;
+import 'package:an_agency/features/khata/data/khata_data.dart' show loadKhata, KhataBook, KhataLine;
+import 'package:an_agency/features/khata/screens/khata.dart' show KhataStatusPill;
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:an_agency/features/inventory/data/inventory_data.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -63,8 +66,6 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  final _firestore = FirebaseFirestore.instance;
-
   String? selectedUserId;
   DateTime? selectedDate;
   bool showAllDates = true;
@@ -75,8 +76,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   // --- PAGINATION STATE ---
   static const int _pageSize = 20;
   final ScrollController _scrollController = ScrollController();
-  final List<DocumentSnapshot> _docs = [];
-  DocumentSnapshot? _lastDoc;
+  final List<SavedInvoice> _docs = [];
+  SavedInvoice? _lastDoc;
   bool _isLoadingFirst = true;
   bool _isLoadingMore = false;
   bool _isSyncingFirstPage = false; // cached first page is showing, server copy still on its way
@@ -167,24 +168,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _fetchPage(int gen) async {
     final isFirstPage = _lastDoc == null;
-    Query q = _buildQuery().limit(_pageSize);
-    if (!isFirstPage) q = q.startAfterDocument(_lastDoc!);
+    final filter = _filter;
 
-    // First page: paint whatever Firestore already has on the device instantly,
+    // First page: paint whatever this device already has instantly,
     // then replace it with the server result once that arrives.
     var shownFromCache = false;
     if (isFirstPage) {
       try {
-        final cached = await q.get(const GetOptions(source: Source.cache));
+        final cached = await readInvoicePage(filter, size: _pageSize, saved: true);
         if (!mounted || gen != _loadGen) return;
-        if (cached.docs.isNotEmpty) {
+        if (cached.isNotEmpty) {
           shownFromCache = true;
           setState(() {
             _docs
               ..clear()
-              ..addAll(cached.docs);
-            _lastDoc = cached.docs.last;
-            _hasMore = cached.docs.length == _pageSize;
+              ..addAll(cached);
+            _lastDoc = cached.last;
+            _hasMore = cached.length == _pageSize;
             _isLoadingFirst = false;
             _isSyncingFirstPage = true;
           });
@@ -195,13 +195,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
 
     try {
-      final snap = await q.get(const GetOptions(source: Source.server));
+      final page = await readInvoicePage(filter, size: _pageSize, after: isFirstPage ? null : _lastDoc);
       if (!mounted || gen != _loadGen) return;
       setState(() {
         if (isFirstPage) _docs.clear();
-        _docs.addAll(snap.docs);
-        _lastDoc = snap.docs.isNotEmpty ? snap.docs.last : (isFirstPage ? null : _lastDoc);
-        _hasMore = snap.docs.length == _pageSize;
+        _docs.addAll(page);
+        _lastDoc = page.isNotEmpty ? page.last : (isFirstPage ? null : _lastDoc);
+        _hasMore = page.length == _pageSize;
         _isLoadingFirst = false;
         _isLoadingMore = false;
         _isSyncingFirstPage = false;
@@ -228,12 +228,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
   // The list is no longer a live stream, so re-read a single invoice after it's edited/returned.
   Future<void> _refreshDoc(String docId) async {
     try {
-      final fresh = await companyCol('invoices').doc(docId).get();
+      final fresh = await readInvoice(docId);
       if (!mounted) return;
       setState(() {
         final i = _docs.indexWhere((d) => d.id == docId);
         if (i == -1) return;
-        if (fresh.exists) {
+        if (fresh != null) {
           _docs[i] = fresh;
         } else {
           _docs.removeAt(i);
@@ -246,15 +246,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _fetchUsers() async {
     try {
-      final snapshot = await companyCol('sessions').get();
-      final users = snapshot.docs.map((doc) {
-        final data = doc.data();
-        return {
-          'uid': data['uid']?.toString() ?? '',
-          'username': data['username']?.toString() ?? '',
-          'email': data['email']?.toString() ?? '',
-        };
-      }).toList();
+      final users = await readLogins();
       setState(() {
         userList = users;
         isLoadingUsers = false;
@@ -268,8 +260,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// Goods back from the shop on this invoice (lib/returns): refund after discount, good units back
   /// in stock, damaged or expired written off, and a record kept. Then the day's reports are rebuilt.
   Future<void> _showReturnInvoicePopup(String docId, Map<String, dynamic> data) async {
-    final ts = data['salesDateTs'];
-    if (!await ensureOpenPeriod(context, ts is Timestamp ? ts.toDate() : null) || !mounted) return;
+    if (!await ensureOpenPeriod(context, stampedSalesDay(data)) || !mounted) return;
     final refund = await showReturnSheet(context, invoiceId: docId, invoice: data);
     if (refund == null) return;
     try {
@@ -286,8 +277,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   /// Rebuilds the booker's DSR and load sheet for one Sales Date (dd-MM-yyyy).
-  /// Reports are grouped by the invoices' Sales Date, the same way the booker's "Compute Today" does,
-  /// so an invoice dated the 25th never lands in the 24th's reports.
   Future<void> _adminComputeDsrAndLoadsheet(String userId, String? userEmail, String salesDate) async {
     setState(() => isLoadingUsers = true);
     try {
@@ -298,103 +287,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _toast("This invoice has no valid Sales Date to compute reports for", err: true);
         return;
       }
-      final String dateId = DateFormat("yyyy-MM-dd").format(day);
-
-      final snap = await companyCol('invoices')
-          .where('userId', isEqualTo: userId)
-          .where('salesDate', isEqualTo: salesDate.trim())
-          .get();
-
-      if (snap.docs.isEmpty) {
+      if (!await rebuildDayReports(userId: userId, userEmail: userEmail, salesDate: salesDate.trim(), day: day)) {
         _toast("No invoices found for $salesDate", err: true);
         return;
       }
-
-      final areaOf = await invoiceAreas(snap.docs);
-      final List<Map<String, dynamic>> dsrRows = [];
-      final Map<String, Map<String, dynamic>> productAggregation = {};
-      int totalSumQty = 0;
-      int totalSumAmount = 0;
-      double totalInvoiceDiscounts = 0; // load sheet total is saved after invoice discounts, as in the booker app
-
-      for (var doc in snap.docs) {
-        final data = doc.data();
-        final items = List.from(data['items'] ?? []);
-        double tSale = (num.tryParse(data['total']?.toString() ?? "0") ?? 0).toDouble();
-        double nSale = (num.tryParse(data['grandTotal']?.toString() ?? "0") ?? 0).toDouble();
-        totalInvoiceDiscounts += tSale - nSale;
-
-        final Map<String, int> prodQtyMap = {};
-        final Map<String, double> prodBnsMap = {}; // bonus units (free goods), shown on the DSR's BONUS row
-
-        for (var it in items) {
-          final String name = it['Product Name'] ?? 'Unknown';
-          int qty = (num.tryParse(it['QTY']?.toString() ?? "0") ?? 0).toInt();
-          int ret = (num.tryParse(it['returnQty']?.toString() ?? "0") ?? 0).toInt();
-          int actualQty = qty - ret;
-
-          double bns = (num.tryParse((it['BNS'] ?? it['FOC'])?.toString() ?? "0") ?? 0).toDouble(); // bonus can be fractional
-          double tp = (num.tryParse(it['TP']?.toString() ?? "0") ?? 0).toDouble();
-          int actualGross = (actualQty * tp).toInt();
-
-          if (name.isNotEmpty) {
-            prodQtyMap[name] = (prodQtyMap[name] ?? 0) + actualQty;
-            prodBnsMap[name] = (prodBnsMap[name] ?? 0) + bns;
-
-            if (!productAggregation.containsKey(name)) {
-              productAggregation[name] = {"productName": name, "qty": 0, "bns": 0.0, "amount": 0};
-            }
-            productAggregation[name]!["qty"] += actualQty;
-            productAggregation[name]!["bns"] += bns;
-            productAggregation[name]!["amount"] += actualGross;
-
-            totalSumQty += actualQty;
-            totalSumAmount += actualGross;
-          }
-        }
-
-        dsrRows.add({
-          "invoiceNumber": data['invoiceNumber']?.toString() ?? '',
-          "customer": data['customer'] ?? 'Unknown',
-          "area": areaOf[doc.id] ?? '',
-          "totalSale": tSale,
-          "discount": tSale - nSale,
-          "netSale": nSale,
-          "productQty": prodQtyMap,
-          "productBns": prodBnsMap,
-        });
-      }
-
-      // DSR rows in invoice order, same as the booker's report.
-      int invNum(dynamic v) => int.tryParse(v?.toString() ?? '') ?? 0;
-      dsrRows.sort((a, b) => invNum(a['invoiceNumber']).compareTo(invNum(b['invoiceNumber'])));
-
-      final String docId = "${dateId}__$userId";
-
-      WriteBatch batch = _firestore.batch();
-      batch.set(companyCol('dsr_reports').doc(docId), {
-        "dateStr": dateId,
-        "generatedAt": FieldValue.serverTimestamp(),
-        "userId": userId,
-        "userEmail": userEmail,
-        "rows": dsrRows,
-      });
-
-      batch.set(companyCol('load_sheets').doc(docId), {
-        "dateStr": dateId,
-        "generatedAt": FieldValue.serverTimestamp(),
-        "userId": userId,
-        "userEmail": userEmail,
-        "items": productAggregation.values.toList(),
-        "areas": areaOf.values.where((a) => a.isNotEmpty).toSet().join(", "),
-        "totals": {
-          "sumQty": totalSumQty,
-          "sumAmount": totalSumAmount - totalInvoiceDiscounts,
-          "uniqueProducts": productAggregation.length,
-        }
-      });
-
-      await batch.commit();
       _toast("Reports Updated Successfully");
     } catch (e) {
       _toast("Compute Error: $e", err: true);
@@ -414,18 +310,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   /// The list is a cached page, so returns/edits made elsewhere (e.g. by the booker) aren't in it.
-  /// Re-read the invoice from Firestore before showing or changing it, and update the cached row.
+  /// Re-read the invoice from the server before showing or changing it, and update the cached row.
   Future<Map<String, dynamic>> _freshInvoiceData(String docId, Map<String, dynamic> cached) async {
     try {
-      final fresh = await companyCol('invoices').doc(docId).get(const GetOptions(source: Source.server));
-      if (fresh.exists && fresh.data() != null) {
+      final fresh = await readInvoice(docId, fromServer: true);
+      if (fresh != null) {
         if (mounted) {
           setState(() {
             final i = _docs.indexWhere((d) => d.id == docId);
             if (i != -1) _docs[i] = fresh;
           });
         }
-        return fresh.data()!;
+        return fresh.data;
       }
     } catch (e) {
       debugPrint("Couldn't refresh invoice $docId: $e");
@@ -458,8 +354,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         paid: _payStatus(data, docId)?.isClosed ?? false, closedUntil: await booksClosedUntil(fresh: true));
     if (!mounted) return null;
     if (lock == InvoiceLock.closedPeriod) {
-      final ts = data['salesDateTs'];
-      await ensureOpenPeriod(context, ts is Timestamp ? ts.toDate() : null);
+      await ensureOpenPeriod(context, stampedSalesDay(data));
       return null;
     }
     return askLockReason(context, lock, doing: doing);
@@ -629,14 +524,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
     await Printing.layoutPdf(onLayout: (format) => pdf.save());
   }
 
-  Future<void> _printAllReports(List<QueryDocumentSnapshot> invoices) async {
+  Future<void> _printAllReports(List<SavedInvoice> invoices) async {
     if (invoices.isEmpty) {
       _toast("No invoices found for the current filter.", err: true);
       return;
     }
     final pdf = pw.Document();
     for (var doc in invoices) {
-      final data = doc.data() as Map<String, dynamic>;
+      final data = doc.data;
       final withArea = {...data, 'area': await invoiceAreaOf(data)};
       pdf.addPage(await _invoicePage(withArea));
     }
@@ -826,7 +721,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     "customer": customerCtrl.text.trim(),
                     "area": areaCtrl.text.trim(),
                     "salesDate": dateCtrl.text.trim(),
-                    if (salesDate != null) "salesDateTs": Timestamp.fromDate(salesDate),
+                    if (salesDate != null) "salesDateTs": salesDayStamp(salesDate),
                     "items": items,
                     "total": calculateTotal(),
                     // saved the way Book Order saves it: the typed number in both fields
@@ -879,32 +774,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  Query _buildQuery() {
-    final dateFormat = DateFormat('dd-MM-yyyy');
-    Query query = companyCol('invoices');
-    if (selectedUserId != null && selectedUserId!.isNotEmpty) {
-      query = query.where('userId', isEqualTo: selectedUserId);
-    }
-    if (!showAllDates && selectedDate != null) {
-      final formattedDate = dateFormat.format(selectedDate!).trim();
-      query = query.where('salesDate', isEqualTo: formattedDate);
-    }
-    return query.orderBy('createdAt', descending: true);
-  }
+  InvoiceFilter get _filter => InvoiceFilter(userId: selectedUserId, salesDate: showAllDates ? null : selectedDate);
 
   /// Every invoice matching the filters (not just the loaded pages) as an Excel file: one tab of
   /// invoices and one of their items.
   Future<void> _exportInvoices() async {
     double n(dynamic v) => (num.tryParse('${v ?? 0}') ?? 0).toDouble();
     try {
-      final docs = (await _buildQuery().get()).docs;
+      final docs = await readAllInvoices(_filter);
       if (!mounted) return;
       if (docs.isEmpty) return _toast('No invoices to export', err: true);
       final invoices = <List<Object?>>[];
       final items = <List<Object?>>[];
       double sumTotal = 0, sumGrand = 0, sumReturned = 0;
       for (final d in docs) {
-        final m = d.data() as Map<String, dynamic>;
+        final m = d.data;
         final lines = [for (final it in (m['items'] as List? ?? const [])) if (it is Map) it];
         final returned = lines.fold<double>(0, (s, it) => s + n(it['returnAmount']));
         final total = n(m['total']);
@@ -993,8 +877,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             icon: const Icon(Icons.print_outlined),
             onPressed: () async {
               // Print still covers every invoice matching the filters, not just loaded pages.
-              final snapshot = await _buildQuery().get();
-              await _printAllReports(snapshot.docs);
+              await _printAllReports(await readAllInvoices(_filter));
             },
           ),
         ],
@@ -1146,8 +1029,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  Widget _buildInvoiceTile(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  Widget _buildInvoiceTile(SavedInvoice doc) {
+    final data = doc.data;
     final total = (num.tryParse(data['grandTotal']?.toString() ?? "0") ?? 0).toInt();
 
     return Container(

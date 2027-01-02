@@ -6,7 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:intl/intl.dart';
 
 import 'package:an_agency/core/account/account.dart';
-import 'package:an_agency/features/khata/screens/khata.dart' show shopNameSpellings;
+import 'package:an_agency/features/khata/data/khata_data.dart' show shopNameSpellings;
 import 'package:an_agency/features/company/data/company_profile.dart';
 import 'package:an_agency/features/invoices/data/invoice_tax.dart';
 import 'package:an_agency/features/products/data/packs.dart';

@@ -3,7 +3,7 @@
 // if it has one), where payments settle the oldest invoice first, so each unpaid rupee keeps the date of the invoice (or udhaar) it belongs to.
 
 import 'package:an_agency/core/account/account.dart';
-import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart';
 import 'package:an_agency/core/providers/shared_lists.dart';
 
 /// Money owed, split by age: 0–30, 31–60, 61–90 and over 90 days.

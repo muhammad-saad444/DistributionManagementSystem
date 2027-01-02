@@ -1,5 +1,5 @@
 // Company-wide receivables: each unpaid rupee is aged by the invoice it belongs to.
-import 'package:an_agency/features/khata/screens/khata.dart';
+import 'package:an_agency/features/khata/data/khata_data.dart';
 import 'package:an_agency/features/receivables/data/receivables_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
