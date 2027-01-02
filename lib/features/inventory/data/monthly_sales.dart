@@ -58,11 +58,12 @@ class MonthlySalesReport {
 }
 
 /// Sales per product for the month holding [month]. [invoices] are invoice documents as stored
-/// (id under 'id'); [costByName] is each product's cost price by lower-case name.
+/// (id under 'id'); [costOn] gives a product's cost (by its
+/// lower-case name) on the day it was sold.
 MonthlySalesReport monthlyProductSales(
   List<Map<String, dynamic>> invoices,
   DateTime month, {
-  Map<String, num> costByName = const {},
+  num Function(String name, DateTime day)? costOn,
 }) {
   final start = DateTime(month.year, month.month);
   final end = DateTime(month.year, month.month + 1);
@@ -98,7 +99,7 @@ MonthlySalesReport monthlyProductSales(
       row.units += units;
       row.foc += foc;
       row.value += (units * _n(it['TP'])).toDouble();
-      row.cost += (units * (costByName[key] ?? 0)).toDouble();
+      row.cost += (units * (costOn?.call(key, day) ?? 0)).toDouble();
       if (id.isNotEmpty) row.invoices.add(id);
       if (shop.isNotEmpty) row.shops.add(shop);
       if (id.isNotEmpty) invoiceIds.add(id);

@@ -4,6 +4,7 @@
 //   B2C  business to consumer: walk-in buyers (retail price / MRP, saved as retailPrice)
 // A shop's type picks which one Book Order charges. A product with no B2B or B2C price
 // sells at its B2R TP, so older products keep working unchanged.
+import 'package:an_agency/features/products/data/rates.dart';
 
 const priceTiers = ['b2b', 'b2r', 'b2c'];
 
@@ -37,8 +38,13 @@ String customerTier(Map<String, dynamic>? customer) {
 }
 
 /// What a product sells for to a tier. B2B and B2C fall back to the B2R TP when not set.
-num tierPrice(Map<String, dynamic>? product, String tier) {
+/// A product with a fixed DP and TP sells at the rate of the day it is sold ([on], today if not given).
+num tierPrice(Map<String, dynamic>? product, String tier, {DateTime? on}) {
   if (product == null) return 0;
+  if (hasFixedDp(product)) {
+    final rate = rateOn(ratesOf(product), on ?? DateTime.now());
+    if (rate != null) return rate.priceFor(tier);
+  }
   final tp = _n(product['dbPrice'] ?? product['dbPrie']);
   if (tier == 'b2r') return tp;
   final own = _n(product[tierPriceField(tier)]);

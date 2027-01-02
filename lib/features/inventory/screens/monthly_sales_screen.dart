@@ -34,7 +34,7 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
 
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   List<Map<String, dynamic>>? _invoices; // every invoice, read once; months are worked out from it
-  Map<String, num> _costByName = const {};
+  Map<String, StockProduct> _byName = const {};
   List<StockProduct> _products = const [];
   Object? _error;
   _SortBy _sortBy = _SortBy.units;
@@ -61,7 +61,7 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
           for (final d in invoices) {...d.data(), 'id': d.id}
         ];
         _products = products;
-        _costByName = {for (final p in products) p.name.toLowerCase(): p.costPrice};
+        _byName = {for (final p in products) p.name.toLowerCase(): p};
       });
     } catch (e) {
       debugPrint('Monthly sales load failed: $e');
@@ -69,7 +69,7 @@ class _MonthlySalesScreenState extends State<MonthlySalesScreen> {
     }
   }
 
-  MonthlySalesReport get _report => monthlyProductSales(_invoices ?? const [], _month, costByName: _costByName);
+  MonthlySalesReport get _report => monthlyProductSales(_invoices ?? const [], _month, costOn: (name, day) => _byName[name]?.costOn(day) ?? 0);
 
   List<ProductMonthSales> _sorted(MonthlySalesReport r) {
     final q = _search.trim().toLowerCase();

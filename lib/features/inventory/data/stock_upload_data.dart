@@ -7,6 +7,7 @@ import 'package:excel/excel.dart';
 
 import 'package:an_agency/core/export/excel_export.dart';
 import 'package:an_agency/features/inventory/data/inventory_data.dart';
+import 'package:an_agency/features/products/data/rates.dart';
 
 /// One product line of an uploaded sheet.
 class StockSheetRow {
@@ -16,7 +17,8 @@ class StockSheetRow {
   final num qty;
   final num? price; // TP, when the sheet has it
   final num? cost;
-  const StockSheetRow({required this.line, required this.name, this.code = '', required this.qty, this.price, this.cost});
+  final num? dp; // the company's fixed DP
+  const StockSheetRow({required this.line, required this.name, this.code = '', required this.qty, this.price, this.cost, this.dp});
 }
 
 class StockSheet {
@@ -40,6 +42,7 @@ const _nameHeads = ['product', 'product name', 'item', 'item name', 'name', 'des
 const _codeHeads = ['code', 'product code', 'item code', 'sku', 'barcode'];
 const _qtyHeads = ['quantity', 'qty', 'stock', 'in stock', 'closing', 'closing stock', 'balance', 'on hand', 'units', 'pcs', 'count', 'remaining'];
 const _priceHeads = ['tp', 'price', 'trade price', 'rate', 'sale price', 'b2r'];
+const dpHeads = ['dp', 'distributor price', 'dist price'];
 const _costHeads = ['cost', 'cost price', 'purchase price'];
 // Headings that mention stock or price but are money, not a count.
 const _notQty = ['value', 'amount', 'price', 'rs', 'cost', 'level', 'rate'];
@@ -92,6 +95,8 @@ StockSheet parseStockSheet(List<List<Object?>> rows) {
     if (code != null) taken.add(code);
     final price = pickColumn(heads, _priceHeads, taken: taken);
     if (price != null) taken.add(price);
+    final dp = pickColumn(heads, dpHeads, taken: taken);
+    if (dp != null) taken.add(dp);
     final cost = pickColumn(heads, _costHeads, taken: taken);
 
     final byName = <String, StockSheetRow>{};
@@ -117,6 +122,7 @@ StockSheet parseStockSheet(List<List<Object?>> rows) {
         qty: (before?.qty ?? 0) + q,
         price: before?.price ?? sheetNumber(at(r, price)),
         cost: before?.cost ?? sheetNumber(at(r, cost)),
+        dp: before?.dp ?? sheetNumber(at(r, dp)),
       );
     }
     return StockSheet(byName.values.toList(), problems);
@@ -261,6 +267,7 @@ Future<UploadResult> applyStockUpload(
         'productSize': '',
         'pricing': 'fixed',
         'dbPrice': r.price ?? 0,
+        if ((r.dp ?? 0) > 0 && (r.price ?? 0) > 0) ...rateFields([ProductRate(dp: r.dp!, tp: r.price!)], DateTime.now()),
         if (r.cost != null) 'costPrice': r.cost,
         'active': true,
       });

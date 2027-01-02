@@ -95,7 +95,7 @@ class _InvoiceLinesEditorState extends State<InvoiceLinesEditor> {
   Future<void> _pick(Map<String, dynamic> it, String name) async {
     final product = await productNamed(name);
     if (!mounted) return;
-    if (product == null || !fillFromProduct(it, product, widget.tier)) {
+    if (product == null || !fillFromProduct(it, product, widget.tier, day: widget.day)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$name has no price for this shop yet. Set it on the product.')));
       return;
     }

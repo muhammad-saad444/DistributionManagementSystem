@@ -200,7 +200,7 @@ class _StockUploadScreenState extends State<StockUploadScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'An Excel (.xlsx) or CSV file with a Product column and a Quantity (or Stock) column. '
-                      'Code, TP and Cost columns are used when they are there. Each product\'s stock is set to the '
+                      'Code, DP, TP and Cost columns are used for new products when they are there. Each product\'s stock is set to the '
                       'quantity in the sheet, and bookers sell from that.',
                       style: CrmTokens.body(size: 12.5, color: CrmTokens.muted),
                     ),
@@ -324,6 +324,7 @@ class _StockUploadScreenState extends State<StockUploadScreen> {
                 l.isNew
                     ? [
                         'Not in your products yet',
+                        if (l.row.dp != null) 'DP Rs. ${_qty(l.row.dp!)}',
                         if (l.row.price != null) 'TP Rs. ${_qty(l.row.price!)}',
                         if (!_addNew) 'left out',
                       ].join('  ·  ')

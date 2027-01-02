@@ -5,6 +5,8 @@ import 'package:an_agency/core/ui/app_theme.dart';
 import 'package:flutter/services.dart';
 
 import 'package:an_agency/core/ui/crm_ui.dart';
+import 'package:an_agency/features/audit/data/audit.dart';
+import 'package:an_agency/features/products/data/rates.dart';
 import 'package:an_agency/features/inventory/data/inventory_data.dart';
 import 'package:an_agency/features/schemes/data/schemes.dart';
 import 'package:an_agency/features/schemes/screens/schemes_screen.dart';
@@ -39,6 +41,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   final _markup = TextEditingController(); // B2R profit % on cost
   final _b2bMarkup = TextEditingController();
   final _b2cMarkup = TextEditingController();
+  final _dp = TextEditingController(); // what the company charges us, when it is fixed
   final _tp = TextEditingController(); // B2R
   final _b2b = TextEditingController();
   final _retail = TextEditingController(); // B2C
@@ -52,7 +55,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   String _unit = 'Piece';
   bool _active = true;
-  bool _fixed = false; // new products default to profit %; older ones keep their typed TP
+  String _mode = 'markup'; // markup | fixed | dp: new products default to profit %; older ones keep their typed TP
+  bool _modePicked = false;
+  List<ProductRate> _rates = []; // fixed DP & TP: every rate so far, with its start date
+  DateTime _from = DateTime.now(); // the first day of the rate being typed
+
+  bool get _fixed => _mode != 'markup'; // the prices are typed
+  bool get _isDp => _mode == 'dp';
   num _lastCost = 0; // set by purchase bills, shown here, never typed
   num _currentTp = 0;
   bool _saving = false;
@@ -93,7 +102,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _packSize.text = s('packSize');
       _perCarton.text = n('unitsPerCarton');
       _lastCost = num.tryParse(s('costPrice')) ?? 0;
-      _fixed = d['pricing'] != 'markup';
+      _mode = d['pricing'] == 'markup' ? 'markup' : hasFixedDp(d) ? 'dp' : 'fixed';
+      _rates = ratesOf(d);
       _markup.text = n('markupPct');
       _currentTp = num.tryParse(s('dbPrice').isEmpty ? s('dbPrie') : s('dbPrice')) ?? 0;
       _tp.text = n('dbPrice').isEmpty ? n('dbPrie') : n('dbPrice');
@@ -107,6 +117,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _b2cMarkup.text = pct('b2cMarkupPct');
       _current = d;
       _reorder.text = n('reorderLevel');
+      if (_isDp) _showRate();
       _description.text = s('description');
       _active = d['active'] != false;
       final scheme = TradeScheme.of(d);
@@ -124,7 +135,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _code, _packSize, _perCarton, _markup, _b2bMarkup, _b2cMarkup, _tp, _b2b, _retail, _reorder, _description, _schemeBuy, _schemeFree, _taxRate]) {
+    for (final c in [_name, _code, _packSize, _perCarton, _markup, _b2bMarkup, _b2cMarkup, _dp, _tp, _b2b, _retail, _reorder, _description, _schemeBuy, _schemeFree, _taxRate]) {
       c.dispose();
     }
     super.dispose();
@@ -144,6 +155,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       setState(() {
         if (cats.isNotEmpty) _categories = cats.toList()..sort();
         _brands = brands.toList()..sort();
+        // A company that works on fixed DP gets that choice ready for its next product.
+        final dp = products.all.where((p) => p.fixedDp).length;
+        if (!isEdit && !_modePicked && dp * 2 > products.all.length) _mode = 'dp';
       });
     } catch (_) {
       // Suggestions are a convenience; typing still works without them.
@@ -151,6 +165,35 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
   num _num(TextEditingController c) => num.tryParse(c.text.trim()) ?? 0;
+
+  /// What a unit costs: the DP being typed, else the last purchase cost.
+  num get _cost => _isDp ? _num(_dp) : _lastCost;
+
+  /// Puts today's rate in the boxes.
+  void _showRate() {
+    final r = rateOn(_rates, DateTime.now());
+    if (r == null) return;
+    String t(num v) => v > 0 ? '$v' : '';
+    _dp.text = t(r.dp);
+    _tp.text = t(r.tp);
+    _b2b.text = t(r.b2b);
+    _retail.text = t(r.b2c);
+  }
+
+  /// The rate in the boxes. A new product's applies from the beginning, a change from its start date.
+  ProductRate get _typedRate => ProductRate(
+      from: isEdit ? rateDay(_from) : '', dp: _num(_dp), tp: _num(_tp), b2b: _num(_b2b), b2c: _num(_retail));
+
+  /// Whether the boxes hold something other than today's rate.
+  bool get _rateChanged {
+    final now = rateOn(_rates, DateTime.now());
+    return now == null || !now.sameAs(_typedRate);
+  }
+
+  bool get _savedRatesChanged {
+    final saved = ratesOf(widget.productData);
+    return saved.length != _rates.length;
+  }
 
   /// TP in profit % mode: last cost plus the profit %. Before the first purchase there is no cost,
   /// so the current TP (if any) stays until a purchase sets it.
@@ -182,6 +225,19 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final name = _name.text.trim();
+    Map<String, dynamic>? rates;
+    if (_isDp) {
+      if (isEdit && (_rateChanged || _savedRatesChanged)) {
+        // Older rates decide older months' profit: not once those months are closed.
+        final saved = ratesOf(widget.productData);
+        final removed = [for (final r in saved) if (!_rates.any((x) => x.from == r.from)) r.fromDate];
+        for (final day in [if (_rateChanged) _from, ...removed]) {
+          if (!await ensureOpenPeriod(context, day)) return;
+          if (!mounted) return;
+        }
+      }
+      rates = rateFields(_rateChanged ? addRate(_rates, _typedRate, before: widget.productData) : _rates, DateTime.now());
+    }
     setState(() => _saving = true);
     try {
       final dup = await findDuplicateProduct(name, exceptId: widget.docId);
@@ -199,13 +255,14 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           'productSize': _unit, // shown as "Size" on booker invoices
           'packSize': _packSize.text.trim(),
           'unitsPerCarton': _num(_perCarton),
-          'pricing': _fixed ? 'fixed' : 'markup',
+          'pricing': _mode,
           'markupPct': _pctField('b2r'),
           'b2bMarkupPct': _pctField('b2b'),
           'b2cMarkupPct': _pctField('b2c'),
           'dbPrice': _tierPrice('b2r'),
           'b2bPrice': _tierPrice('b2b'),
           'retailPrice': _tierPrice('b2c'),
+          ...?rates,
           'reorderLevel': _num(_reorder),
           'taxRate': switch (_taxMode) { 'exempt' => '0', 'custom' => _taxRate.text.trim(), _ => '' },
           'description': _description.text.trim(),
@@ -238,7 +295,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     } else {
       setState(() {
         _saving = false;
-        for (final c in [_name, _code, _packSize, _perCarton, _markup, _b2bMarkup, _b2cMarkup, _tp, _b2b, _retail, _reorder, _description]) {
+        for (final c in [_name, _code, _packSize, _perCarton, _markup, _b2bMarkup, _b2cMarkup, _dp, _tp, _b2b, _retail, _reorder, _description]) {
           c.clear();
         }
         // Category, brand and unit stay: products are usually added in runs from the same range.
@@ -250,6 +307,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         _schemeFrom = null;
         _schemeTo = null;
         _schemeTiers = {};
+        _rates = [];
         _resetCount++;
       });
       _loadSuggestions();
@@ -344,26 +402,46 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       const SizedBox(height: 8),
                       SizedBox(
                         width: double.infinity,
-                        child: SegmentedButton<bool>(
+                        child: SegmentedButton<String>(
                           showSelectedIcon: false,
-                          segments: const [
-                            ButtonSegment(value: false, label: Text('Profit % on cost'), icon: Icon(Icons.percent)),
-                            ButtonSegment(value: true, label: Text('Fixed prices'), icon: Icon(Icons.lock_outline)),
+                          segments: [
+                            ButtonSegment(value: 'dp', label: const Text('Fixed DP & TP'), icon: wide ? const Icon(Icons.verified_outlined) : null),
+                            ButtonSegment(value: 'markup', label: Text(wide ? 'Profit % on cost' : 'Profit %'), icon: wide ? const Icon(Icons.percent) : null),
+                            ButtonSegment(value: 'fixed', label: Text(wide ? 'Fixed TP only' : 'Fixed TP'), icon: wide ? const Icon(Icons.lock_outline) : null),
                           ],
-                          selected: {_fixed},
-                          onSelectionChanged: (v) => setState(() => _fixed = v.first),
+                          selected: {_mode},
+                          onSelectionChanged: (v) => setState(() {
+                            _mode = v.first;
+                            _modePicked = true;
+                            if (_isDp && _rates.isNotEmpty) _showRate();
+                            if (_isDp && _rates.isEmpty && _dp.text.trim().isEmpty && _lastCost > 0) _dp.text = '$_lastCost';
+                          }),
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        _fixed
+                        _isDp
+                            ? 'The company\'s own rates. DP is what you pay, TP is what shops pay. Purchases fill in the DP, and profit is counted from it.'
+                            : _fixed
                             ? 'You type each price (e.g. the company\'s printed trade price and MRP). Purchases only change the cost.'
                             : 'Every purchase sets each price = cost + its profit %. Cost comes from the purchase bill.',
                         style: CrmTokens.body(size: 11.5, color: CrmTokens.muted),
                       ),
                       const SizedBox(height: 14),
-                      _readOnly('Last purchase cost',
-                          _lastCost > 0 ? 'Rs. ${_money(_lastCost)}' : 'No purchase yet', Icons.shopping_cart_outlined),
+                      if (_isDp) ...[
+                        _text(_dp, 'DP: what you pay per ${_unit.toLowerCase()} (Rs.) *',
+                            icon: Icons.local_shipping_outlined, number: true, onChanged: true, hint: 'The company\'s distributor price', validator: (v) {
+                          final p = num.tryParse((v ?? '').trim());
+                          return p == null || p <= 0 ? 'Enter the DP' : null;
+                        }),
+                        if (_lastCost > 0 && _lastCost != _num(_dp))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4, left: 4),
+                            child: Text('The last bill charged Rs. ${_money(_lastCost)}', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+                          ),
+                      ] else
+                        _readOnly('Last purchase cost',
+                            _lastCost > 0 ? 'Rs. ${_money(_lastCost)}' : 'No purchase yet', Icons.shopping_cart_outlined),
                       const SizedBox(height: 12),
                       Text('Price for each kind of customer. The shop\'s type on its profile picks which one Book Order charges.',
                           style: CrmTokens.body(size: 11.5, color: CrmTokens.muted)),
@@ -374,6 +452,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                         const SizedBox(height: 12),
                       ],
                       _priceSummary(),
+                      if (_isDp && isEdit) _rateDates(),
                     ]),
                   ),
                   CrmSectionTitle('Trade scheme'),
@@ -569,10 +648,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final own = _tierPrice(tier) > 0;
     var text = tier != 'b2r' && !own ? 'Charged the B2R TP: Rs. ${_money(price)}' : 'Charged Rs. ${_money(price)}';
     var color = CrmTokens.muted;
-    if (_lastCost > 0) {
-      final profit = price - _lastCost;
+    final cost = _cost;
+    if (cost > 0) {
+      final profit = price - cost;
       text += profit > 0
-          ? '  ·  profit Rs. ${_money(profit)} (${(profit / _lastCost * 100).toStringAsFixed(1)}%)'
+          ? '  ·  profit Rs. ${_money(profit)} (${(profit / cost * 100).toStringAsFixed(1)}%)'
           : '  ·  ${profit == 0 ? 'no profit' : 'loss Rs. ${_money(-profit)}'}';
       color = profit > 0 ? CrmTokens.green : CrmTokens.red;
     }
@@ -580,6 +660,71 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       padding: const EdgeInsets.only(top: 4, left: 4),
       child: Text(text, style: CrmTokens.body(size: 12, color: color, w: FontWeight.w600)),
     );
+  }
+
+  /// When the typed rate starts, and the rates so far.
+  Widget _rateDates() {
+    String day(ProductRate r) => r.fromDate == null ? 'From the beginning' : 'From ${crmDay.format(r.fromDate!)}';
+    final now = rateOn(_rates, DateTime.now());
+    final today = rateDay(DateTime.now());
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (_rateChanged) ...[
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: CrmTokens.amberBg, borderRadius: BorderRadius.circular(8)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('From which day do these rates apply?', style: CrmTokens.body(w: FontWeight.w600)),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final n = DateTime.now();
+                final d = await showDatePicker(context: context, initialDate: _from, firstDate: DateTime(2023), lastDate: DateTime(n.year + 1, n.month, n.day));
+                if (d != null) setState(() => _from = d);
+              },
+              icon: Icon(Icons.event_outlined, size: 18, color: CrmTokens.navy),
+              label: Text(crmDay.format(_from), style: CrmTokens.body(color: CrmTokens.navy, w: FontWeight.w600)),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              rateDay(_from) == now?.from
+                  ? 'This corrects the rate that started on that day.'
+                  : 'Sales before this day keep the old rate, so their profit doesn\'t change.',
+              style: CrmTokens.body(size: 12, color: CrmTokens.muted),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (_rates.length > 1) ...[
+        Text('Rates so far', style: CrmTokens.body(w: FontWeight.w600)),
+        for (final r in _rates.reversed)
+          Row(children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  r.was
+                      ? 'Before that  ·  cost Rs. ${_money(r.dp)}  ·  TP Rs. ${_money(r.tp)}'
+                      : '${day(r)}  ·  DP Rs. ${_money(r.dp)}  ·  TP Rs. ${_money(r.tp)}',
+                  style: CrmTokens.body(size: 12.5, color: identical(r, now) ? CrmTokens.textDark : CrmTokens.muted, w: identical(r, now) ? FontWeight.w600 : FontWeight.w400),
+                ),
+              ),
+            ),
+            if (identical(r, now)) CrmPill('Now', color: CrmTokens.green, background: CrmTokens.greenBg),
+            if (r.from.compareTo(today) > 0) CrmPill('Coming', color: CrmTokens.blue, background: CrmTokens.blueBg),
+            if (!r.was && _rates.where((x) => !x.was).length > 1)
+              IconButton(
+                tooltip: 'Remove this rate',
+                icon: Icon(Icons.delete_outline, size: 18, color: CrmTokens.red),
+                onPressed: () => setState(() {
+                  _rates = [for (final x in _rates) if (!identical(x, r)) x];
+                  _showRate();
+                }),
+              ),
+          ]),
+      ],
+    ]);
   }
 
   Widget _readOnly(String label, String value, IconData icon) => InputDecorator(

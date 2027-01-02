@@ -289,7 +289,7 @@ class _ProductStockScreenState extends State<ProductStockScreen> {
             ]),
             const SizedBox(height: 8),
             Row(children: [
-              Expanded(child: CrmStat(label: 'Cost / sells at', value: '${crmRs(p?.costPrice ?? 0)} / ${crmRs(p?.salePrice ?? 0)}')),
+              Expanded(child: CrmStat(label: p?.fixedDp ?? false ? 'DP / TP' : 'Cost / sells at', value: '${crmRs(p?.costPrice ?? 0)} / ${crmRs(p?.salePrice ?? 0)}')),
               const SizedBox(width: 8),
               Expanded(child: CrmStat(label: 'In / out (after opening)', value: '+${_qty(inQty)} / −${_qty(outQty)}')),
             ]),

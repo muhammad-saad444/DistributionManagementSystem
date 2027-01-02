@@ -111,6 +111,7 @@ class _PnlScreenState extends State<PnlScreen> {
                 ? null
                 : () {
                     final p = d.period;
+                    final anyExtra = d.months.any((m) => m.hasExtra);
                     exportToExcel(
                       context,
                       fileName: exportFileName('profit-and-loss'),
@@ -124,6 +125,7 @@ class _PnlScreenState extends State<PnlScreen> {
                             ['Sales', p.sales, p.sales > 0 ? 100 : null],
                             ['Less: cost of goods sold', -p.cost, p.marginOf(p.cost)],
                             ['Gross profit', p.gross, p.marginOf(p.gross)],
+                            if (p.hasExtra) [p.extraLabel, p.extra, p.marginOf(p.extra)],
                             for (final c in p.expenses.byCategory) ['Expense: ${c.key}', -c.value, p.marginOf(c.value)],
                             ['Total expenses', -p.expenses.total, p.marginOf(p.expenses.total)],
                           ],
@@ -131,9 +133,9 @@ class _PnlScreenState extends State<PnlScreen> {
                         ),
                         ExportSheet(
                           name: 'Last six months',
-                          headers: ['Month', 'Sales', 'Cost of goods', 'Gross profit', 'Expenses', 'Net profit'],
+                          headers: ['Month', 'Sales', 'Cost of goods', 'Gross profit', if (anyExtra) 'Extra margin', 'Expenses', 'Net profit'],
                           rows: [
-                            for (final m in d.months) [DateFormat('MMM yyyy').format(m.start), m.sales, m.cost, m.gross, m.expenses.total, m.net],
+                            for (final m in d.months) [DateFormat('MMM yyyy').format(m.start), m.sales, m.cost, m.gross, if (anyExtra) m.extra, m.expenses.total, m.net],
                           ],
                         ),
                       ],
@@ -305,7 +307,7 @@ class _PnlScreenState extends State<PnlScreen> {
             child: Text(
               '${p.productsWithoutCost} product${p.productsWithoutCost == 1 ? ' was' : 's were'} sold without a purchase cost, '
               'so ${p.productsWithoutCost == 1 ? 'its' : 'their'} cost counts as Rs 0 and profit looks higher than it is. '
-              'Record a purchase (or set the cost on the product) to fix it.',
+              'Record a purchase (or give the product a fixed DP) to fix it.',
               style: _small(color: AppColors.amberDark),
             ),
           ),
@@ -352,6 +354,9 @@ class _PnlScreenState extends State<PnlScreen> {
           line('Less: cost of goods sold', p.cost, indent: true, negative: true),
           line('Gross profit', p.gross,
               bold: true, topRule: true, note: _pct(p.marginOf(p.gross)), color: p.gross < 0 ? AppColors.red : null),
+          if (p.hasExtra)
+            line(p.extraLabel, p.extra,
+                indent: true, negative: p.extra < 0, color: p.extra < 0 ? AppColors.red : AppColors.green, note: _pct(p.marginOf(p.extra))),
           const SizedBox(height: 10),
           Text('Expenses', style: _small(color: AppColors.text, w: FontWeight.w600)),
           if (p.expenses.byCategory.isEmpty)
@@ -371,8 +376,9 @@ class _PnlScreenState extends State<PnlScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            'Cost of goods uses each product\'s latest purchase cost, the same as Purchases → Profit. '
-            'Sales are after returns and invoice discounts.',
+            'Cost of goods uses each product\'s fixed DP on the day of the sale, or its latest purchase cost when it has no DP; '
+            'the same as Purchases → Profit. Sales are after returns and invoice discounts.'
+            '${p.hasExtra ? ' ${p.extraLabel}: the DP of goods bought in this period, less what the company\'s bills charged.' : ''}',
             style: _small(size: 11),
           ),
         ]),
@@ -438,6 +444,11 @@ class _PnlScreenState extends State<PnlScreen> {
               ]),
             ),
           ],
+          if (months.any((m) => m.hasExtra))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Net also counts what was bought below or above the fixed DP.', style: _small(size: 11.5)),
+            ),
         ]),
       ),
     );
@@ -524,6 +535,7 @@ Future<Uint8List> _pnlPdf(PnlData d, String periodLabel) async {
       row('Sales', amt(p.sales), bold: true, note: '${p.invoices} invoices'),
       row('Less: cost of goods sold', amt(p.cost, paren: true), indent: true),
       row('Gross profit', amt(p.gross), bold: true, note: _pct(p.marginOf(p.gross)), border: rule),
+      if (p.hasExtra) row(p.extraLabel, amt(p.extra, paren: p.extra < 0), indent: true, note: _pct(p.marginOf(p.extra))),
       pw.SizedBox(height: 10),
       pw.Text('Expenses', style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold)),
       if (p.expenses.byCategory.isEmpty) row('None recorded', '-', indent: true),
@@ -567,7 +579,7 @@ Future<Uint8List> _pnlPdf(PnlData d, String periodLabel) async {
         ],
       ),
       pw.SizedBox(height: 14),
-      pw.Text('Printed ${DateFormat('dd-MM-yyyy').format(DateTime.now())}. Cost of goods uses each product\'s latest purchase cost.',
+      pw.Text('Printed ${DateFormat('dd-MM-yyyy').format(DateTime.now())}. Cost of goods uses each product\'s fixed DP, or its latest purchase cost.',
           style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
     ],
   ));

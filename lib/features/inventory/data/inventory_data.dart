@@ -30,6 +30,7 @@ import 'package:an_agency/features/products/data/price_tiers.dart';
 import 'package:an_agency/features/khata/data/khata_revision.dart';
 import 'package:an_agency/core/providers/shared_lists.dart';
 import 'package:an_agency/core/data/fast_firestore.dart';
+import 'package:an_agency/features/products/data/rates.dart';
 export 'package:an_agency/features/products/data/price_tiers.dart';
 
 final _db = FirebaseFirestore.instance;
@@ -67,7 +68,9 @@ class StockProduct {
   final num b2cPrice; // consumer price / MRP, saved as retailPrice (0 = sells at TP)
   final num? b2bMarkupPct; // profit % products: the B2B and B2C profit %, when set
   final num? b2cMarkupPct;
-  final num costPrice; // last purchase cost per unit (0 until the first purchase)
+  final num costPrice; // what a unit costs: the fixed DP, else the last purchase cost (0 until the first purchase)
+  final num lastCost; // the last purchase cost, whatever the DP
+  final List<ProductRate> rates; // fixed DP and TP products: every rate, oldest first (empty for others)
   final num? stock; // null until stock tracking starts; the total across warehouses
   final num baseSize; // the old "Base Size" field, used to suggest opening stock
   // Units per warehouse id. Stock from before warehouses existed isn't in here: it counts as Main.
@@ -92,16 +95,20 @@ class StockProduct {
     this.b2bMarkupPct,
     this.b2cMarkupPct,
     required this.costPrice,
+    num? lastCost,
+    this.rates = const [],
     required this.stock,
     required this.baseSize,
     this.stockBy = const {},
     this.perCarton = 0,
-  });
+  }) : lastCost = lastCost ?? costPrice;
 
   factory StockProduct.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) =>
       StockProduct.fromMap(doc.id, doc.data() ?? const {});
 
   factory StockProduct.fromMap(String id, Map<String, dynamic> m) {
+    final rates = hasFixedDp(m) ? ratesOf(m) : const <ProductRate>[];
+    final rate = rateOn(rates, DateTime.now());
     return StockProduct(
       id: id,
       name: (m['productName'] ?? '').toString().trim(),
@@ -115,12 +122,14 @@ class StockProduct {
       // Products from before pricing modes keep the TP they were given.
       fixedTp: m['pricing'] != 'markup',
       markupPct: _asNum(m['markupPct']),
-      salePrice: _asNum(m['dbPrice'] ?? m['dbPrie']),
-      b2bPrice: _asNum(m['b2bPrice']),
-      b2cPrice: _asNum(m['retailPrice']),
+      salePrice: rate?.tp ?? _asNum(m['dbPrice'] ?? m['dbPrie']),
+      b2bPrice: rate?.b2b ?? _asNum(m['b2bPrice']),
+      b2cPrice: rate?.b2c ?? _asNum(m['retailPrice']),
       b2bMarkupPct: m['b2bMarkupPct'] is num ? m['b2bMarkupPct'] as num : null,
       b2cMarkupPct: m['b2cMarkupPct'] is num ? m['b2cMarkupPct'] as num : null,
-      costPrice: _asNum(m['costPrice']),
+      costPrice: rate?.dp ?? _asNum(m['costPrice']),
+      lastCost: _asNum(m['costPrice']),
+      rates: rates,
       stock: m['stock'] is num ? m['stock'] as num : null,
       baseSize: _asNum(m['baseSize']),
       stockBy: m['stockBy'] is Map
@@ -131,6 +140,16 @@ class StockProduct {
   }
 
   num get onHand => stock ?? 0;
+
+  /// Whether the product has a fixed DP (and TP).
+  bool get fixedDp => rates.isNotEmpty;
+
+  /// What a unit sold on [day] cost: that day's DP, else the last purchase cost.
+  num costOn(DateTime day) => rateOn(rates, day)?.dp ?? costPrice;
+
+  /// The fixed DP in force on [day], or null when there was none.
+  num? dpOn(DateTime day) => dpInForce(rates, day);
+
   bool get isLow => reorderLevel > 0 && stock != null && onHand <= reorderLevel;
   num get stockValue => onHand > 0 ? onHand * costPrice : 0;
 
@@ -338,7 +357,8 @@ Future<String> saveProduct(Map<String, dynamic> data, {String? id, num openingSt
     // Price and scheme changes matter for money: keep a record of them.
     final diff = fieldChanges(before, fields, const {
       'productName': 'Name',
-      'dbPrice': 'Distributor price',
+      'dpPrice': 'DP',
+      'dbPrice': 'TP',
       'b2bPrice': 'Wholesale price',
       'retailPrice': 'Retail price',
       'markupPct': 'Markup %',
@@ -1620,7 +1640,8 @@ class ProfitReport {
   final num paidToSuppliers;
   final int invoices;
   final int productsWithoutCost; // sold, but no purchase recorded yet, so cost is unknown (0)
-  ProfitReport(this.products, this.purchases, this.paidToSuppliers, this.invoices, this.productsWithoutCost);
+  final num extra; // bought below the fixed DP (below 0: above it); not part of [profit]
+  ProfitReport(this.products, this.purchases, this.paidToSuppliers, this.invoices, this.productsWithoutCost, [this.extra = 0]);
 
   num get sales => products.fold<num>(0, (s, p) => s + p.sales);
   num get cost => products.fold<num>(0, (s, p) => s + p.cost);
@@ -1628,7 +1649,7 @@ class ProfitReport {
 }
 
 /// Sales, cost of goods and gross profit for invoices whose Sales Date is in [from]..[to].
-/// Cost uses each product's latest purchase cost.
+/// Cost is each product's fixed DP on the day of the sale, else its latest purchase cost.
 Future<ProfitReport> loadProfitReport(DateTime from, DateTime to) async {
   final start = DateTime(from.year, from.month, from.day);
   final end = DateTime(to.year, to.month, to.day).add(const Duration(days: 1));
@@ -1644,6 +1665,24 @@ Future<ProfitReport> loadProfitReport(DateTime from, DateTime to) async {
     start,
     end,
   );
+}
+
+/// What buying below the fixed DP saved on bills dated in [start]..[end] (the days before [end]): for
+/// each unit, its DP that day less what the bill charged, the bill's discount and free goods included.
+/// Below 0 when more than the DP was paid. Goods sent back take theirs off again.
+num extraMargin(ProductIndex products, PayablesBook payables, DateTime start, DateTime end) {
+  final byId = {for (final p in products.all) p.id: p};
+  num extra = 0;
+  for (final b in payables.purchases) {
+    if (b.date.isBefore(start) || !b.date.isBefore(end)) continue;
+    final paid = b.subtotal > 0 ? (b.total / b.subtotal) : 1;
+    for (final l in b.lines) {
+      final dp = byId[l.productId]?.dpOn(b.date);
+      if (dp == null) continue;
+      extra += (b.isReturn ? -1 : 1) * (l.qty * dp - l.amount * paid);
+    }
+  }
+  return extra;
 }
 
 /// The profit report for these invoices (already limited to [start]..[end]); [payables] gives the
@@ -1662,6 +1701,7 @@ ProfitReport profitFromInvoices(
     final total = _asNum(m['grandTotal'] ?? m['total']);
     // Share the invoice discount across its lines by value.
     final factor = gross > 0 ? (total / gross).clamp(0, 1) : 1;
+    final day = _asDate(m['salesDateTs']) ?? start;
     for (final it in items) {
       final name = (it['Product Name'] ?? '').toString().trim();
       if (name.isEmpty) continue;
@@ -1670,10 +1710,10 @@ ProfitReport profitFromInvoices(
       final units = _asNum(it['QTY']) - _asNum(it['returnQty']) + _asNum(it['BNS'] ?? it['FOC']);
       row.units += units;
       row.sales += (_asNum(it['Gross Total']) - _asNum(it['returnAmount'])) * factor;
-      row.cost += units * (p?.costPrice ?? 0);
+      row.cost += units * (p?.costOn(day) ?? 0);
     }
   }
-  final noCost = rows.values.where((r) => r.units > 0 && (products.byName(r.name)?.costPrice ?? 0) == 0).length;
+  final noCost = rows.values.where((r) => r.units > 0 && r.cost == 0).length;
   bool inRange(DateTime d) => !d.isBefore(start) && d.isBefore(end);
   return ProfitReport(
     rows.values.toList()..sort((a, b) => b.sales.compareTo(a.sales)),
@@ -1681,5 +1721,6 @@ ProfitReport profitFromInvoices(
     payables.payments.where((p) => inRange(p.date)).fold<num>(0, (s, p) => s + p.paid),
     invoices.length,
     noCost,
+    extraMargin(products, payables, start, end),
   );
 }

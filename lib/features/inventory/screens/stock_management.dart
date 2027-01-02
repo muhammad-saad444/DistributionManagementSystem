@@ -765,7 +765,7 @@ class _StockAndSalesScreenState extends State<StockAndSalesScreen> {
                   style: _Tokens.body(color: _Tokens.textDark),
                 ),
               Text(
-                "Cost: ${p.costPrice > 0 ? 'Rs. ${p.costPrice}' : 'no purchase yet'}   ·   Sells at Rs. ${p.salePrice}"
+                "${p.fixedDp ? 'DP' : 'Cost'}: ${p.costPrice > 0 ? 'Rs. ${p.costPrice}' : 'no purchase yet'}   ·   Sells at Rs. ${p.salePrice}"
                 "${p.stockValue > 0 ? '   ·   Value Rs. ${NumberFormat('#,##0').format(p.stockValue)}' : ''}",
                 style: _Tokens.body(color: _Tokens.muted),
               ),

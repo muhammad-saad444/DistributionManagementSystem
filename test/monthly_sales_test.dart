@@ -16,7 +16,7 @@ void main() {
   ];
 
   test('adds up a month per product, ignoring capitals and other months', () {
-    final r = monthlyProductSales(invoices, DateTime(2026, 11, 18), costByName: {'surf': 80});
+    final r = monthlyProductSales(invoices, DateTime(2026, 11, 18), costOn: (name, _) => name == 'surf' ? 80 : 0);
     expect(r.products.map((p) => p.name).toList(), ['Soap', 'Surf']);
     final soap = r.products[0], surf = r.products[1];
     expect(soap.units, 25);

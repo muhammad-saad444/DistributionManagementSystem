@@ -601,7 +601,7 @@ class _PurchaseOrderFormScreenState extends State<PurchaseOrderFormScreen> {
               child: Text(
                 'In stock: ${p.stock == null ? '—' : _plain(p.onHand)}'
                 '${p.reorderLevel > 0 ? '  ·  reorder at ${_plain(p.reorderLevel)}' : ''}'
-                '  ·  last cost ${p.costPrice > 0 ? crmRs(p.costPrice) : '—'}',
+                '  ·  ${p.fixedDp ? 'DP' : 'last cost'} ${p.costPrice > 0 ? crmRs(p.costPrice) : '—'}',
                 style: CrmTokens.body(size: 11.5, color: p.isLow ? CrmTokens.red : CrmTokens.muted),
               ),
             ),

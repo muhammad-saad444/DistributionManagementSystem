@@ -316,9 +316,25 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
     );
 
     if (picked != null) {
+      final was = _salesDay(_salesDateController.text);
       setState(() {
         _salesDateController.text = _formatDate(picked);
       });
+      await _repriceForDay(was, picked);
+    }
+  }
+
+  /// Fixed TPs have a start date: lines whose TP is different on the new sales date get that price.
+  Future<void> _repriceForDay(DateTime was, DateTime now) async {
+    for (var i = 0; i < tableControllers.length; i++) {
+      final name = tableControllers[i][0].text.trim();
+      if (name.isEmpty) continue;
+      final doc = await _getProductByExactName(name);
+      if (!mounted || tableControllers[i][0].text.trim() != name) return;
+      final p = tierPrice(doc, _tier, on: now);
+      if (p <= 0 || p == tierPrice(doc, _tier, on: was)) continue;
+      tableControllers[i][2].text = p.toDouble().toStringAsFixed(2);
+      _recalcRow(i);
     }
   }
 
@@ -665,7 +681,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
       final name = tableControllers[i][0].text.trim();
       if (name.isEmpty) continue;
       final doc = await _getProductByExactName(name);
-      final p = tierPrice(doc, _tier);
+      final p = tierPrice(doc, _tier, on: _salesDay(_salesDateController.text));
       if (p <= 0 || !mounted) continue;
       tableControllers[i][2].text = p.toDouble().toStringAsFixed(2);
       _setScheme(i, doc);
@@ -1509,7 +1525,7 @@ class _SalesPurchaseScreenState extends State<SalesPurchaseScreen> {
           final boxSize = (doc?['productSize'] ?? '').toString();
 
           // ⭐ FIX: Explicitly parse as a double first to safeguard decimal values, then format to 2 decimal places
-          double tpValue = tierPrice(doc, _tier).toDouble(); // the shop's price: B2B, B2R (TP) or B2C
+          double tpValue = tierPrice(doc, _tier, on: _salesDay(_salesDateController.text)).toDouble(); // the shop's price: B2B, B2R (TP) or B2C
           if (tpValue <= 0) {
             // No selling price yet (e.g. a new product before its first purchase): don't sell at Rs 0.
             tableControllers[rowIndex][0].clear();

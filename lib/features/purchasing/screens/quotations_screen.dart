@@ -165,8 +165,8 @@ class _QuotationsTabState extends State<QuotationsTab> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text(name, style: CrmTokens.display(size: 15))),
-            if (p != null && p.costPrice > 0)
-              Text('Last paid ${_rs(p.costPrice)}', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
+            if (p != null && p.lastCost > 0)
+              Text('Last paid ${_rs(p.lastCost)}', style: CrmTokens.body(size: 12, color: CrmTokens.muted)),
           ]),
           const SizedBox(height: 8),
           for (var i = 0; i < offers.length; i++) _offerRow(offers[i], i == 0, offers[i].line.unitCost - best),
@@ -726,16 +726,16 @@ class _QuotationFormScreenState extends State<QuotationFormScreen> {
               ),
             ),
           ]),
-          if (p != null && p.costPrice > 0 && line.priceValue > 0)
+          if (p != null && p.lastCost > 0 && line.priceValue > 0)
             Padding(
               padding: const EdgeInsets.only(top: 6, left: 4),
               child: Text(
-                line.priceValue == p.costPrice
-                    ? 'Same as you last paid (${_rs(p.costPrice)}).'
-                    : '${_rs((line.priceValue - p.costPrice).abs())} ${line.priceValue < p.costPrice ? 'cheaper' : 'dearer'} '
-                        'than you last paid (${_rs(p.costPrice)}).',
+                line.priceValue == p.lastCost
+                    ? 'Same as you last paid (${_rs(p.lastCost)}).'
+                    : '${_rs((line.priceValue - p.lastCost).abs())} ${line.priceValue < p.lastCost ? 'cheaper' : 'dearer'} '
+                        'than you last paid (${_rs(p.lastCost)}).',
                 style: CrmTokens.body(
-                    size: 12, color: line.priceValue <= p.costPrice ? CrmTokens.green : CrmTokens.red, w: FontWeight.w500),
+                    size: 12, color: line.priceValue <= p.lastCost ? CrmTokens.green : CrmTokens.red, w: FontWeight.w500),
               ),
             ),
         ]),

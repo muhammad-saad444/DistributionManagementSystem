@@ -897,6 +897,16 @@ class _ProfitTabState extends State<ProfitTab> {
             Expanded(child: CrmStat(label: 'Purchases (net of returns)', value: crmRs(r.purchases))),
             const SizedBox(width: 8),
             Expanded(child: CrmStat(label: 'Paid to suppliers', value: crmRs(r.paidToSuppliers))),
+            if (r.extra.abs() >= 0.5) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: CrmStat(
+                  label: r.extra < 0 ? 'Paid above DP' : 'Extra margin from company',
+                  value: crmRs(r.extra.abs()),
+                  color: r.extra < 0 ? CrmTokens.red : CrmTokens.green,
+                ),
+              ),
+            ],
           ]),
           if (r.productsWithoutCost > 0)
             Padding(
@@ -920,8 +930,8 @@ class _ProfitTabState extends State<ProfitTab> {
             ),
           const SizedBox(height: 8),
           Text(
-            'Sales are invoice amounts after shop returns and discounts, by Sales Date. Cost uses each product\'s latest '
-            'purchase cost; free (FOC) units count as cost with no sale.',
+            'Sales are invoice amounts after shop returns and discounts, by Sales Date. Cost uses each product\'s fixed DP '
+            'on that day, or its latest purchase cost; free (FOC) units count as cost with no sale.',
             style: CrmTokens.body(size: 11.5, color: CrmTokens.muted),
           ),
         ],

@@ -152,7 +152,15 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
 
   Future<void> _pickDate() async {
     final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2023), lastDate: DateTime.now());
-    if (d != null) setState(() => _date = d);
+    if (d == null) return;
+    setState(() {
+      // A fixed DP has a start date: lines still at the old day's DP move to the new day's.
+      for (final l in _lines) {
+        final p = l.product;
+        if (p != null && p.fixedDp && l.costValue == p.costOn(_date)) l.cost.text = _plain(p.costOn(d));
+      }
+      _date = d;
+    });
   }
 
   Future<void> _save() async {
@@ -459,7 +467,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
     if (o?.id == line.product?.id) return;
     setState(() {
       line.product = o;
-      if (o != null && line.cost.text.trim().isEmpty && o.costPrice > 0) line.cost.text = _plain(o.costPrice);
+      if (o != null && line.cost.text.trim().isEmpty && o.costOn(_date) > 0) line.cost.text = _plain(o.costOn(_date));
       if (o != null && !o.fixedTp && line.markup.text.trim().isEmpty) line.markup.text = _plain(o.markupPct);
     });
   }
@@ -509,7 +517,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
                 padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
                 child: Text(
                   'In stock: ${p.stock == null ? '—' : p.inWarehouse(_warehouseId)}'
-                  '${_warehouses.length > 1 ? ' in $_warehouseName' : ''}   ·   Sells at ${crmRs(p.salePrice)}   ·   Last cost ${p.costPrice > 0 ? crmRs(p.costPrice) : '—'}',
+                  '${_warehouses.length > 1 ? ' in $_warehouseName' : ''}   ·   Sells at ${crmRs(p.salePrice)}   ·   ${p.fixedDp ? 'DP ${crmRs(p.costOn(_date))}' : 'Last cost ${p.costPrice > 0 ? crmRs(p.costPrice) : '—'}'}',
                   style: CrmTokens.body(size: 11.5, color: CrmTokens.muted),
                 ),
               ),
@@ -561,7 +569,26 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
           ]),
         );
 
-    final costNote = cost <= 0
+    final dp = p.dpOn(_date);
+    final extra = dp == null ? 0 : (dp - cost) * line.qtyValue;
+    final costNote = dp != null
+        ? cost == dp
+            ? note('Fixed DP ${rs(dp)}.', CrmTokens.muted)
+            : cost < dp
+                ? note(
+                    cost <= 0
+                        ? 'Free goods: ${rs(extra)} at DP, shown in Profit & loss as extra margin from the company.'
+                        : '${rs(dp - cost)} below the fixed DP (${rs(dp)}). ${rs(extra)} shows in Profit & loss as extra margin from the company.',
+                    CrmTokens.green,
+                    icon: Icons.trending_down)
+                : note(
+                    '${rs(cost - dp)} above the fixed DP (${rs(dp)}). Check the company\'s bill. You can still save it: the DP stays ${rs(dp)}, '
+                    'and ${rs(-extra)} shows in Profit & loss as paid above DP. If the company changed its rate, set the new DP in Products.',
+                    CrmTokens.red,
+                    icon: Icons.warning_amber_rounded)
+        : p.fixedDp
+            ? note('The fixed DP starts after this bill\'s date, so this bill isn\'t compared with it.', CrmTokens.muted)
+            : cost <= 0
         ? note('No cost: free goods. The product\'s cost and TP stay as they are.', CrmTokens.muted)
         : p.costPrice <= 0
             ? note('First purchase: ${rs(cost)} becomes this product\'s cost.', CrmTokens.muted)
@@ -574,12 +601,13 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
     if (cost <= 0) {
       tpNote = const SizedBox.shrink();
     } else if (p.fixedTp) {
-      final profit = p.salePrice - cost;
+      final base = dp ?? cost; // profit is counted from the DP when there is one
+      final profit = p.salePrice - base;
       tpNote = p.salePrice <= 0
           ? note('Fixed TP not set yet. Set it in Products before bookers can sell this.', CrmTokens.red)
           : note(
               'Fixed TP ${rs(p.salePrice)}  ·  ${profit > 0 ? 'profit' : 'loss'} ${rs(profit.abs())} per $unit'
-              ' (${(profit / cost * 100).toStringAsFixed(1)}%)',
+              ' (${(profit / base * 100).toStringAsFixed(1)}%)',
               profit > 0 ? CrmTokens.green : CrmTokens.red,
               icon: profit > 0 ? Icons.trending_up : Icons.trending_down);
     } else {

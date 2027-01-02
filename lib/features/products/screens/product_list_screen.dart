@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:an_agency/features/products/data/rates.dart';
+import 'package:an_agency/features/products/screens/rates_upload_screen.dart';
 import 'package:an_agency/core/ui/app_theme.dart';
 import 'package:an_agency/core/account/account.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -39,7 +41,8 @@ String _str(Object? v) => (v ?? '').toString().trim();
 /// The lines under a product's name; empty parts are left out.
 List<String> _details(Map<String, dynamic> d) {
   String join(List<String> parts) => parts.where((s) => s.isNotEmpty).join('  ·  ');
-  final tp = num.tryParse(_str(d['dbPrice'] ?? d['dbPrie']));
+  final rate = hasFixedDp(d) ? rateOn(ratesOf(d), DateTime.now()) : null;
+  final tp = rate?.tp ?? num.tryParse(_str(d['dbPrice'] ?? d['dbPrie']));
   final cost = num.tryParse(_str(d['costPrice'])) ?? 0;
   final perCarton = num.tryParse(_str(d['unitsPerCarton'])) ?? 0;
   final stock = d['stock'];
@@ -49,7 +52,11 @@ List<String> _details(Map<String, dynamic> d) {
       tp == null ? '' : 'B2R (TP) Rs. $tp / ${_str(d['productSize']).isEmpty ? 'unit' : _str(d['productSize'])}',
       _ownTier(d, 'b2b'),
       _ownTier(d, 'b2c'),
-      cost > 0 ? 'Cost Rs. $cost' : '',
+      rate != null && !rate.was
+          ? 'DP Rs. ${rate.dp}'
+          : cost > 0
+              ? 'Cost Rs. $cost'
+              : '',
       d['pricing'] == 'markup' ? '${_str(d['markupPct'])}% profit on cost' : '',
       _str(d['packSize']),
       perCarton > 0 ? '$perCarton per carton' : '',
@@ -79,7 +86,8 @@ Future<void> _exportProducts(BuildContext context) async {
       p.size,
       _str(m['packSize']),
       p.stock,
-      p.costPrice > 0 ? p.costPrice : null,
+      p.fixedDp ? p.costPrice : null,
+      p.lastCost > 0 ? p.lastCost : null,
       p.salePrice,
       p.b2bPrice > 0 ? p.b2bPrice : null,
       p.b2cPrice > 0 ? p.b2cPrice : null,
@@ -98,10 +106,10 @@ Future<void> _exportProducts(BuildContext context) async {
     sheets: [
       ExportSheet(
         name: 'Products',
-        headers: ['Product', 'Code', 'Category', 'Brand', 'Unit', 'Pack size', 'In stock', 'Cost (Rs)', 'B2R / TP (Rs)',
+        headers: ['Product', 'Code', 'Category', 'Brand', 'Unit', 'Pack size', 'In stock', 'DP (Rs)', 'Last cost (Rs)', 'B2R / TP (Rs)',
           'B2B (Rs)', 'B2C (Rs)', 'Stock value at cost (Rs)', 'Reorder level', 'Scheme', 'Status'],
         rows: rows,
-        totals: ['Total', null, null, null, null, null, null, null, null, null, null, value],
+        totals: ['Total', null, null, null, null, null, null, null, null, null, null, null, value],
       ),
     ],
   );
@@ -121,8 +129,8 @@ TradeScheme? _scheme(Map<String, dynamic> d) {
 
 /// "B2B Rs. 90" when the product has its own price for that tier (otherwise it sells at TP).
 String _ownTier(Map<String, dynamic> d, String tier) {
-  final p = num.tryParse(_str(d[tierPriceField(tier)])) ?? 0;
-  return p > 0 ? '${tierShort(tier)} Rs. $p' : '';
+  final p = tierPrice(d, tier);
+  return p > 0 && p != tierPrice(d, 'b2r') ? '${tierShort(tier)} Rs. $p' : '';
 }
 
 bool _isLow(Map<String, dynamic> d) {
@@ -200,6 +208,11 @@ class _ProductListScreenState extends State<ProductListScreen> {
         centerTitle: false,
         elevation: 0,
         actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const RatesUploadScreen())),
+            icon: const Icon(Icons.upload_file, size: 18),
+            label: const Text('DP & TP'),
+          ),
           ExcelButton(onPressed: () => _exportProducts(context)),
           const SizedBox(width: 6),
         ],

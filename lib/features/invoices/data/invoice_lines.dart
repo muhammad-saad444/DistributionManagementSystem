@@ -28,9 +28,10 @@ Future<Map<String, dynamic>?> productNamed(String name) async {
 }
 
 /// Fills a line from its product: size, trade price at the shop's [tier], carton size, own tax rate.
-/// Returns false when the product has no price for that kind of shop yet.
-bool fillFromProduct(Map<String, dynamic> item, Map<String, dynamic> product, String tier) {
-  final tp = tierPrice(product, tier).toDouble();
+/// [day] is the sales date (fixed TPs have dates). Returns false when the product has no price for that
+/// kind of shop yet.
+bool fillFromProduct(Map<String, dynamic> item, Map<String, dynamic> product, String tier, {DateTime? day}) {
+  final tp = tierPrice(product, tier, on: day).toDouble();
   if (tp <= 0) return false;
   item['Product Name'] = (product['productName'] ?? item['Product Name'] ?? '').toString().trim();
   item['Size'] = (product['productSize'] ?? '').toString();
